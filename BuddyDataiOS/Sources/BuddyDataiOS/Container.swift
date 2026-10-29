@@ -310,7 +310,8 @@ extension Container: @retroactive AutoRegistering {
         tokenStorage: self.tokenStorage.resolve(),
         araUserRepository: self.araUserRepository.resolve(),
         otlUserRepository: self.otlUserRepository.resolve(),
-        taxiUserRepository: self.taxiUserRepository.resolve()
+        taxiUserRepository: self.taxiUserRepository.resolve(),
+        fcmUseCase: self.fcmUseCase.resolve()
       )
       AuthRetryConfig.tokenRefresher = { [weak useCase] in
         guard let useCase else { throw NetworkError.unauthorized }

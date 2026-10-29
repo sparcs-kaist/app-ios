@@ -21,6 +21,7 @@ public actor AuthUseCase: AuthUseCaseProtocol {
   private let araUserRepository: AraUserRepositoryProtocol?
   private let otlUserRepository: OTLUserRepositoryProtocol?
   private let taxiUserRepository: TaxiUserRepositoryProtocol?
+  private let fcmUseCase: FCMUseCaseProtocol?
 
   // `CurrentValueSubject` is internally thread-safe, so it is marked
   // `nonisolated(unsafe)` to let the auth-state publisher be read and observed
@@ -57,8 +58,10 @@ public actor AuthUseCase: AuthUseCaseProtocol {
     tokenStorage: TokenStorageProtocol,
     araUserRepository: AraUserRepositoryProtocol?,
     otlUserRepository: OTLUserRepositoryProtocol?,
-    taxiUserRepository: TaxiUserRepositoryProtocol?
+    taxiUserRepository: TaxiUserRepositoryProtocol?,
+    fcmUseCase: FCMUseCaseProtocol? = nil
   ) {
+    self.fcmUseCase = fcmUseCase
     self.authenticationService = authenticationService
     self.tokenStorage = tokenStorage
     self.araUserRepository = araUserRepository
@@ -277,6 +280,18 @@ public actor AuthUseCase: AuthUseCaseProtocol {
       try? await refreshTask.value
     }
 
+    // While still signed in, so the backend knows whose device to forget. Briefly, as signing out
+    // must work offline too: the next account to register this device takes it over anyway.
+    if let fcmUseCase {
+      await Self.waitAtMost(seconds: 5) {
+        do {
+          try await fcmUseCase.unregister()
+        } catch {
+          logger.error("Failed to unregister from notifications: \(error.localizedDescription, privacy: .public)")
+        }
+      }
+    }
+
     do {
       try await AuthTokenRefreshCoordinator.shared.withExclusiveAccess {
         if let refreshToken = try? tokenStorage.readRefreshToken() {
@@ -310,6 +325,29 @@ public actor AuthUseCase: AuthUseCaseProtocol {
     clearSessionData()
     WidgetCenter.shared.reloadAllTimelines()
     logger.info("Signed out.")
+  }
+
+  /// Waits for `operation` for at most `seconds`, leaving it to finish on its own if it takes longer,
+  /// since network requests here can't be cancelled.
+  private static func waitAtMost(seconds: Double, for operation: @escaping @Sendable () async -> Void) async {
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      let isResumed = OSAllocatedUnfairLock(initialState: false)
+      let resumeOnce: @Sendable () -> Void = {
+        let isFirst = isResumed.withLock { isResumed in
+          defer { isResumed = true }
+          return !isResumed
+        }
+        if isFirst { continuation.resume() }
+      }
+      Task {
+        await operation()
+        resumeOnce()
+      }
+      Task {
+        try? await Task.sleep(for: .seconds(seconds))
+        resumeOnce()
+      }
+    }
   }
 
   /// Removes what this account left on the device once the session ends, however it ends: the
