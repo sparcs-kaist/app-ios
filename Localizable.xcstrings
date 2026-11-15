@@ -515,6 +515,16 @@
         }
       }
     },
+    "Map" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지도"
+          }
+        }
+      }
+    },
     "Message" : {
       "localizations" : {
         "en" : {
