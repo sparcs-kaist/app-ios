@@ -125,7 +125,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 시간표 미러링"
+            "value" : "학사 시간표 미러링"
           }
         }
       }
@@ -146,18 +146,18 @@
         }
       }
     },
-    "My Table" : {
+    "Academic Timetable" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My Table"
+            "value" : "Academic Timetable"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 시간표"
+            "value" : "학사 시간표"
           }
         }
       }

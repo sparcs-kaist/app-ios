@@ -571,7 +571,7 @@ public final class TimetableViewModel {
     }
   }
 
-  /// Copies "My Table" of the selected semester into a new table and selects it.
+  /// Copies "Academic Timetable" of the selected semester into a new table and selects it.
   func duplicateMyTable() async {
     guard !isReadOnly else { return }
     guard let timetableUseCase,
@@ -615,7 +615,7 @@ public final class TimetableViewModel {
   /// A title that does not clash with the semester's existing tables, so repeated
   /// duplicates stay distinguishable in the selector.
   private func duplicateTitle() -> String {
-    let base = String(localized: "My Table Copy", bundle: .module)
+    let base = String(localized: "Academic Timetable Copy", bundle: .module)
     let existing = Set(timetables.map(\.title))
 
     guard existing.contains(base) else { return base }

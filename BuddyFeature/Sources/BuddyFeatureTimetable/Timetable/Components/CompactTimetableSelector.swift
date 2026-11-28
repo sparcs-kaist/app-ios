@@ -99,7 +99,7 @@ struct CompactTimetableSelector: View {
           if selectedTimetableID == nil {
             Image(systemName: "checkmark")
           }
-          Text("My Table", bundle: .module)
+          Text("Academic Timetable", bundle: .module)
         }
       })
 
@@ -123,7 +123,7 @@ struct CompactTimetableSelector: View {
       }
       .disabled(isReadOnly)
 
-      Button(String(localized: "Duplicate My Table", bundle: .module), systemImage: "plus.square.on.square") {
+      Button(String(localized: "Duplicate Academic Timetable", bundle: .module), systemImage: "plus.square.on.square") {
         Task {
           await duplicateMyTable()
         }
@@ -230,7 +230,7 @@ struct CompactTimetableSelector: View {
       if let id = selectedTimetableID {
         return String(localized: "Timetable \(id)", bundle: .module)
       }
-      return String(localized: "My Table", bundle: .module)
+      return String(localized: "Academic Timetable", bundle: .module)
     }
     return timetable.title.isEmpty ? String(localized: "Untitled", bundle: .module) : timetable.title
   }

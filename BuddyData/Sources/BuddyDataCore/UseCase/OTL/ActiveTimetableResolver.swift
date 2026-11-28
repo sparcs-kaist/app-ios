@@ -30,7 +30,7 @@ public struct ActiveTimetable: Sendable, Equatable {
 
   public var title: String {
     switch source {
-    case .myTable: String(localized: "My Table", bundle: .module)
+    case .myTable: String(localized: "Academic Timetable", bundle: .module)
     case .userTable(_, let title): title
     }
   }

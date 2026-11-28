@@ -70,7 +70,7 @@ final class TimetableSharingViewModel {
   func sharedName(for semester: Semester) -> String? {
     guard case .loaded(let sharing) = sharing(for: semester) else { return nil }
     guard let id = sharing.sharedTimetableID else {
-      return String(localized: "Enrolled Lectures", bundle: .module)
+      return String(localized: "Academic Timetable", bundle: .module)
     }
     return sharing.timetables.first { $0.id == id }.map(Self.title(of:))
   }

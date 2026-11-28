@@ -1052,18 +1052,18 @@
     "B" : {
       "shouldTranslate" : false
     },
-    "My Table is read-only. Create a table, or duplicate My Table, to start editing." : {
+    "Academic Timetable is read-only. Create a timetable, or duplicate Academic Timetable, to start editing." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My Table is read-only. Create a table, or duplicate My Table, to start editing."
+            "value" : "Academic Timetable is read-only. Create a timetable, or duplicate Academic Timetable, to start editing."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 시간표는 수정할 수 없어요. 새 시간표를 만들거나 내 시간표를 복제해 편집을 시작하세요."
+            "value" : "학사 시간표는 수정할 수 없어요. 새 시간표를 만들거나 학사 시간표를 복제해 편집을 시작하세요."
           }
         }
       }
@@ -1636,18 +1636,18 @@
         }
       }
     },
-    "Duplicate My Table" : {
+    "Duplicate Academic Timetable" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Duplicate My Table"
+            "value" : "Duplicate Academic Timetable"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 시간표 복제"
+            "value" : "학사 시간표 복제"
           }
         }
       }
@@ -2190,34 +2190,34 @@
         }
       }
     },
-    "My Table" : {
+    "Academic Timetable" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My Table"
+            "value" : "Academic Timetable"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 시간표"
+            "value" : "학사 시간표"
           }
         }
       }
     },
-    "My Table Copy" : {
+    "Academic Timetable Copy" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My Table Copy"
+            "value" : "Academic Timetable Copy"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 시간표 사본"
+            "value" : "학사 시간표 사본"
           }
         }
       }
@@ -4484,17 +4484,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "공유된 시간표"
-          }
-        }
-      }
-    },
-    "Enrolled Lectures" : {
-      "comment" : "A label saying a friend’s timetable shows the lectures they are enrolled in.",
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수강 중인 과목"
           }
         }
       }

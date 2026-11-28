@@ -17,12 +17,12 @@ struct StartEditingTip: Tip {
   static let duplicateMyTable = "duplicateMyTable"
 
   var title: Text { Text("Make Your Own Table", bundle: .module) }
-  var message: Text? { Text("My Table is read-only. Create a table, or duplicate My Table, to start editing.", bundle: .module) }
+  var message: Text? { Text("Academic Timetable is read-only. Create a timetable, or duplicate Academic Timetable, to start editing.", bundle: .module) }
   var image: Image? { Image(systemName: "square.and.pencil") }
   var actions: [Action] {
     [
       Action(id: Self.newTable, title: String(localized: "New Table", bundle: .module)),
-      Action(id: Self.duplicateMyTable, title: String(localized: "Duplicate My Table", bundle: .module)),
+      Action(id: Self.duplicateMyTable, title: String(localized: "Duplicate Academic Timetable", bundle: .module)),
     ]
   }
   var rules: [Rule] { TimetableOnboarding.rules(for: .startEditing) }

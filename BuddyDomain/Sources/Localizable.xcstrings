@@ -1772,18 +1772,18 @@
         }
       }
     },
-    "My Table follows your course registration, so Siri can't change it. In Buddy, duplicate My Table or select one of your own timetables, then try again." : {
+    "Academic Timetable follows your course registration, so Siri can't change it. In Buddy, duplicate Academic Timetable or select one of your own timetables, then try again." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My Table follows your course registration, so Siri can't change it. In Buddy, duplicate My Table or select one of your own timetables, then try again."
+            "value" : "Academic Timetable follows your course registration, so Siri can't change it. In Buddy, duplicate Academic Timetable or select one of your own timetables, then try again."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 시간표는 수강신청 내역을 따르기 때문에 Siri가 변경할 수 없습니다. Buddy에서 내 시간표를 복제하거나 직접 만든 시간표를 선택한 후 다시 시도하세요."
+            "value" : "학사 시간표는 수강신청 내역을 따르기 때문에 Siri가 변경할 수 없습니다. Buddy에서 학사 시간표를 복제하거나 직접 만든 시간표를 선택한 후 다시 시도하세요."
           }
         }
       }

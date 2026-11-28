@@ -563,7 +563,7 @@ public struct TimetableView: View {
       if let id = viewModel.selectedTimetableID {
         return String(localized: "Timetable \(id)", bundle: .module)
       }
-      return String(localized: "My Table", bundle: .module)
+      return String(localized: "Academic Timetable", bundle: .module)
     }
     return timetable.title.isEmpty ? String(localized: "Untitled", bundle: .module) : timetable.title
   }

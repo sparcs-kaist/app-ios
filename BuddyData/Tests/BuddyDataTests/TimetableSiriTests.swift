@@ -408,7 +408,7 @@ struct ClassEventWritePolicyTests {
   }
 
   @Test func myTableRefusalHintsAtDuplicating() {
-    #expect(ClassEventWriteError.myTableIsReadOnly.errorDescription?.contains("duplicate My Table") == true)
+    #expect(ClassEventWriteError.myTableIsReadOnly.errorDescription?.contains("duplicate Academic Timetable") == true)
   }
 }
 

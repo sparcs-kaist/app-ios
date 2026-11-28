@@ -127,7 +127,7 @@ struct FriendTimetableView: View {
       case .shared(let name):
         Label(name.isEmpty ? String(localized: "Shared Timetable", bundle: .module) : name, systemImage: "person.2")
       case .enrolment:
-        Label(String(localized: "Enrolled Lectures", bundle: .module), systemImage: "graduationcap")
+        Label(String(localized: "Academic Timetable", bundle: .module), systemImage: "graduationcap")
       }
     }
     .font(.subheadline)

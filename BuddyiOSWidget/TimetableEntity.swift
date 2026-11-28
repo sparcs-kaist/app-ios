@@ -34,7 +34,7 @@ struct TimetableEntity: AppEntity {
 	static func myTable(year: Int, semester: SemesterType) -> TimetableEntity {
 		TimetableEntity(
 			id: TimetableReference.myTable(year: year, semester: semester).entityID,
-			name: String(localized: "My Table"),
+			name: String(localized: "Academic Timetable"),
 			year: year,
 			semester: semester
 		)

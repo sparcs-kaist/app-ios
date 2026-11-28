@@ -157,7 +157,7 @@ struct TimetableSharingSemesterView: View {
           if sharing.sharedTimetableID == nil {
             Image(systemName: "checkmark")
           }
-          Text("Enrolled Lectures", bundle: .module)
+          Text("Academic Timetable", bundle: .module)
         }
       }
 
