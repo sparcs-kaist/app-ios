@@ -74,7 +74,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "친구 요청을 수락해요"
+            "value" : "친구 요청을 수락합니다"
           }
         }
       }
@@ -190,7 +190,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "블루투스를 허용하면 가까이에서 친구 추가 화면을 연 친구를 Buddy가 찾을 수 있어요."
+            "value" : "블루투스를 허용하면 가까이에서 친구 추가 화면을 연 친구를 Buddy가 찾을 수 있습니다."
           }
         }
       }
@@ -254,7 +254,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "근처의 친구를 찾으려면 블루투스가 필요해요. 설정에서 허용할 수 있어요."
+            "value" : "근처의 친구를 찾으려면 블루투스가 필요합니다. 설정에서 허용할 수 있습니다."
           }
         }
       }
@@ -266,7 +266,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "보낸 요청을 취소해요"
+            "value" : "보낸 요청을 취소합니다"
           }
         }
       }
@@ -278,7 +278,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "코드를 복사해요"
+            "value" : "코드를 복사합니다"
           }
         }
       }
@@ -329,7 +329,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "활동을 설명하면 빠른 입력이 제목, 장소, 시간을 채워 줘요."
+            "value" : "활동을 설명하면 빠른 입력이 제목, 장소, 시간을 채워 줍니다."
           }
         }
       }
@@ -1063,7 +1063,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "학사 시간표는 수정할 수 없어요. 새 시간표를 만들거나 학사 시간표를 복제해 편집을 시작하세요."
+            "value" : "학사 시간표는 수정할 수 없습니다. 새 시간표를 만들거나 학사 시간표를 복제해 편집을 시작하세요."
           }
         }
       }
@@ -1567,7 +1567,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” 시간표를 삭제할까요?"
+            "value" : "“%@” 시간표를 삭제하시겠습니까?"
           }
         }
       }
@@ -2878,7 +2878,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "친구 요청을 보내요"
+            "value" : "친구 요청을 보냅니다"
           }
         }
       }
@@ -2894,7 +2894,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 메뉴에서 이미지로 공유할 수 있어요."
+            "value" : "이 메뉴에서 이미지로 공유할 수 있습니다."
           }
         }
       }
@@ -3308,7 +3308,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 메뉴에서 긴 리뷰를 요약할 수 있어요."
+            "value" : "이 메뉴에서 긴 리뷰를 요약할 수 있습니다."
           }
         }
       }
@@ -3453,7 +3453,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@을 탭하면 숨겨서 검색 결과를 더 많이 볼 수 있고, 다시 탭하면 돌아와요."
+            "value" : "%@을 탭하면 숨겨서 검색 결과를 더 많이 볼 수 있고, 다시 탭하면 돌아옵니다."
           }
         }
       }
@@ -3634,7 +3634,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 기기에서는 근처의 친구를 찾을 수 없어요. 코드로는 친구를 추가할 수 있어요."
+            "value" : "이 기기에서는 근처의 친구를 찾을 수 없습니다. 코드로는 친구를 추가할 수 있습니다."
           }
         }
       }
@@ -3869,7 +3869,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다시 시도해요"
+            "value" : "다시 시도합니다"
           }
         }
       }
@@ -4263,7 +4263,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "님이 친구 요청을 보냈어요"
+            "value" : "님이 친구 요청을 보냈습니다"
           }
         }
       }
@@ -4522,7 +4522,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "학기마다 선택한 시간표는 모든 친구가 볼 수 있어요."
+            "value" : "학기마다 선택한 시간표는 모든 친구가 볼 수 있습니다."
           }
         }
       }
@@ -4566,7 +4566,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "친구의 시간표를 보여줘요"
+            "value" : "친구의 시간표를 보여 줍니다"
           }
         }
       }
@@ -4643,7 +4643,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "코드를 재발급할까요?"
+            "value" : "코드를 재발급하시겠습니까?"
           }
         }
       }
