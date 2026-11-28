@@ -8,6 +8,7 @@
 import SwiftUI
 import BuddyDomain
 import FirebaseAnalytics
+import TipKit
 
 struct FriendsListView: View {
   @State private var viewModel = FriendsListViewModel()
@@ -18,6 +19,12 @@ struct FriendsListView: View {
 
   @Namespace private var addFriendsTransition
 
+  /// Choosing what friends see, then swiping a friend.
+  @State private var tips = TipGroup(.ordered) {
+    TimetableSharingTip()
+    SwipeFriendTip()
+  }
+
   var body: some View {
     content
       .navigationTitle(Text("Friends", bundle: .module))
@@ -27,6 +34,7 @@ struct FriendsListView: View {
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
           Button {
+            TimetableSharingTip().invalidate(reason: .actionPerformed)
             showSharingSheet = true
           } label: {
             Label {
@@ -105,6 +113,13 @@ struct FriendsListView: View {
       let favorites = matches.filter(\.isFavorite)
       let others = matches.filter { !$0.isFavorite }
       List {
+        // Not while searching, when the rows below are what matters.
+        if searchText.isEmpty, let tip = tips.currentTip {
+          Section {
+            TipView(tip)
+              .tipBackground(Color.clear)
+          }
+        }
         if !favorites.isEmpty {
           Section {
             rows(favorites)
@@ -168,6 +183,7 @@ struct FriendsListView: View {
       }
       .swipeActions(edge: .leading, allowsFullSwipe: true) {
         Button {
+          SwipeFriendTip().invalidate(reason: .actionPerformed)
           Task { await viewModel.toggleFavorite(friend) }
         } label: {
           if friend.isFavorite {
@@ -188,6 +204,7 @@ struct FriendsListView: View {
       }
       .swipeActions(edge: .trailing, allowsFullSwipe: true) {
         Button(role: .destructive) {
+          SwipeFriendTip().invalidate(reason: .actionPerformed)
           Task { await viewModel.delete(friend) }
         } label: {
           Label {
@@ -199,6 +216,7 @@ struct FriendsListView: View {
       }
       .contextMenu {
         Button {
+          SwipeFriendTip().invalidate(reason: .actionPerformed)
           Task { await viewModel.toggleFavorite(friend) }
         } label: {
           if friend.isFavorite {
@@ -216,6 +234,7 @@ struct FriendsListView: View {
           }
         }
         Button(role: .destructive) {
+          SwipeFriendTip().invalidate(reason: .actionPerformed)
           Task { await viewModel.delete(friend) }
         } label: {
           Label {

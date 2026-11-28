@@ -153,6 +153,31 @@ struct QuickFillTip: Tip {
   }
 }
 
+// MARK: - Friends
+
+/// Under the table selector once the onboarding is over, pointing at the Friends button by its
+/// symbol; inline, as a popover on a toolbar item doesn't show.
+struct FindFriendsTip: Tip {
+  var title: Text { Text("See Your Friends’ Timetables", bundle: .module) }
+  var message: Text? { Text("Tap \(Image(systemName: "person.2")) to add friends and see when they’re in class.", bundle: .module) }
+  var image: Image? { Image(systemName: "person.2") }
+  var rules: [Rule] { TimetableOnboarding.afterOnboardingRules }
+}
+
+/// At the top of the friends list, pointing at the Timetable Sharing button by its symbol.
+struct TimetableSharingTip: Tip {
+  var title: Text { Text("Choose What Friends See", bundle: .module) }
+  var message: Text? { Text("Tap \(Image(systemName: "calendar.and.person")) to choose which timetable your friends see for each semester.", bundle: .module) }
+  var image: Image? { Image(systemName: "calendar.and.person") }
+}
+
+/// At the top of the friends list, after `TimetableSharingTip`.
+struct SwipeFriendTip: Tip {
+  var title: Text { Text("Swipe to Favorite or Delete", bundle: .module) }
+  var message: Text? { Text("Swipe right on a friend to add them to Favorites, or left to delete them.", bundle: .module) }
+  var image: Image? { Image(systemName: "hand.draw") }
+}
+
 extension EnvironmentValues {
   /// The app's Next Class shortcut, which `AskSiriTip` suggests. Set by the app, which defines
   /// its intents; the tip is left out without it.

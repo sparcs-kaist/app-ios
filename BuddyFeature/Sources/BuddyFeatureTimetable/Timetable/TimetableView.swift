@@ -45,8 +45,9 @@ public struct TimetableView: View {
   @Namespace private var creditsTransition
   private let startEditingTip = StartEditingTip()
   private let addEventTip = AddEventTip()
-  /// Sharing, then asking Siri, once the onboarding is over.
+  /// Friends, sharing, then asking Siri, once the onboarding is over.
   @State private var followUpTips = TipGroup(.ordered) {
+    FindFriendsTip()
     ShareTimetableTip()
     AskSiriTip()
   }
@@ -96,6 +97,7 @@ public struct TimetableView: View {
         .toolbar {
           ToolbarItem(placement: .topBarTrailing) {
             Button(String(localized: "Friends", bundle: .module), systemImage: "person.2") {
+              FindFriendsTip().invalidate(reason: .actionPerformed)
               path.append(TimetableRoute.friends)
             }
           }
@@ -336,6 +338,10 @@ public struct TimetableView: View {
         .tint(.pink)
       } else if canAddEvent {
         TipView(addEventTip)
+          .tint(.pink)
+      }
+      if let tip = followUpTips.currentTip as? FindFriendsTip {
+        TipView(tip)
           .tint(.pink)
       }
       siriTip
