@@ -17,6 +17,10 @@ public struct FriendTimetableTerm: Identifiable, Hashable, Sendable {
     self.year = year
     self.semester = semester
   }
+
+  public func isNewer(than other: FriendTimetableTerm) -> Bool {
+    year != other.year ? year > other.year : other.semester < semester
+  }
 }
 
 /// What a friend shows their friends for one semester.

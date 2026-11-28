@@ -76,6 +76,22 @@ struct FriendTimetableTests {
     #expect(!friends.isEmpty)
   }
 
+  @Test func lectureFriendsPutFavouritesThenRecentSemestersFirst() {
+    func entry(_ id: Int, _ name: String, favourite: Bool, _ year: Int, _ semester: SemesterType) -> LectureFriends.Entry {
+      .init(friend: Friend(id: id, name: name, isFavorite: favourite, hasScheduleNow: nil),
+            term: FriendTimetableTerm(year: year, semester: semester))
+    }
+    let friends = LectureFriends(sameLecture: [], sameCourse: [
+      entry(1, "Old", favourite: false, 2024, .autumn),
+      entry(2, "Recent", favourite: false, 2026, .spring),
+      entry(3, "Favourite, old", favourite: true, 2023, .spring),
+      entry(4, "Bora", favourite: false, 2025, .autumn),
+      entry(5, "Ahn", favourite: false, 2025, .autumn),
+      entry(6, "Favourite, recent", favourite: true, 2025, .summer),
+    ])
+    #expect(friends.sameCourse.map(\.friend.id) == [6, 3, 2, 5, 4, 1])
+  }
+
   private func stub(_ body: String) -> FriendRepository {
     FriendRepository(provider: MoyaProvider<FriendTarget>(endpointClosure: { target in
       Endpoint(

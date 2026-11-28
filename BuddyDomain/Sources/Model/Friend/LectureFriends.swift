@@ -28,8 +28,18 @@ public struct LectureFriends: Equatable, Sendable {
 
   public var isEmpty: Bool { sameLecture.isEmpty && sameCourse.isEmpty }
 
+  /// Each group is ordered as `ordered(_:)` describes.
   public init(sameLecture: [Entry], sameCourse: [Entry]) {
-    self.sameLecture = sameLecture
-    self.sameCourse = sameCourse
+    self.sameLecture = Self.ordered(sameLecture)
+    self.sameCourse = Self.ordered(sameCourse)
+  }
+
+  /// Favourites first, then the most recent semester, then by name so the order holds still.
+  public static func ordered(_ entries: [Entry]) -> [Entry] {
+    entries.sorted { lhs, rhs in
+      if lhs.friend.isFavorite != rhs.friend.isFavorite { return lhs.friend.isFavorite }
+      if lhs.term != rhs.term { return lhs.term.isNewer(than: rhs.term) }
+      return lhs.friend.name.localizedStandardCompare(rhs.friend.name) == .orderedAscending
+    }
   }
 }

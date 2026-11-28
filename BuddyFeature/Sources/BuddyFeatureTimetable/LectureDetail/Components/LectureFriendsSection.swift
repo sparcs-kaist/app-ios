@@ -39,7 +39,11 @@ struct LectureFriendsSection: View {
             NavigationLink {
               FriendTimetableView(friend: entry.friend, term: entry.term)
             } label: {
-              FriendChip(name: entry.friend.name, term: showsTerm ? entry.term.description : nil)
+              FriendChip(
+                name: entry.friend.name,
+                term: showsTerm ? entry.term.description : nil,
+                isFavorite: entry.friend.isFavorite
+              )
             }
             .buttonStyle(FriendChipButtonStyle())
           }
@@ -57,6 +61,7 @@ private struct FriendChip: View {
   let name: String
   /// The semester they took it in, for friends from another semester.
   let term: String?
+  let isFavorite: Bool
 
   static let avatarDiameter: CGFloat = 36
   static let inset: CGFloat = 4
@@ -64,6 +69,19 @@ private struct FriendChip: View {
   var body: some View {
     HStack(spacing: 8) {
       InitialsCircle(name: name, diameter: Self.avatarDiameter)
+        // Where the friends list puts its in-class dot.
+        .overlay(alignment: .bottomTrailing) {
+          if isFavorite {
+            Image(systemName: "star.fill")
+              .font(.system(size: 7, weight: .bold))
+              .foregroundStyle(.white)
+              .frame(width: 14, height: 14)
+              .background(.yellow, in: .circle)
+              // Set apart from the avatar's gradient, as the friends list's in-class dot is.
+              .overlay(Circle().stroke(Color.secondarySystemGroupedBackground, lineWidth: 1.5))
+              // Kept within the avatar's square, clear of the gap to the capsule's edge.
+          }
+        }
 
       VStack(alignment: .leading, spacing: 0) {
         Text(name)
@@ -82,9 +100,12 @@ private struct FriendChip: View {
     .frame(height: Self.avatarDiameter)
     .padding(Self.inset)
     .padding(.trailing, 12)
-    .glassEffect(.regular, in: .capsule)
+    // Glass behind the chip, not around it: content inside a glass effect is drawn with
+    // vibrancy, which let the avatar show through the badge's yellow.
+    .background { Color.clear.glassEffect(.regular, in: .capsule) }
     .contentShape(.capsule)
     .accessibilityElement(children: .combine)
+    .accessibilityValue(isFavorite ? Text("Favorite", bundle: .module) : Text(verbatim: ""))
     .accessibilityHint(Text("Shows their timetable", bundle: .module))
   }
 }
