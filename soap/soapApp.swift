@@ -68,8 +68,17 @@ class AppDelegate: NSObject, UIApplicationDelegate {
       .receive(on: DispatchQueue.main)
       .removeDuplicates()
       .dropFirst()
-      .filter { $0 }
-      .sink { [pushDelegate] _ in pushDelegate.registerCurrentToken() }
+      .sink { [pushDelegate] isAuthenticated in
+        if isAuthenticated {
+          pushDelegate.registerCurrentToken()
+        } else {
+          Messaging.messaging().deleteToken { error in
+            if let error {
+              logger.error("Failed to delete fcm token after signing out: \(error.localizedDescription, privacy: .public)")
+            }
+          }
+        }
+      }
 
     // Refresh token and fetch users
     Task {
