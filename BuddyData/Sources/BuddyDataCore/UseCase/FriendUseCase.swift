@@ -49,6 +49,12 @@ public final class FriendUseCase: FriendUseCaseProtocol {
     }
   }
 
+  public func regenerateMyCode() async throws -> String {
+    try await execute(operation: "regenerateMyCode") {
+      try await friendRepository.regenerateMyCode()
+    }
+  }
+
   public func fetchLectureFriends(lectureID: Int) async throws -> LectureFriends {
     try await execute(operation: "fetchLectureFriends") {
       try await friendRepository.fetchLectureFriends(lectureID: lectureID)

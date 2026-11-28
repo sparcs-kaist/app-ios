@@ -14,6 +14,8 @@ public enum FriendTarget {
   case deleteFriend(id: Int)
   case setFavorite(id: Int, isFavorite: Bool)
   case fetchMyCode
+  /// Retires the user's code and issues a new one; friends already added stay.
+  case regenerateMyCode
   case fetchSharedSemesters(friendID: Int)
   case fetchSharedTimetable(friendID: Int, year: Int, semester: Int)
   case fetchLectureFriends(lectureID: Int)
@@ -32,7 +34,7 @@ extension FriendTarget: TargetType, AccessTokenAuthorizable {
       "/api/v2/friends/\(id)"
     case .setFavorite(let id, _):
       "/api/v2/friends/\(id)/favorite"
-    case .fetchMyCode:
+    case .fetchMyCode, .regenerateMyCode:
       "/api/v2/friends/code"
     case .fetchSharedSemesters(let friendID):
       "/api/v2/friends/\(friendID)/timetables/shared/semesters"
@@ -51,6 +53,8 @@ extension FriendTarget: TargetType, AccessTokenAuthorizable {
       .post
     case .deleteFriend:
       .delete
+    case .regenerateMyCode:
+      .put
     case .setFavorite:
       .patch
     }
@@ -64,7 +68,7 @@ extension FriendTarget: TargetType, AccessTokenAuthorizable {
       .requestParameters(parameters: ["isFavorite": isFavorite], encoding: JSONEncoding.default)
     case .fetchSharedTimetable(_, let year, let semester):
       .requestParameters(parameters: ["year": year, "semester": semester], encoding: URLEncoding.queryString)
-    case .fetchFriends, .deleteFriend, .fetchMyCode, .fetchSharedSemesters, .fetchLectureFriends:
+    case .fetchFriends, .deleteFriend, .fetchMyCode, .regenerateMyCode, .fetchSharedSemesters, .fetchLectureFriends:
       .requestPlain
     }
   }

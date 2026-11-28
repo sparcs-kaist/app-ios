@@ -86,7 +86,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "친구의 코드로 친구를 추가하면 여기에 표시돼요."
+            "value" : "친구의 코드로 친구를 추가하면 여기에 표시됩니다."
           }
         }
       }
@@ -4622,6 +4622,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 사본"
+          }
+        }
+      }
+    },
+    "Reset Code" : {
+      "comment" : "A button that replaces the user’s friend code with a new one.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드 재발급"
+          }
+        }
+      }
+    },
+    "Reset Your Code?" : {
+      "comment" : "Title asking the user to confirm replacing their friend code.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드를 재발급할까요?"
+          }
+        }
+      }
+    },
+    "Your current code will stop working. Friends you’ve already added stay." : {
+      "comment" : "Explains what resetting the friend code does.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 코드는 더 이상 사용할 수 없게 됩니다. 이미 추가한 친구는 그대로 유지됩니다."
+          }
+        }
+      }
+    },
+    "Couldn’t Reset Code" : {
+      "comment" : "Alert title when the friend code can’t be replaced.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드를 재발급할 수 없음"
           }
         }
       }

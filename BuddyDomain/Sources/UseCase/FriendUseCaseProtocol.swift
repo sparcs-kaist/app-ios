@@ -13,6 +13,8 @@ public protocol FriendUseCaseProtocol: Sendable {
   func deleteFriend(id: Int) async throws
   func setFavorite(id: Int, isFavorite: Bool) async throws
   func fetchMyCode() async throws -> String
+  /// Retires the user's code, which stops working, and returns a new one. Friends stay.
+  func regenerateMyCode() async throws -> String
   /// Friends taking `lectureID`, and friends who took its course in another semester.
   func fetchLectureFriends(lectureID: Int) async throws -> LectureFriends
   /// The semesters the friend has a timetable for, newest first.

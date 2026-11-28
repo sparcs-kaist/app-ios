@@ -411,6 +411,20 @@ struct NearbyFriendUseCaseTests {
     #expect(bob.friends.addedCodes.isEmpty)
   }
 
+  @Test func resetCodeIsHandedOutAfterwards() async throws {
+    let (alice, bob) = await pair()
+    await bob.useCase.loadMyCode()
+    // Bob resets his code while Add Friends is open; the old one no longer works.
+    bob.friends.fetchMyCodeResult = .success("NEWC77")
+    await bob.useCase.myCodeChanged()
+
+    await alice.useCase.request(bob.id)
+    try await bob.receive()
+    await bob.useCase.accept(alice.id)
+    try await alice.receive()
+    #expect(alice.friends.addedCodes == ["NEWC77"])
+  }
+
   @Test func acceptRetriesCodeFetchOnce() async throws {
     let (alice, bob) = await pair()
     // The session-start load failed; the retry on accept succeeds.

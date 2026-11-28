@@ -56,6 +56,13 @@ struct FriendTimetableTests {
     #expect(result.timetable.lectures.isEmpty)
   }
 
+  @Test func resettingTheCodeReplacesIt() async throws {
+    let request = try MoyaProvider<FriendTarget>.defaultEndpointMapping(for: .regenerateMyCode).urlRequest()
+    #expect(request.url?.path == "/api/v2/friends/code")
+    #expect(request.httpMethod == "PUT")
+    #expect(try await stub(#"{"code":"TUVW79"}"#).regenerateMyCode() == "TUVW79")
+  }
+
   @Test func lectureFriendsAskForTheLecture() throws {
     let request = try MoyaProvider<FriendTarget>
       .defaultEndpointMapping(for: .fetchLectureFriends(lectureID: 11)).urlRequest()

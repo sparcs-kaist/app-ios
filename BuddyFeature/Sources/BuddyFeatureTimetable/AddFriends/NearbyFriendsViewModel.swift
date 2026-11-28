@@ -114,6 +114,11 @@ final class NearbyFriendsViewModel {
     }
   }
 
+  /// Nearby keeps the user's code for the session; after a reset it must not hand out the old one.
+  func myCodeChanged() async {
+    await nearbyFriendUseCase?.myCodeChanged()
+  }
+
   func request(_ peer: NearbyPeer) {
     guard peer.state == .idle || peer.state == .declined || peer.state == .failed else { return }
     perform(peer, preview: .requested, event: .requestSent) { await $0.request(peer.id) }

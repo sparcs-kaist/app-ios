@@ -60,7 +60,12 @@ struct AddFriendsView: View {
             .transition(.blurReplace)
           }
 
-          MyFriendCodeView(code: viewModel.myCode, isUnavailable: viewModel.isMyCodeUnavailable)
+          MyFriendCodeView(
+            code: viewModel.myCode,
+            isUnavailable: viewModel.isMyCodeUnavailable,
+            isResetting: viewModel.isResettingCode,
+            onReset: resetCode
+          )
 
           Button {
             codeInput = ""
@@ -92,6 +97,14 @@ struct AddFriendsView: View {
     }
     .onChange(of: nearbyViewModel.addedCount) {
       Task { await viewModel.load() }
+    }
+    // Here, not on the Friends list: that one is behind this sheet.
+    .alert(item: Bindable(viewModel).codeResetError) { state in
+      Alert(
+        title: Text(state.title),
+        message: Text(state.message),
+        dismissButton: .default(Text("OK", bundle: .module))
+      )
     }
     .alert(Text("Add Friend", bundle: .module), isPresented: $isCodePromptPresented) {
       TextField(String(localized: "6-character code", bundle: .module), text: $codeInput)
@@ -133,6 +146,14 @@ struct AddFriendsView: View {
   /// after the fact.
   private func sanitizedCode(_ input: String) -> String {
     FriendCode.sanitized(input)
+  }
+
+  private func resetCode() {
+    Task {
+      if await viewModel.resetMyCode() {
+        await nearbyViewModel.myCodeChanged()
+      }
+    }
   }
 
   private func submitCode() {

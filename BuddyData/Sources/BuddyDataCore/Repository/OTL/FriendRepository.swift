@@ -59,6 +59,11 @@ public final class FriendRepository: FriendRepositoryProtocol, Sendable {
     return try response.map(FriendCodeResponseDTO.self).code
   }
 
+  public func regenerateMyCode() async throws -> String {
+    let response = try await provider.request(.regenerateMyCode)
+    return try response.map(FriendCodeResponseDTO.self).code
+  }
+
   public func fetchLectureFriends(lectureID: Int) async throws -> LectureFriends {
     let response = try await provider.request(.fetchLectureFriends(lectureID: lectureID))
     return try response.map(LectureFriendsDTO.self).toModel()

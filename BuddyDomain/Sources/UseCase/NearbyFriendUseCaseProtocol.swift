@@ -17,4 +17,6 @@ public protocol NearbyFriendUseCaseProtocol: Sendable {
   func accept(_ peerID: NearbyPeer.ID) async
   func decline(_ peerID: NearbyPeer.ID) async
   func stop() async
+  /// The user's friend code was reset: hand out the new one from now on.
+  func myCodeChanged() async
 }

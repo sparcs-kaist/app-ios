@@ -16,6 +16,7 @@ public final class MockFriendUseCase: FriendUseCaseProtocol, @unchecked Sendable
   public var deleteFriendResult: Result<Void, Error> = .success(())
   public var setFavoriteResult: Result<Void, Error> = .success(())
   public var fetchMyCodeResult: Result<String, Error> = .success("ACD347")
+  public var regenerateMyCodeResult: Result<String, Error> = .success("TUVW79")
   public var fetchLectureFriendsResult: Result<LectureFriends, Error> = .success(
     LectureFriends(sameLecture: [], sameCourse: [])
   )
@@ -48,6 +49,10 @@ public final class MockFriendUseCase: FriendUseCaseProtocol, @unchecked Sendable
   public func fetchMyCode() async throws -> String {
     fetchMyCodeCallCount += 1
     return try fetchMyCodeResult.get()
+  }
+
+  public func regenerateMyCode() async throws -> String {
+    try regenerateMyCodeResult.get()
   }
 
   public func fetchLectureFriends(lectureID: Int) async throws -> LectureFriends {

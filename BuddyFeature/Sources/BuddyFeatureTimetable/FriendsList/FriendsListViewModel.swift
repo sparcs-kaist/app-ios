@@ -20,6 +20,9 @@ final class FriendsListViewModel {
   /// unavailable (it 404s on production for now).
   var myCode: String?
   var isMyCodeUnavailable: Bool = false
+  private(set) var isResettingCode = false
+  /// Shown by the Add Friends sheet, which is in front when a reset fails.
+  var codeResetError: AlertState?
 
   var alertState: AlertState?
 
@@ -52,6 +55,29 @@ final class FriendsListViewModel {
       crashlyticsService?.recordException(error: error)
       myCode = nil
       isMyCodeUnavailable = true
+    }
+  }
+
+  /// Replaces the user's code with a new one. The old code stops working; friends stay.
+  /// - Returns: Whether the code changed.
+  func resetMyCode() async -> Bool {
+    guard let friendUseCase, !isResettingCode else { return false }
+    isResettingCode = true
+    defer { isResettingCode = false }
+    do {
+      myCode = try await friendUseCase.regenerateMyCode()
+      isMyCodeUnavailable = false
+      analyticsService?.logEvent(FriendsListViewEvent.codeReset)
+      return true
+    } catch {
+      crashlyticsService?.recordException(error: error)
+      codeResetError = AlertState(
+        title: String(localized: "Couldn’t Reset Code", bundle: .module),
+        message: error.localizedDescription
+      )
+      // The reset may have gone through with only its answer lost: show what the server holds.
+      await loadMyCode()
+      return false
     }
   }
 

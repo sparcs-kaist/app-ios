@@ -700,6 +700,11 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
     await addFriend(token: token)
   }
 
+  public func myCodeChanged() async {
+    // `ensureMyCode` fetches the new one when an exchange next needs it.
+    myCode = nil
+  }
+
   /// Our OTL friend code, fetched once more if the first attempt failed.
   private func ensureMyCode() async -> String? {
     if let myCode { return myCode }

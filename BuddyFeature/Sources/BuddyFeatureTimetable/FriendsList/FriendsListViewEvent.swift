@@ -14,6 +14,7 @@ enum FriendsListViewEvent: Event {
   case friendDeleted
   case favoriteToggled
   case sharedTimetableChanged
+  case codeReset
 
   var source: String { "FriendsListView" }
 
@@ -29,6 +30,8 @@ enum FriendsListViewEvent: Event {
       "friend_favorite_toggled"
     case .sharedTimetableChanged:
       "friend_shared_timetable_changed"
+    case .codeReset:
+      "friend_code_reset"
     }
   }
 
