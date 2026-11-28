@@ -106,6 +106,22 @@ struct TimetableSharingSemesterView: View {
     .background(Color.systemGroupedBackground)
     .navigationTitle(semester.description)
     .toolbarTitleDisplayMode(.inline)
+    .toolbar {
+      if case .loaded(let sharing) = viewModel.sharing(for: semester) {
+        if #available(iOS 27.1, *) {
+          // The selector names the shared timetable, which a vertical bar (iPhone Duo) has
+          // no room for: it stays across the top while Back keeps to the side bar.
+          ToolbarItem(placement: .topBarTrailing) {
+            selector(sharing)
+          }
+          .axisBehavior(.horizontalOnly)
+        } else {
+          ToolbarItem(placement: .topBarTrailing) {
+            selector(sharing)
+          }
+        }
+      }
+    }
     .task { await viewModel.loadSharing(for: semester) }
   }
 
@@ -129,11 +145,6 @@ struct TimetableSharingSemesterView: View {
 
     case .loaded(let sharing):
       VStack(alignment: .leading, spacing: 16) {
-        HStack {
-          Spacer()
-          selector(sharing)
-        }
-
         ThemedGridCard {
           preview(of: sharing.sharedTimetableID)
         }
@@ -174,20 +185,9 @@ struct TimetableSharingSemesterView: View {
         }
       }
     } label: {
-      HStack(spacing: 16) {
-        Text(viewModel.sharedName(for: semester) ?? "")
-          .fontWeight(.semibold)
-          .contentTransition(.numericText())
-          .animation(.spring, value: sharing.sharedTimetableID)
-
-        Image(systemName: "ellipsis")
-      }
-      .padding(12)
-      .padding(.horizontal, 4)
-      .contentShape(.rect)
+      SelectorLabel(name: viewModel.sharedName(for: semester) ?? "")
+        .animation(.spring, value: sharing.sharedTimetableID)
     }
-    .tint(.primary)
-    .glassEffect(.regular.interactive())
     // A choice waits for the one being saved.
     .disabled(viewModel.isSaving(semester))
   }
@@ -205,6 +205,22 @@ struct TimetableSharingSemesterView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .animation(.spring, value: viewModel.preview(of: timetableID, in: semester))
     .task(id: timetableID) { await viewModel.loadPreview(of: timetableID, in: semester) }
+  }
+}
+
+/// The shared timetable's name, as the timetable view's table menu shows it.
+private struct SelectorLabel: View {
+  let name: String
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Text(name)
+        .fontWeight(.semibold)
+        .contentTransition(.numericText())
+      Image(systemName: "chevron.up.chevron.down")
+        .font(.footnote)
+        .accessibilityHidden(true)
+    }
   }
 }
 
