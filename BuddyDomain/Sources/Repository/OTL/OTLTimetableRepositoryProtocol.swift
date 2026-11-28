@@ -11,6 +11,8 @@ public protocol OTLTimetableRepositoryProtocol: Sendable {
   func getTables(year: Int, semester: SemesterType) async throws -> [TimetableSummary]
   func getTable(timetableID: Int) async throws -> Timetable
   func createTable(year: Int, semester: SemesterType) async throws -> TableCreation
+  /// A new table copying `timetableID`'s lectures and activities, made by the server at once.
+  func copyTable(timetableID: Int, year: Int, semester: SemesterType) async throws -> TableCreation
   func getMyTable(year: Int, semester: SemesterType) async throws -> Timetable
 	func getTableList() async throws -> [SemesterWithTimetables]
   func deleteTable(timetableID: Int) async throws

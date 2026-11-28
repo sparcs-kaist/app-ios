@@ -571,8 +571,9 @@ public final class TimetableViewModel {
     }
   }
 
-  /// Copies "Academic Timetable" of the selected semester into a new table and selects it.
-  func duplicateMyTable() async {
+  /// Copies the timetable on screen, the Academic Timetable or one of the user's own,
+  /// into a new table and selects it.
+  func duplicateTable() async {
     guard !isReadOnly else { return }
     guard let timetableUseCase,
           let selectedSemester,
@@ -582,10 +583,11 @@ public final class TimetableViewModel {
     defer { isDuplicatingTable = false }
 
     do {
-      let duplication = try await timetableUseCase.duplicateMyTable(
-        semester: selectedSemester,
-        title: duplicateTitle()
-      )
+      let duplication = if let sourceID = selectedTimetableID {
+        try await timetableUseCase.duplicateTable(id: sourceID, semester: selectedSemester, title: duplicateTitle())
+      } else {
+        try await timetableUseCase.duplicateMyTable(semester: selectedSemester, title: duplicateTitle())
+      }
       analyticsService?.logEvent(TimetableViewEvent.tableDuplicated)
       timetableListTask?.cancel()
       timetableListTask = Task {
@@ -615,7 +617,13 @@ public final class TimetableViewModel {
   /// A title that does not clash with the semester's existing tables, so repeated
   /// duplicates stay distinguishable in the selector.
   private func duplicateTitle() -> String {
-    let base = String(localized: "Academic Timetable Copy", bundle: .module)
+    let source = selectedTimetableID.flatMap { id in timetables.first { $0.id == id } }
+    let name = switch source {
+    case nil: String(localized: "Academic Timetable", bundle: .module)
+    case let table? where table.title.isEmpty: String(localized: "Untitled", bundle: .module)
+    case let table?: table.title
+    }
+    let base = String(localized: "\(name) Copy", bundle: .module)
     let existing = Set(timetables.map(\.title))
 
     guard existing.contains(base) else { return base }

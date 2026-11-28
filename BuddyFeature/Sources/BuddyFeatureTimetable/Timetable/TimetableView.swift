@@ -328,7 +328,7 @@ public struct TimetableView: View {
           Task {
             switch action.id {
             case StartEditingTip.newTable: await viewModel.createTable()
-            case StartEditingTip.duplicateMyTable: await viewModel.duplicateMyTable()
+            case StartEditingTip.duplicateMyTable: await viewModel.duplicateTable()
             default: break
             }
           }
@@ -379,10 +379,10 @@ public struct TimetableView: View {
       createTimetable: {
         await viewModel.createTable()
       },
-      duplicateMyTable: {
-        await viewModel.duplicateMyTable()
+      duplicateTimetable: {
+        await viewModel.duplicateTable()
       },
-      isDuplicatingMyTable: viewModel.isDuplicatingTable,
+      isDuplicating: viewModel.isDuplicatingTable,
       renameTimetable: { title in
         await viewModel.renameTable(title: title)
       },

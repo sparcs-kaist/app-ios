@@ -323,6 +323,7 @@ private final class SelectionUseCase: TimetableUseCaseProtocol {
   func renameTable(id: Int, title: String) async throws { mutationCount += 1 }
   func createTable(semester: Semester) async throws -> TableCreation { throw NetworkError.notFound }
   func duplicateMyTable(semester: Semester, title: String) async throws -> TableDuplication { throw NetworkError.notFound }
+  func duplicateTable(id: Int, semester: Semester, title: String) async throws -> TableDuplication { throw NetworkError.notFound }
   func addLecture(timetableID: Int, lectureID: Int) async throws -> Timetable {
     mutationCount += 1
     return .init(id: String(timetableID), lectures: [])

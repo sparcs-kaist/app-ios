@@ -23,8 +23,9 @@ struct CompactTimetableSelector: View {
   let timetables: [TimetableSummary]
   @Binding var selectedTimetableID: Int?
   let createTimetable: () async -> Void
-  let duplicateMyTable: () async -> Void
-  let isDuplicatingMyTable: Bool
+  /// Copies the timetable on screen into a new one.
+  let duplicateTimetable: () async -> Void
+  let isDuplicating: Bool
   let renameTimetable: (String) async -> Void
   let deleteTimetable: () async -> Void
   let shareTimetable: () -> Void
@@ -123,19 +124,19 @@ struct CompactTimetableSelector: View {
       }
       .disabled(isReadOnly)
 
-      Button(String(localized: "Duplicate Academic Timetable", bundle: .module), systemImage: "plus.square.on.square") {
-        Task {
-          await duplicateMyTable()
-        }
-      }
-      .disabled(isDuplicatingMyTable || isReadOnly)
-
       Divider()
 			
 			Button(String(localized: "Share", bundle: .module), systemImage: "square.and.arrow.up") {
         shareTimetable()
 			}
       .disabled(!canShareTimetable)
+
+      Button(String(localized: "Duplicate", bundle: .module), systemImage: "plus.square.on.square") {
+        Task {
+          await duplicateTimetable()
+        }
+      }
+      .disabled(isDuplicating || isReadOnly)
 
       Button(String(localized: "Rename", bundle: .module), systemImage: "square.and.pencil") {
         showRenameAlert = true

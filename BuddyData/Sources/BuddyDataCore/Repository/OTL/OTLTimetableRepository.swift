@@ -91,6 +91,13 @@ public final class OTLTimetableRepository: OTLTimetableRepositoryProtocol, Senda
     return try response.map(TableCreationDTO.self).toModel()
   }
 
+  public func copyTable(timetableID: Int, year: Int, semester: SemesterType) async throws -> TableCreation {
+    let response = try await provider.request(
+      .copyTable(sourceID: timetableID, year: year, semester: semester.intValue)
+    )
+    return try response.map(TableCreationDTO.self).toModel()
+  }
+
   public func getMyTable(year: Int, semester: SemesterType) async throws -> Timetable {
     let response = try await self.provider.request(
       .fetchMyTable(year: year, semester: semester.intValue)

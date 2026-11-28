@@ -24,6 +24,8 @@ public protocol TimetableUseCaseProtocol: Observable, Sendable {
   func createTable(semester: Semester) async throws -> TableCreation
   /// Creates a new table for the semester holding a copy of the semester's "my table".
   func duplicateMyTable(semester: Semester, title: String) async throws -> TableDuplication
+  /// Creates a new table copying one of the user's own tables, lectures and activities alike.
+  func duplicateTable(id: Int, semester: Semester, title: String) async throws -> TableDuplication
   /// Lecture and activity edits return the timetable as it stands after the edit.
   @discardableResult
   func addLecture(timetableID: Int, lectureID: Int) async throws -> Timetable

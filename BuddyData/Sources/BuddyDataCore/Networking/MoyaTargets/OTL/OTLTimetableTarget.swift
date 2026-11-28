@@ -16,6 +16,8 @@ public enum OTLTimetableTarget {
   case fetchTable(timetableID: Int)
   case fetchMyTable(year: Int, semester: Int)
   case createTable(year: Int, semester: Int)
+  /// A new table holding a copy of `sourceID`'s lectures and activities, made in one go.
+  case copyTable(sourceID: Int, year: Int, semester: Int)
   case deleteTable(timetableID: Int)
   case renameTable(timetableID: Int, title: String)
   /// Lecture and activity changes, applied all together or not at all.
@@ -37,7 +39,7 @@ extension OTLTimetableTarget: TargetType, AccessTokenAuthorizable {
 
   public var path: String {
     switch self {
-    case .fetchTables, .deleteTable, .renameTable, .createTable:
+    case .fetchTables, .deleteTable, .renameTable, .createTable, .copyTable:
       "/api/v2/timetables"
     case .fetchTablesBySemester:
       "/api/v2/timetables/by-semester"
@@ -69,7 +71,7 @@ extension OTLTimetableTarget: TargetType, AccessTokenAuthorizable {
          .fetchSharedSemesters,
          .fetchSharedTimetable:
         .get
-    case .createTable:
+    case .createTable, .copyTable:
         .post
     case .renameTable, .updateItems, .setSharedTimetable:
         .patch
@@ -91,6 +93,12 @@ extension OTLTimetableTarget: TargetType, AccessTokenAuthorizable {
           "year": year,
           "semester": semester,
           "lectureIds": []
+        ], encoding: JSONEncoding.default)
+    case .copyTable(let sourceID, let year, let semester):
+        .requestParameters(parameters: [
+          "year": year,
+          "semester": semester,
+          "sourceTimetableId": sourceID
         ], encoding: JSONEncoding.default)
     case .deleteTable(let timetableID):
         .requestParameters(parameters: [

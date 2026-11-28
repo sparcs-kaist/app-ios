@@ -281,6 +281,24 @@ public final class TimetableUseCase: TimetableUseCaseProtocol, @unchecked Sendab
   /// then add every lecture and activity of the source table to it. A lecture or
   /// activity the server rejects is skipped and counted rather than aborting the
   /// copy, so a single bad item cannot discard everything else.
+  /// The server copies the table in one go, so nothing is skipped; only the name is set after.
+  public func duplicateTable(id: Int, semester: Semester, title: String) async throws -> TableDuplication {
+    let context = CrashContext(feature: feature, metadata: ["timetableID": "\(id)"])
+
+    return try await execute(context: context) {
+      let creation = try await self.otlTimetableRepository
+        .copyTable(timetableID: id, year: semester.year, semester: semester.semesterType)
+      if !title.isEmpty {
+        // A failed rename leaves a usable, complete copy under the server's default name.
+        do { try await self.otlTimetableRepository.renameTable(timetableID: creation.id, title: title) }
+        catch { self.crashlyticsService?.record(error: error, context: context) }
+      }
+      WidgetCenter.shared.reloadAllTimelines()
+      self.timetableIndexingService?.scheduleReindex()
+      return TableDuplication(id: creation.id)
+    }
+  }
+
   public func duplicateMyTable(semester: Semester, title: String) async throws -> TableDuplication {
     let context = CrashContext(
       feature: feature,
