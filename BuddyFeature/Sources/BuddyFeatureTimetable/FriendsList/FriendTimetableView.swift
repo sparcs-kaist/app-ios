@@ -35,6 +35,8 @@ struct FriendTimetableView: View {
     .background(Color.systemGroupedBackground)
     .navigationTitle(viewModel.friend.name)
     .toolbarTitleDisplayMode(.inline)
+    // Friends are a place of their own, not a tab: keep the tab bar out of the way.
+    .toolbar(.hidden, for: .tabBar)
     .toolbar {
       if !viewModel.terms.isEmpty {
         ToolbarItem(placement: .topBarTrailing) {

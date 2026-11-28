@@ -22,6 +22,8 @@ struct FriendsListView: View {
     content
       .navigationTitle(Text("Friends", bundle: .module))
       .toolbarTitleDisplayMode(.inlineLarge)
+      // Friends are a place of their own, not a tab: keep the tab bar out of the way.
+      .toolbar(.hidden, for: .tabBar)
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
           Button {
