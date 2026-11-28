@@ -7,6 +7,7 @@
 
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 import TimetableUI
 
 /// A friend's timetable for one semester at a time: the one they share, or their enrolled
@@ -14,6 +15,8 @@ import TimetableUI
 struct FriendTimetableView: View {
   @State private var viewModel: FriendTimetableViewModel
   @State private var selectedLecture: LectureItem?
+  /// The active fold as column geometry, so the two columns meet in the crease.
+  @State private var foldSplit: FoldSplit?
 
   /// Keeps the grid usable on short (landscape) screens, as the main timetable does.
   private static let minimumGridHeight: CGFloat = 500
@@ -24,7 +27,10 @@ struct FriendTimetableView: View {
 
   var body: some View {
     GeometryReader { reader in
-      content(gridHeight: max(reader.size.height * 0.8, Self.minimumGridHeight))
+      content(
+        gridHeight: max(reader.size.height * 0.8, Self.minimumGridHeight),
+        isWide: reader.size.width > LayoutMetrics.twoColumnWidthThreshold
+      )
     }
     .background(Color.systemGroupedBackground)
     .navigationTitle(viewModel.friend.name)
@@ -55,7 +61,7 @@ struct FriendTimetableView: View {
   }
 
   @ViewBuilder
-  private func content(gridHeight: CGFloat) -> some View {
+  private func content(gridHeight: CGFloat, isWide: Bool) -> some View {
     switch viewModel.viewState {
     case .loading:
       ProgressView()
@@ -79,45 +85,72 @@ struct FriendTimetableView: View {
     case .loaded(let friendTimetable):
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
-          HStack {
-            sourceLabel(friendTimetable)
-            Spacer()
-            if !viewModel.sharedLectureIDs.isEmpty {
-              Label {
-                Text("\(viewModel.sharedLectureIDs.count) Shared", bundle: .module)
-              } icon: {
-                Image(systemName: "person.2.fill")
-              }
-              .font(.subheadline)
-              .foregroundStyle(.secondary)
+          header(friendTimetable)
+
+          if isWide {
+            // As the timetable tab lays out a wide screen: the grid on the left, its lectures
+            // on the right. Half-folded, the gutter widens to the fold band and the grid takes
+            // the leading half, so neither is cut in two by the crease.
+            HStack(alignment: .top, spacing: foldSplit?.gutter ?? 28) {
+              grid(friendTimetable, height: gridHeight)
+                .frame(minWidth: foldSplit?.leadingWidth, maxWidth: foldSplit?.leadingWidth ?? .infinity)
+              lectureList(friendTimetable)
+                .frame(maxWidth: .infinity)
             }
+            .foldSplit($foldSplit)
+            .animation(.snappy, value: foldSplit)
+          } else {
+            grid(friendTimetable, height: gridHeight)
+            lectureList(friendTimetable)
           }
-
-          ThemedGridCard {
-            TimetableGrid(
-              selectedTimetable: friendTimetable.timetable,
-              sharedLectureIDs: viewModel.sharedLectureIDs,
-              selectedLecture: { showLecture($0) },
-              placement: .view
-            )
-          }
-          .frame(height: gridHeight)
-
-          LectureList(
-            lectures: friendTimetable.timetable.lectures,
-            activities: friendTimetable.timetable.activities,
-            selectedLecture: { showLecture($0) },
-            sharedLectureIDs: viewModel.sharedLectureIDs
-          )
-          .timetableCardStyle()
         }
         .padding()
         // Crossfade from one semester's table to the next.
         .animation(.spring, value: friendTimetable)
       }
-      .scrollContentWidth()
+      // One readable column when narrow; two when wide take the whole width, as the timetable
+      // tab does. Either way the scroll bar runs along the screen's edge.
+      .scrollContentWidth(isEnabled: !isWide, indicatorsAtScreenEdge: true)
       .refreshable { await viewModel.load() }
     }
+  }
+
+  private func header(_ friendTimetable: FriendTimetable) -> some View {
+    HStack {
+      sourceLabel(friendTimetable)
+      Spacer()
+      if !viewModel.sharedLectureIDs.isEmpty {
+        Label {
+          Text("\(viewModel.sharedLectureIDs.count) Shared", bundle: .module)
+        } icon: {
+          Image(systemName: "person.2.fill")
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  private func grid(_ friendTimetable: FriendTimetable, height: CGFloat) -> some View {
+    ThemedGridCard {
+      TimetableGrid(
+        selectedTimetable: friendTimetable.timetable,
+        sharedLectureIDs: viewModel.sharedLectureIDs,
+        selectedLecture: { showLecture($0) },
+        placement: .view
+      )
+    }
+    .frame(height: height)
+  }
+
+  private func lectureList(_ friendTimetable: FriendTimetable) -> some View {
+    LectureList(
+      lectures: friendTimetable.timetable.lectures,
+      activities: friendTimetable.timetable.activities,
+      selectedLecture: { showLecture($0) },
+      sharedLectureIDs: viewModel.sharedLectureIDs
+    )
+    .timetableCardStyle()
   }
 
   /// Says whether this is a timetable the friend chose to share or their enrolled lectures.

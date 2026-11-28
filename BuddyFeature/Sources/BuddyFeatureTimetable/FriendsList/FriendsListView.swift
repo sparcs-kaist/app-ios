@@ -121,6 +121,9 @@ struct FriendsListView: View {
           }
         }
       }
+      // Rows at a readable width on the inner display, as other scrolling screens are, with the
+      // scroll bar along the screen's edge.
+      .scrollContentWidth(indicatorsAtScreenEdge: true)
       .overlay {
         if matches.isEmpty {
           ContentUnavailableView.search(text: searchText)
