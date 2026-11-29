@@ -17,12 +17,12 @@ struct StartEditingTip: Tip {
   static let duplicateMyTable = "duplicateMyTable"
 
   var title: Text { Text("Make Your Own Table", bundle: .module) }
-  var message: Text? { Text("My Table is read-only. Create a table, or duplicate My Table, to start editing.", bundle: .module) }
+  var message: Text? { Text("Academic Timetable is read-only. Create a timetable, or duplicate Academic Timetable, to start editing.", bundle: .module) }
   var image: Image? { Image(systemName: "square.and.pencil") }
   var actions: [Action] {
     [
       Action(id: Self.newTable, title: String(localized: "New Table", bundle: .module)),
-      Action(id: Self.duplicateMyTable, title: String(localized: "Duplicate My Table", bundle: .module)),
+      Action(id: Self.duplicateMyTable, title: String(localized: "Duplicate Academic Timetable", bundle: .module)),
     ]
   }
   var rules: [Rule] { TimetableOnboarding.rules(for: .startEditing) }
@@ -151,6 +151,24 @@ struct QuickFillTip: Tip {
   var rules: [Rule] {
     [#Rule(Self.activityCreationOpened) { $0.donations.count >= 2 }]
   }
+}
+
+// MARK: - Friends
+
+/// Under the table selector once the onboarding is over, pointing at the Friends button by its
+/// symbol; inline, as a popover on a toolbar item doesn't show.
+struct FindFriendsTip: Tip {
+  var title: Text { Text("See Your Friends’ Timetables", bundle: .module) }
+  var message: Text? { Text("Tap \(Image(systemName: "person.2")) to add friends and see when they’re in class.", bundle: .module) }
+  var image: Image? { Image(systemName: "person.2") }
+  var rules: [Rule] { TimetableOnboarding.afterOnboardingRules }
+}
+
+/// At the top of the friends list, below the Choose What Friends See row.
+struct SwipeFriendTip: Tip {
+  var title: Text { Text("Swipe to Favorite or Delete", bundle: .module) }
+  var message: Text? { Text("Swipe right on a friend to add them to Favorites, or left to delete them.", bundle: .module) }
+  var image: Image? { Image(systemName: "hand.draw") }
 }
 
 extension EnvironmentValues {

@@ -18,7 +18,7 @@ struct TimetableSelectionTests {
           endDate: Semester.mock.endDate, eventDate: Semester.mock.eventDate)
   }
 
-  @Test func restoresTimetableAndOlderSemesterWithNewViewModel() async {
+  @Test func opensOnCurrentSemesterAndRemembersEachSemestersTimetable() async {
     let suite = "TimetableSelectionTests.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
@@ -28,11 +28,18 @@ struct TimetableSelectionTests {
     first.selectedTimetableID = 44
     let restored = TimetableViewModel(selectionStore: .init(defaults: UserDefaults(suiteName: suite)!), timetableUseCase: api)
     await restored.setup()
+    #expect(restored.selectedSemester == .mock)
+    #expect(restored.selectedTimetableID == nil)
+    restored.selectedSemester = archived
     await restored.updateTimetableList()
     await restored.loadTimetable()
-    #expect(restored.selectedSemester == archived)
     #expect(restored.selectedTimetableID == 44)
     #expect(restored.timetable?.id == "44")
+    // Choosing in one semester leaves the other's memory alone.
+    restored.selectedSemester = .mock
+    #expect(restored.selectedTimetableID == nil)
+    restored.selectedSemester = archived
+    #expect(restored.selectedTimetableID == 44)
   }
 
   @Test func restoresMyTableInsteadOfAFormerSelection() async {
@@ -46,8 +53,9 @@ struct TimetableSelectionTests {
     first.selectedTimetableID = nil
     let restored = TimetableViewModel(selectionStore: .init(defaults: defaults), timetableUseCase: api)
     await restored.setup()
+    #expect(restored.selectedSemester == .mock)
+    restored.selectedSemester = archived
     await restored.loadTimetable()
-    #expect(restored.selectedSemester == archived)
     #expect(restored.selectedTimetableID == nil)
     #expect(restored.timetable?.id == "my")
   }
@@ -61,9 +69,11 @@ struct TimetableSelectionTests {
     let api = SelectionUseCase(semesters: [archived, .mock], tableID: nil)
     let model = TimetableViewModel(selectionStore: store, timetableUseCase: api)
     await model.setup()
+    model.selectedSemester = archived
+    #expect(model.selectedTimetableID == 44)
     await model.updateTimetableList()
     #expect(model.selectedTimetableID == nil)
-    #expect(store.selection?.timetableID == nil)
+    #expect(store.selection(for: archived)?.timetableID == nil)
   }
 
   @Test func failedListRefreshKeepsSelection() async {
@@ -76,9 +86,10 @@ struct TimetableSelectionTests {
     api.isOffline = true
     let model = TimetableViewModel(selectionStore: store, timetableUseCase: api)
     await model.setup()
+    model.selectedSemester = archived
     await model.updateTimetableList()
     #expect(model.selectedTimetableID == 44)
-    #expect(store.selection?.timetableID == 44)
+    #expect(store.selection(for: archived)?.timetableID == 44)
   }
 
   @Test func unavailableSemesterFallsBackToCurrentAndSignOutClearsPreference() async {
@@ -100,16 +111,16 @@ struct TimetableSelectionTests {
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
     let store = TimetableSelectionStore(defaults: defaults)
-    store.save(semester: archived, timetableID: 44)
+    store.save(semester: .mock, timetableID: 44)
     let api = SelectionUseCase(semesters: [archived, .mock], tableID: 44)
     let table = Timetable(id: "44", lectures: [Lecture.mock])
     api.cached = .init(semesters: [archived, .mock], currentSemester: .mock,
-      timetables: [.init(id: 44, title: "Saved", year: archived.year, semester: archived.semesterType)],
+      timetables: [.init(id: 44, title: "Saved", year: Semester.mock.year, semester: Semester.mock.semesterType)],
       timetable: table, updatedAt: .distantPast)
     api.allReadsOffline = true
     let model = TimetableViewModel(selectionStore: store, timetableUseCase: api)
     await model.refresh()
-    #expect(model.selectedSemester == archived)
+    #expect(model.selectedSemester == .mock)
     #expect(model.selectedTimetableID == 44)
     #expect(model.timetable == table)
     #expect(model.timetables.first?.title == "Saved")
@@ -245,12 +256,46 @@ struct TimetableSelectionTests {
     api.allReadsOffline = true
     let model = TimetableViewModel(selectionStore: store, timetableUseCase: api)
     await model.setup()
-    #expect(model.selectedSemester == nil)
-    #expect(store.selection?.matches(archived) == true)
-    #expect(store.selection?.timetableID == 44)
+    #expect(model.selectedSemester == .mock)
+    #expect(store.selection(for: archived)?.timetableID == 44)
     api.allReadsOffline = false
     await model.refresh()
-    #expect(model.selectedSemester == archived && model.selectedTimetableID == 44)
+    #expect(model.selectedSemester == .mock)
+    model.selectedSemester = archived
+    #expect(model.selectedTimetableID == 44)
+  }
+
+  @Test func offlineLaunchWithoutCurrentSemesterOpensOnTheLastViewed() async {
+    let suite = "TimetableOffline.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let store = TimetableSelectionStore(defaults: defaults)
+    store.save(semester: archived, timetableID: 44)
+    let api = SelectionUseCase(semesters: [archived, .mock], tableID: 44)
+    api.cached = .init(semesters: [archived, .mock], currentSemester: nil)
+    api.allReadsOffline = true
+    let model = TimetableViewModel(selectionStore: store, timetableUseCase: api)
+    await model.setup()
+    #expect(model.selectedSemester == archived)
+    #expect(model.selectedTimetableID == 44)
+    // Once the current semester is known, it takes over: nobody picked this one.
+    api.allReadsOffline = false
+    await model.refresh()
+    #expect(model.selectedSemester == .mock)
+  }
+
+  @Test func aSemesterPickedThisRunIsNotReplacedByTheCurrentOne() async {
+    let suite = "TimetableOffline.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let store = TimetableSelectionStore(defaults: defaults)
+    let api = SelectionUseCase(semesters: [archived, .mock], tableID: 44)
+    let model = TimetableViewModel(selectionStore: store, timetableUseCase: api)
+    await model.setup()
+    #expect(model.selectedSemester == .mock)
+    model.selectedSemester = archived
+    await model.refresh()
+    #expect(model.selectedSemester == archived)
   }
 
   @Test func staleSavedListCannotEraseSelectionAndAuthFailureIsNotShownAsFreshData() async {
@@ -323,9 +368,18 @@ private final class SelectionUseCase: TimetableUseCaseProtocol {
   func renameTable(id: Int, title: String) async throws { mutationCount += 1 }
   func createTable(semester: Semester) async throws -> TableCreation { throw NetworkError.notFound }
   func duplicateMyTable(semester: Semester, title: String) async throws -> TableDuplication { throw NetworkError.notFound }
-  func addLecture(timetableID: Int, lectureID: Int) async throws { mutationCount += 1 }
-  func deleteLecture(timetableID: Int, lectureID: Int) async throws { }
-  func applyChanges(timetableID: Int, changes: [TimetableItemChange]) async throws { mutationCount += 1 }
+  func duplicateTable(id: Int, semester: Semester, title: String) async throws -> TableDuplication { throw NetworkError.notFound }
+  func addLecture(timetableID: Int, lectureID: Int) async throws -> Timetable {
+    mutationCount += 1
+    return .init(id: String(timetableID), lectures: [])
+  }
+  func deleteLecture(timetableID: Int, lectureID: Int) async throws -> Timetable {
+    .init(id: String(timetableID), lectures: [])
+  }
+  func applyChanges(timetableID: Int, changes: [TimetableItemChange]) async throws -> Timetable {
+    mutationCount += 1
+    return .init(id: String(timetableID), lectures: [])
+  }
   func saveActivity(timetableID: Int, activityID: Int?, draft: TimetableActivityDraft) async throws -> Timetable { throw NetworkError.notFound }
   func deleteActivity(timetableID: Int, activityID: Int) async throws -> Timetable { throw NetworkError.notFound }
 }

@@ -16,7 +16,7 @@ public enum ClassEventWriteError: LocalizedError, Equatable {
   public var errorDescription: String? {
     switch self {
     case .myTableIsReadOnly:
-      String(localized: "My Table follows your course registration, so Siri can't change it. In Buddy, duplicate My Table or select one of your own timetables, then try again.", bundle: .module)
+      String(localized: "Academic Timetable follows your course registration, so Siri can't change it. In Buddy, duplicate Academic Timetable or select one of your own timetables, then try again.", bundle: .module)
     case .lectureIsReadOnly:
       String(localized: "Lectures follow your course registration, so Siri can't change them.", bundle: .module)
     case .academicIsReadOnly:

@@ -89,13 +89,15 @@ public final class TimetableEntityIndexer: TimetableIndexingServiceProtocol {
   /// Reads the cache the app has just refreshed. A table selected just before
   /// leaving the app may not be fetched yet, and from the cache alone it would
   /// resolve to My Table, so that case goes through the app's use case instead.
-  private static func resolver(cache: TimetableCache) -> ActiveTimetableResolver {
-    if let id = TimetableSelectionStore().selection?.timetableID,
+  private static func resolver(cache: TimetableCache) async -> ActiveTimetableResolver {
+    let cached = CachedTimetableUseCase(cache: cache)
+    if let semester = await cached.getCurrentSemester(),
+       let id = TimetableSelectionStore().selection(for: semester)?.timetableID,
        cache.timetable(forKey: String(id)) == nil,
        let app = ActiveTimetableResolver.app() {
       return app
     }
-    return ActiveTimetableResolver(useCase: CachedTimetableUseCase(cache: cache))
+    return ActiveTimetableResolver(useCase: cached)
   }
 
   /// Removes every entity as entities, which is what drops them from the

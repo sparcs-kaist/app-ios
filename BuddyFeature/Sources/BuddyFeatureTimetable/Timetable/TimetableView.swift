@@ -45,8 +45,9 @@ public struct TimetableView: View {
   @Namespace private var creditsTransition
   private let startEditingTip = StartEditingTip()
   private let addEventTip = AddEventTip()
-  /// Sharing, then asking Siri, once the onboarding is over.
+  /// Friends, sharing, then asking Siri, once the onboarding is over.
   @State private var followUpTips = TipGroup(.ordered) {
+    FindFriendsTip()
     ShareTimetableTip()
     AskSiriTip()
   }
@@ -62,6 +63,8 @@ public struct TimetableView: View {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.verticalSizeClass) private var verticalSizeClass
 
+  @State private var rootSize: CGSize?
+
   /// Keeps the grid usable on short (landscape) screens where `80%` of the
   /// available height would otherwise squash it.
   private static let minimumGridHeight: CGFloat = 500
@@ -71,7 +74,7 @@ public struct TimetableView: View {
       NavigationStack(path: $path) {
         ScrollView {
           content(
-            gridHeight: max(reader.size.height * 0.8, Self.minimumGridHeight),
+            gridHeight: gridHeight(for: reader.size),
             isWide: reader.size.width > LayoutMetrics.twoColumnWidthThreshold
           )
           .padding()
@@ -94,6 +97,15 @@ public struct TimetableView: View {
         .toolbarTitleDisplayMode(.inlineLarge)
         .background(Color.systemGroupedBackground)
         .toolbar {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button(String(localized: "Friends", bundle: .module), systemImage: "person.2") {
+              FindFriendsTip().invalidate(reason: .actionPerformed)
+              path.append(TimetableRoute.friends)
+            }
+          }
+
+          ToolbarSpacer(.fixed, placement: .topBarTrailing)
+
           ToolbarItem(placement: .topBarTrailing) {
 						Menu("Add Event", systemImage: "square.badge.plus") {
 							Button(String(localized: "Add Lecture", bundle: .module), systemImage: "book.badge.plus") {
@@ -126,6 +138,11 @@ public struct TimetableView: View {
           case .credits:
             CreditCalculationView(viewModel: creditViewModel)
               .navigationTransition(.zoom(sourceID: CreditsSummaryCard.transitionID, in: creditsTransition))
+          case .friends:
+            // On the path rather than `isPresented`, so a friend it pushes by value lands above it.
+            // No zoom from the toolbar button: it hid the Friends list's leading toolbar item
+            // on the first push.
+            FriendsListView()
           }
         }
         .sheet(item: $selectedLecture) { (item: LectureItem) in
@@ -256,6 +273,11 @@ public struct TimetableView: View {
       .onChange(of: path.count) { _, count in
         searchSession?.stackDidChange(count: count)
       }
+      .onChange(of: reader.size, initial: true) { _, size in
+        if path.isEmpty {
+          rootSize = size
+        }
+      }
     }
     .timetableThemeFromSettings()
     .task { await viewModel.observeConnectivity() }
@@ -315,7 +337,7 @@ public struct TimetableView: View {
           Task {
             switch action.id {
             case StartEditingTip.newTable: await viewModel.createTable()
-            case StartEditingTip.duplicateMyTable: await viewModel.duplicateMyTable()
+            case StartEditingTip.duplicateMyTable: await viewModel.duplicateTable()
             default: break
             }
           }
@@ -323,6 +345,10 @@ public struct TimetableView: View {
         .tint(.pink)
       } else if canAddEvent {
         TipView(addEventTip)
+          .tint(.pink)
+      }
+      if let tip = followUpTips.currentTip as? FindFriendsTip {
+        TipView(tip)
           .tint(.pink)
       }
       siriTip
@@ -366,10 +392,10 @@ public struct TimetableView: View {
       createTimetable: {
         await viewModel.createTable()
       },
-      duplicateMyTable: {
-        await viewModel.duplicateMyTable()
+      duplicateTimetable: {
+        await viewModel.duplicateTable()
       },
-      isDuplicatingMyTable: viewModel.isDuplicatingTable,
+      isDuplicating: viewModel.isDuplicatingTable,
       renameTimetable: { title in
         await viewModel.renameTable(title: title)
       },
@@ -508,6 +534,14 @@ public struct TimetableView: View {
     }
   }
 
+  private func gridHeight(for size: CGSize) -> CGFloat {
+    var height = size.height
+    if let rootSize, rootSize.width == size.width {
+      height = min(height, rootSize.height)
+    }
+    return max(height * 0.8, Self.minimumGridHeight)
+  }
+
   /// Regular in both directions, as on an iPad or the inner display of iPhone Duo, and wide enough
   /// for two panes. A large iPhone in landscape is regular width but too short for them. Read here,
   /// from the whole window, since the search's open inspector narrows it.
@@ -550,7 +584,7 @@ public struct TimetableView: View {
       if let id = viewModel.selectedTimetableID {
         return String(localized: "Timetable \(id)", bundle: .module)
       }
-      return String(localized: "My Table", bundle: .module)
+      return String(localized: "Academic Timetable", bundle: .module)
     }
     return timetable.title.isEmpty ? String(localized: "Untitled", bundle: .module) : timetable.title
   }
@@ -668,6 +702,7 @@ public struct TimetableView: View {
 enum TimetableRoute: Hashable {
   case lectureSearch
   case credits
+  case friends
 }
 
 struct TimetableShareImage: Identifiable {

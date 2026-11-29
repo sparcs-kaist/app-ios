@@ -1772,18 +1772,18 @@
         }
       }
     },
-    "My Table follows your course registration, so Siri can't change it. In Buddy, duplicate My Table or select one of your own timetables, then try again." : {
+    "Academic Timetable follows your course registration, so Siri can't change it. In Buddy, duplicate Academic Timetable or select one of your own timetables, then try again." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My Table follows your course registration, so Siri can't change it. In Buddy, duplicate My Table or select one of your own timetables, then try again."
+            "value" : "Academic Timetable follows your course registration, so Siri can't change it. In Buddy, duplicate Academic Timetable or select one of your own timetables, then try again."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 시간표는 수강신청 내역을 따르기 때문에 Siri가 변경할 수 없습니다. Buddy에서 내 시간표를 복제하거나 직접 만든 시간표를 선택한 후 다시 시도하세요."
+            "value" : "학사 시간표는 수강신청 내역을 따르기 때문에 Siri가 변경할 수 없습니다. Buddy에서 학사 시간표를 복제하거나 직접 만든 시간표를 선택한 후 다시 시도하세요."
           }
         }
       }
@@ -1896,6 +1896,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시간표 활동은 매주 반복되므로 Siri는 모든 주를 한꺼번에만 변경할 수 있습니다."
+          }
+        }
+      }
+    },
+    "No one has this code. Check it with your friend." : {
+      "comment" : "Shown when a friend code belongs to no one.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 코드를 사용하는 사람이 없습니다. 친구에게 코드를 다시 확인해 주세요."
+          }
+        }
+      }
+    },
+    "This is your own code. Enter your friend’s code instead." : {
+      "comment" : "Shown when the user enters their own friend code.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 코드입니다. 친구의 코드를 입력해 주세요."
+          }
+        }
+      }
+    },
+    "Too many attempts. Try again in %@." : {
+      "comment" : "Shown after too many friend codes. The argument is how long to wait, such as “2 minutes”.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시도 횟수가 너무 많습니다. %@ 후에 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "Too many attempts. Try again later." : {
+      "comment" : "Shown after too many friend codes when the wait is unknown.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시도 횟수가 너무 많습니다. 잠시 후 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "Adding friends by code isn’t available right now. Try again later." : {
+      "comment" : "Shown when friend codes can’t be checked.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 코드로 친구를 추가할 수 없습니다. 잠시 후 다시 시도해 주세요."
           }
         }
       }

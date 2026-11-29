@@ -37,6 +37,7 @@ public final class TimetableViewModel {
   public var selectedSemester: Semester? = nil {
     didSet {
       guard selectedSemester != oldValue else { return }
+      if !isRestoringSemester { hasChosenSemester = true }
       timetableListTask?.cancel()
       timetableLoadTask?.cancel()
       timetables = []
@@ -48,16 +49,17 @@ public final class TimetableViewModel {
       loadError = nil
       refreshFailures.subtract(["list", "table"])
       offlineFailures.subtract(["list", "table"])
-      if let selectedSemester, let saved = selectionStore.selection, saved.matches(selectedSemester) {
-        selectedTimetableID = saved.timetableID
-      } else {
-        selectedTimetableID = nil
-      }
+      // Each semester reopens on the timetable last chosen in it.
+      selectedTimetableID = selectedSemester.flatMap { selectionStore.selection(for: $0)?.timetableID }
       timetableListTask = Task {
         await updateTimetableList()
       }
     }
   }
+
+  /// Set once the person picks a semester; until then the current semester wins.
+  @ObservationIgnored private var hasChosenSemester = false
+  @ObservationIgnored private var isRestoringSemester = false
 
   @ObservationIgnored private var timetableListTask: Task<Void, Never>?
   @ObservationIgnored private var widgetReloadTask: Task<Void, Never>?
@@ -116,6 +118,10 @@ public final class TimetableViewModel {
   private var networkUnavailable = false
   @ObservationIgnored private var loadGeneration = 0
   @ObservationIgnored private var listGeneration = 0
+  /// Lecture edits under way, and whether any two overlapped. Their answers can arrive in
+  /// any order, so after an overlap none is trusted and the table is loaded afresh instead.
+  @ObservationIgnored private var editsInFlight = 0
+  @ObservationIgnored private var editsOverlapped = false
   @ObservationIgnored private var setupGeneration = 0
   @ObservationIgnored private var isRefreshing = false
   public var isOffline: Bool { networkUnavailable || !offlineFailures.isEmpty }
@@ -174,17 +180,32 @@ public final class TimetableViewModel {
     }
   }
 
+  /// Opens on the current semester, each launch. A semester the person picked
+  /// themselves stays, even if the current semester is only learned afterwards.
+  /// Without a current semester yet (offline, nothing cached), the last semester
+  /// viewed stands in until one arrives.
   private func restoreSelection(current: Semester?, authoritative: Bool = false) {
+    if hasChosenSemester, let selectedSemester, semesters.contains(selectedSemester) { return }
+    if let current, semesters.isEmpty || semesters.contains(current) {
+      setRestoredSemester(current)
+      return
+    }
     if let selectedSemester, semesters.contains(selectedSemester) { return }
     if let saved = selectionStore.selection {
       if let semester = semesters.first(where: saved.matches) {
-        selectedSemester = semester
+        setRestoredSemester(semester)
         return
       }
       // An incomplete saved semester list cannot invalidate a persisted preference.
       if !authoritative { return }
     }
-    if let current { selectedSemester = current }
+    if let current { setRestoredSemester(current) }
+  }
+
+  private func setRestoredSemester(_ semester: Semester) {
+    isRestoringSemester = true
+    selectedSemester = semester
+    isRestoringSemester = false
   }
 
   /// Also refresh navigation so an offline cold launch can recover.
@@ -251,6 +272,9 @@ public final class TimetableViewModel {
     // A second tap while the first add is in flight would race it.
     isAddingLecture = true
     defer { isAddingLecture = false }
+    beginEdit()
+    var edited: Timetable?
+    defer { endEdit(showing: edited, id: selectedTimetableID) }
 
     do {
       // Check against the server's copy, which may have changed since the search opened.
@@ -260,15 +284,16 @@ public final class TimetableViewModel {
       showRefreshedTable(current, id: selectedTimetableID)
       guard !current.contains(lecture) else { return }
       let overlapping = current.overlapping(with: lecture)
+      let updated: Timetable
       if overlapping.lectures.isEmpty && overlapping.activities.isEmpty {
-        try await timetableUseCase.addLecture(timetableID: selectedTimetableID, lectureID: lecture.id)
+        updated = try await timetableUseCase.addLecture(timetableID: selectedTimetableID, lectureID: lecture.id)
       } else {
         guard replacingConflicts else { throw TimetableActivityError.overlap }
         // One batch, which the server applies all together or not at all: a failure
         // leaves every lecture and activity where it was, with nothing to put back.
         let removals: [TimetableItemChange] = overlapping.lectures.map { .removeLecture(lectureID: $0.id) }
           + overlapping.activities.map { .removeActivity(activityID: $0.id) }
-        try await timetableUseCase.applyChanges(
+        updated = try await timetableUseCase.applyChanges(
           timetableID: selectedTimetableID,
           changes: removals + [.addLecture(lectureID: lecture.id)]
         )
@@ -276,10 +301,7 @@ public final class TimetableViewModel {
       }
       analyticsService?.logEvent(TimetableViewEvent.lectureAdded)
       TimetableOnboarding.lectureAdded()
-      timetableLoadTask?.cancel()
-      timetableLoadTask = Task {
-        await loadTimetable()
-      }
+      edited = updated
 			WidgetCenter.shared.reloadAllTimelines()
     } catch {
       crashlyticsService?.recordException(error: error)
@@ -289,6 +311,39 @@ public final class TimetableViewModel {
       )
       isAlertPresented = true
     }
+  }
+
+  private func beginEdit() {
+    if editsInFlight > 0 { editsOverlapped = true }
+    editsInFlight += 1
+  }
+
+  /// Shows what the last edit left, or, after edits overlapped, loads the table afresh.
+  private func endEdit(showing table: Timetable?, id: Int) {
+    editsInFlight -= 1
+    guard editsInFlight == 0 else { return }
+    if editsOverlapped {
+      editsOverlapped = false
+      guard selectedTimetableID == id else { return }
+      timetableLoadTask?.cancel()
+      timetableLoadTask = Task { await loadTimetable() }
+    } else if let table {
+      showEditedTable(table, id: id)
+    }
+  }
+
+  /// Puts the table an edit answered with on screen, if it is still the one selected.
+  /// It is the server's copy after the edit, so there is nothing to fetch again.
+  private func showEditedTable(_ table: Timetable, id: Int) {
+    guard selectedTimetableID == id else { return }
+    timetableLoadTask?.cancel()
+    // Also turns away a load already under way, such as a refresh, whose table predates the edit.
+    loadGeneration += 1
+    timetable = table
+    lastUpdated = .now
+    isShowingSavedData = false
+    isAwaitingFreshTable = false
+    loadError = nil
   }
 
   /// Puts a table just fetched from the server on screen, if it is still the one selected.
@@ -335,14 +390,14 @@ public final class TimetableViewModel {
     guard !isReadOnly else { return }
     guard let timetableUseCase,
           let selectedTimetableID else { return }
+    beginEdit()
+    var edited: Timetable?
+    defer { endEdit(showing: edited, id: selectedTimetableID) }
 
     do {
-      try await timetableUseCase.deleteLecture(timetableID: selectedTimetableID, lectureID: lecture.id)
+      let updated = try await timetableUseCase.deleteLecture(timetableID: selectedTimetableID, lectureID: lecture.id)
       analyticsService?.logEvent(TimetableViewEvent.lectureDeleted)
-      timetableLoadTask?.cancel()
-      timetableLoadTask = Task {
-        await loadTimetable()
-      }
+      edited = updated
 			WidgetCenter.shared.reloadAllTimelines()
     } catch {
       crashlyticsService?.recordException(error: error)
@@ -533,8 +588,9 @@ public final class TimetableViewModel {
     }
   }
 
-  /// Copies "My Table" of the selected semester into a new table and selects it.
-  func duplicateMyTable() async {
+  /// Copies the timetable on screen, the Academic Timetable or one of the user's own,
+  /// into a new table and selects it.
+  func duplicateTable() async {
     guard !isReadOnly else { return }
     guard let timetableUseCase,
           let selectedSemester,
@@ -544,10 +600,11 @@ public final class TimetableViewModel {
     defer { isDuplicatingTable = false }
 
     do {
-      let duplication = try await timetableUseCase.duplicateMyTable(
-        semester: selectedSemester,
-        title: duplicateTitle()
-      )
+      let duplication = if let sourceID = selectedTimetableID {
+        try await timetableUseCase.duplicateTable(id: sourceID, semester: selectedSemester, title: duplicateTitle())
+      } else {
+        try await timetableUseCase.duplicateMyTable(semester: selectedSemester, title: duplicateTitle())
+      }
       analyticsService?.logEvent(TimetableViewEvent.tableDuplicated)
       timetableListTask?.cancel()
       timetableListTask = Task {
@@ -577,7 +634,13 @@ public final class TimetableViewModel {
   /// A title that does not clash with the semester's existing tables, so repeated
   /// duplicates stay distinguishable in the selector.
   private func duplicateTitle() -> String {
-    let base = String(localized: "My Table Copy", bundle: .module)
+    let source = selectedTimetableID.flatMap { id in timetables.first { $0.id == id } }
+    let name = switch source {
+    case nil: String(localized: "Academic Timetable", bundle: .module)
+    case let table? where table.title.isEmpty: String(localized: "Untitled", bundle: .module)
+    case let table?: table.title
+    }
+    let base = String(localized: "\(name) Copy", bundle: .module)
     let existing = Set(timetables.map(\.title))
 
     guard existing.contains(base) else { return base }

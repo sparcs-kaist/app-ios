@@ -910,7 +910,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 메뉴에서 글을 번역하거나 긴 글을 요약할 수 있어요."
+            "value" : "%@ 메뉴에서 글을 번역하거나 긴 글을 요약할 수 있습니다."
           }
         }
       }
@@ -1278,7 +1278,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@님을 차단할까요?"
+            "value" : "%@님을 차단하시겠습니까?"
           }
         }
       }

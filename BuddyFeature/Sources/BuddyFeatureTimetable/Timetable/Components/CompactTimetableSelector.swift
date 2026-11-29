@@ -23,8 +23,9 @@ struct CompactTimetableSelector: View {
   let timetables: [TimetableSummary]
   @Binding var selectedTimetableID: Int?
   let createTimetable: () async -> Void
-  let duplicateMyTable: () async -> Void
-  let isDuplicatingMyTable: Bool
+  /// Copies the timetable on screen into a new one.
+  let duplicateTimetable: () async -> Void
+  let isDuplicating: Bool
   let renameTimetable: (String) async -> Void
   let deleteTimetable: () async -> Void
   let shareTimetable: () -> Void
@@ -99,7 +100,7 @@ struct CompactTimetableSelector: View {
           if selectedTimetableID == nil {
             Image(systemName: "checkmark")
           }
-          Text("My Table", bundle: .module)
+          Text("Academic Timetable", bundle: .module)
         }
       })
 
@@ -123,19 +124,19 @@ struct CompactTimetableSelector: View {
       }
       .disabled(isReadOnly)
 
-      Button(String(localized: "Duplicate My Table", bundle: .module), systemImage: "plus.square.on.square") {
-        Task {
-          await duplicateMyTable()
-        }
-      }
-      .disabled(isDuplicatingMyTable || isReadOnly)
-
       Divider()
 			
 			Button(String(localized: "Share", bundle: .module), systemImage: "square.and.arrow.up") {
         shareTimetable()
 			}
       .disabled(!canShareTimetable)
+
+      Button(String(localized: "Duplicate", bundle: .module), systemImage: "plus.square.on.square") {
+        Task {
+          await duplicateTimetable()
+        }
+      }
+      .disabled(isDuplicating || isReadOnly)
 
       Button(String(localized: "Rename", bundle: .module), systemImage: "square.and.pencil") {
         showRenameAlert = true
@@ -230,7 +231,7 @@ struct CompactTimetableSelector: View {
       if let id = selectedTimetableID {
         return String(localized: "Timetable \(id)", bundle: .module)
       }
-      return String(localized: "My Table", bundle: .module)
+      return String(localized: "Academic Timetable", bundle: .module)
     }
     return timetable.title.isEmpty ? String(localized: "Untitled", bundle: .module) : timetable.title
   }

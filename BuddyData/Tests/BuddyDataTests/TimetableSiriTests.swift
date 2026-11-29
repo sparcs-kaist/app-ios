@@ -249,7 +249,7 @@ struct ActiveTimetableResolverTests {
     semester: Semester? = autumn2026
   ) async -> ActiveTimetable? {
     let stub = StubTimetables(semester: semester, tables: tables, myTable: myTable, list: list)
-    return await ActiveTimetableResolver(useCase: stub, selection: { selection }).resolve()
+    return await ActiveTimetableResolver(useCase: stub, selection: { _ in selection }).resolve()
   }
 
   @Test func usesTheSelectedTableOfTheCurrentSemester() async {
@@ -286,7 +286,7 @@ struct ActiveTimetableResolverTests {
 
   @Test func widgetsSkipTheTitleRequest() async {
     let stub = StubTimetables(semester: autumn2026, tables: [42: planB], myTable: myTable, list: list)
-    let resolver = ActiveTimetableResolver(useCase: stub, selection: { .init(year: 2026, semester: .autumn, timetableID: 42) })
+    let resolver = ActiveTimetableResolver(useCase: stub, selection: { _ in .init(year: 2026, semester: .autumn, timetableID: 42) })
     let active = await resolver.resolve(includingTitle: false)
     #expect(active?.userTableID == 42)
     #expect(await stub.tableListCalls == 0)
@@ -408,7 +408,7 @@ struct ClassEventWritePolicyTests {
   }
 
   @Test func myTableRefusalHintsAtDuplicating() {
-    #expect(ClassEventWriteError.myTableIsReadOnly.errorDescription?.contains("duplicate My Table") == true)
+    #expect(ClassEventWriteError.myTableIsReadOnly.errorDescription?.contains("duplicate Academic Timetable") == true)
   }
 }
 
@@ -482,7 +482,7 @@ struct TimetableSiriPlumbingTests {
 
     let active = await ActiveTimetableResolver(
       useCase: useCase,
-      selection: { .init(year: 2026, semester: .autumn, timetableID: 42) }
+      selection: { _ in .init(year: 2026, semester: .autumn, timetableID: 42) }
     ).resolve()
     #expect(active?.source == .userTable(id: 42, title: "Plan B"))
   }
@@ -491,7 +491,6 @@ struct TimetableSiriPlumbingTests {
     let spy = IndexingSpy()
     let useCase = TimetableUseCase(
       otlTimetableRepository: repository { target in
-        if case .fetchActivities = target { return self.response(#"{"custom_blocks":[]}"#) }
         return self.response(#"{"lectures":[]}"#)
       },
       cache: TimetableCache(modelContainer: try makeContainer()),
@@ -525,7 +524,6 @@ struct TimetableSiriPlumbingTests {
         case .fetchSemesters: return self.response("{\"semesters\":[\(semesterJSON)]}")
         case .fetchCurrentSemester: return self.response(semesterJSON)
         case .fetchTables: return self.response(#"{"timetables":[{"id":42,"name":"Plan B","year":2026,"semester":3,"timeTableOrder":0}]}"#)
-        case .fetchActivities: return self.response(#"{"custom_blocks":[]}"#)
         default: return self.response(#"{"lectures":[]}"#)
         }
       },

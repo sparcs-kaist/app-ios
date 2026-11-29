@@ -29,14 +29,19 @@ public extension View {
   /// `contentWidth()` for a scroll view or list. The scroll view keeps its full width, so its
   /// indicator sits at the screen's edge and a swipe anywhere scrolls it, while its content is
   /// inset to the same centred column.
-  func scrollContentWidth(isEnabled: Bool = true) -> some View {
-    modifier(ScrollContentWidth(isEnabled: isEnabled))
+  ///
+  /// - Parameter indicatorsAtScreenEdge: Also moves the scroll bar past the trailing safe area,
+  ///   to the screen's edge, instead of beside a sidebar such as iPhone Duo's vertical bar.
+  func scrollContentWidth(isEnabled: Bool = true, indicatorsAtScreenEdge: Bool = false) -> some View {
+    modifier(ScrollContentWidth(isEnabled: isEnabled, indicatorsAtScreenEdge: indicatorsAtScreenEdge))
   }
 }
 
 private struct ScrollContentWidth: ViewModifier {
   let isEnabled: Bool
+  var indicatorsAtScreenEdge = false
   @State private var width: CGFloat = 0
+  @State private var trailingSafeArea: CGFloat = 0
 
   private var margin: CGFloat {
     isEnabled ? max(0, (width - ContentLayout.maxContentWidth) / 2) : 0
@@ -45,7 +50,8 @@ private struct ScrollContentWidth: ViewModifier {
   func body(content: Content) -> some View {
     content
       .safeAreaPadding(.horizontal, margin)
-      .contentMargins(.trailing, -margin, for: .scrollIndicators)
+      .contentMargins(.trailing, -margin - (indicatorsAtScreenEdge ? trailingSafeArea : 0), for: .scrollIndicators)
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+      .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { trailingSafeArea = $0 }
   }
 }

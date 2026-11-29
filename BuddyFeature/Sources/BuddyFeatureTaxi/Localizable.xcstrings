@@ -668,7 +668,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "제가 택시비를 결제했어요!"
+            "value" : "제가 택시비를 결제했습니다!"
           }
         }
       }
@@ -684,7 +684,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "결제자에게 송금했어요!"
+            "value" : "결제자에게 송금했습니다!"
           }
         }
       }
@@ -700,7 +700,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "도착했어요"
+            "value" : "도착했습니다"
           }
         }
       }
@@ -781,7 +781,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 방을 떠날까요?"
+            "value" : "이 방을 떠나시겠습니까?"
           }
         }
       }
@@ -797,7 +797,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이번 주엔 아직 방이 없네요. 첫 방을 만들어 보세요!"
+            "value" : "이번 주에는 아직 방이 없습니다. 첫 방을 만들어 보세요!"
           }
         }
       }
@@ -957,7 +957,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이번 주엔 아직 방이 없네요. 첫 방을 만들어 보세요!"
+            "value" : "이번 주에는 아직 방이 없습니다. 첫 방을 만들어 보세요!"
           }
         }
       }
@@ -2041,7 +2041,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "출발 시간 전까지만 도착을 표시할 수 있어요."
+            "value" : "출발 시간 전까지만 도착을 표시할 수 있습니다."
           }
         }
       }
@@ -2057,7 +2057,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 탑승의 자리를 잃게 돼요."
+            "value" : "이 탑승의 자리를 잃게 됩니다."
           }
         }
       }
