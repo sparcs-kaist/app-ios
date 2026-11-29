@@ -25,7 +25,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     didSet { updateDeviceLocation() }
   }
   public var olevTimetable: OLEVTimetable = .mock
-  public var pinnedPlaceIDs: [String] = ["N11", "OV3", "wellchai", "tom-n-toms"]
+  public var pinnedPlaceIDs: [String]
   public var deviceLocation: CLLocation?
   /// The latest fix from Core Location, kept even when it is too far from campus to show, so it can
   /// be shown once the places arrive.
@@ -37,7 +37,12 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   /// Places whose details have been merged into `places`, so they are fetched once.
   @ObservationIgnored private var detailedPlaceIDs: Set<String> = []
 
-  public init() {}
+  @ObservationIgnored private let pinStore: CampusPinStore
+
+  public init(pinStore: CampusPinStore = CampusPinStore()) {
+    self.pinStore = pinStore
+    self.pinnedPlaceIDs = pinStore.pinnedPlaceIDs()
+  }
 
   // MARK: - Dependencies
   @ObservationIgnored @Injected(
@@ -103,6 +108,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     } else {
       pinnedPlaceIDs.append(place.id)
     }
+    pinStore.save(pinnedPlaceIDs)
   }
 
   public func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu? {
