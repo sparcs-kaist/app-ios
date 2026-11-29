@@ -37,6 +37,7 @@ public final class TimetableViewModel {
   public var selectedSemester: Semester? = nil {
     didSet {
       guard selectedSemester != oldValue else { return }
+      if !isRestoringSemester { hasChosenSemester = true }
       timetableListTask?.cancel()
       timetableLoadTask?.cancel()
       timetables = []
@@ -48,16 +49,17 @@ public final class TimetableViewModel {
       loadError = nil
       refreshFailures.subtract(["list", "table"])
       offlineFailures.subtract(["list", "table"])
-      if let selectedSemester, let saved = selectionStore.selection, saved.matches(selectedSemester) {
-        selectedTimetableID = saved.timetableID
-      } else {
-        selectedTimetableID = nil
-      }
+      // Each semester reopens on the timetable last chosen in it.
+      selectedTimetableID = selectedSemester.flatMap { selectionStore.selection(for: $0)?.timetableID }
       timetableListTask = Task {
         await updateTimetableList()
       }
     }
   }
+
+  /// Set once the person picks a semester; until then the current semester wins.
+  @ObservationIgnored private var hasChosenSemester = false
+  @ObservationIgnored private var isRestoringSemester = false
 
   @ObservationIgnored private var timetableListTask: Task<Void, Never>?
   @ObservationIgnored private var widgetReloadTask: Task<Void, Never>?
@@ -178,17 +180,32 @@ public final class TimetableViewModel {
     }
   }
 
+  /// Opens on the current semester, each launch. A semester the person picked
+  /// themselves stays, even if the current semester is only learned afterwards.
+  /// Without a current semester yet (offline, nothing cached), the last semester
+  /// viewed stands in until one arrives.
   private func restoreSelection(current: Semester?, authoritative: Bool = false) {
+    if hasChosenSemester, let selectedSemester, semesters.contains(selectedSemester) { return }
+    if let current, semesters.isEmpty || semesters.contains(current) {
+      setRestoredSemester(current)
+      return
+    }
     if let selectedSemester, semesters.contains(selectedSemester) { return }
     if let saved = selectionStore.selection {
       if let semester = semesters.first(where: saved.matches) {
-        selectedSemester = semester
+        setRestoredSemester(semester)
         return
       }
       // An incomplete saved semester list cannot invalidate a persisted preference.
       if !authoritative { return }
     }
-    if let current { selectedSemester = current }
+    if let current { setRestoredSemester(current) }
+  }
+
+  private func setRestoredSemester(_ semester: Semester) {
+    isRestoringSemester = true
+    selectedSemester = semester
+    isRestoringSemester = false
   }
 
   /// Also refresh navigation so an offline cold launch can recover.

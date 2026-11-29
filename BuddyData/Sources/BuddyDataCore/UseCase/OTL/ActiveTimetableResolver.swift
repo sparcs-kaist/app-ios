@@ -42,18 +42,18 @@ public struct ActiveTimetable: Sendable, Equatable {
 }
 
 /// Resolves the active timetable:
-/// 1. the timetable last selected in the Timetable tab;
-/// 2. the current semester's My Table, when that selection is My Table, empty,
-///    or from another semester.
+/// 1. the timetable last selected for the current semester in the Timetable tab;
+/// 2. the current semester's My Table, when that selection is My Table or empty,
+///    or the current semester has none.
 ///
 /// Works in the app, widgets and App Intents, and offline through the shared cache.
 public struct ActiveTimetableResolver: Sendable {
   private let useCase: TimetableUseCaseBackgroundProtocol
-  private let selection: @Sendable () -> TimetableSelectionStore.Selection?
+  private let selection: @Sendable (Semester) -> TimetableSelectionStore.Selection?
 
   public init(
     useCase: TimetableUseCaseBackgroundProtocol,
-    selection: @escaping @Sendable () -> TimetableSelectionStore.Selection? = { TimetableSelectionStore().selection }
+    selection: @escaping @Sendable (Semester) -> TimetableSelectionStore.Selection? = { TimetableSelectionStore().selection(for: $0) }
   ) {
     self.useCase = useCase
     self.selection = selection
@@ -64,7 +64,7 @@ public struct ActiveTimetableResolver: Sendable {
   public func resolve(includingTitle: Bool = true) async -> ActiveTimetable? {
     guard let semester = await useCase.getCurrentSemester() else { return nil }
 
-    if let saved = selection(), saved.matches(semester), let id = saved.timetableID {
+    if let saved = selection(semester), saved.matches(semester), let id = saved.timetableID {
       let table = await useCase.getTable(timetableID: id)
       if !table.lectures.isEmpty || !table.activities.isEmpty {
         var title: String?
