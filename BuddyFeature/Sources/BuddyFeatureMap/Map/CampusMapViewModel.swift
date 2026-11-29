@@ -7,9 +7,14 @@
 
 import Foundation
 import Observation
+import Factory
 import BuddyDomain
+import os
 
-/// Serves the map from mock data until the locations API lands; nothing here talks to a server.
+private let logger = Logger(subsystem: "org.sparcs.soap", category: "CampusMapViewModel")
+
+/// Loads places from the locations API. Menus, reviews and the OLEV timetable have no API yet and
+/// still come from mock data; so do the places when no repository is registered, as in previews.
 @MainActor
 @Observable
 public final class CampusMapViewModel: CampusMapViewModelProtocol {
@@ -24,13 +29,47 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   @ObservationIgnored private let cafeteriaMenus = CafeteriaMenu.mockList
   @ObservationIgnored private let restaurantMenus = RestaurantMenu.mockList
   private var reviewsByPlaceID = Dictionary(grouping: PlaceReview.mockList, by: \.placeID)
+  /// Places whose details have been merged into `places`, so they are fetched once.
+  @ObservationIgnored private var detailedPlaceIDs: Set<String> = []
 
   public init() {}
 
+  // MARK: - Dependencies
+  @ObservationIgnored @Injected(
+    \.campusPlaceRepository
+  ) private var campusPlaceRepository: CampusPlaceRepositoryProtocol?
+
   // MARK: - Functions
   public func fetchPlaces() async {
-    places = CampusPlace.mockList
-    state = .loaded
+    guard let campusPlaceRepository else {
+      places = CampusPlace.mockList
+      state = .loaded
+      return
+    }
+
+    do {
+      places = try await campusPlaceRepository.fetchPlaces()
+      detailedPlaceIDs = []
+      state = .loaded
+    } catch {
+      logger.error("Failed to fetch campus places: \(error.localizedDescription, privacy: .public)")
+      state = .error(message: error.localizedDescription)
+    }
+  }
+
+  public func fetchDetails(of place: CampusPlace) async {
+    guard let campusPlaceRepository, place.locationID != nil,
+          detailedPlaceIDs.insert(place.id).inserted else { return }
+
+    do {
+      let detailed = try await campusPlaceRepository.fetchDetails(of: place)
+      if let index = places.firstIndex(where: { $0.id == place.id }) {
+        places[index] = detailed
+      }
+    } catch {
+      detailedPlaceIDs.remove(place.id)
+      logger.error("Failed to fetch campus place \(place.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
   }
 
   public func togglePin(_ place: CampusPlace) {

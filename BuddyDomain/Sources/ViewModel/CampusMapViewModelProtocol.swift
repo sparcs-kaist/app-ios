@@ -18,6 +18,8 @@ public protocol CampusMapViewModelProtocol: Observable {
   var currentLongitude: Double { get }
 
   func fetchPlaces() async
+  /// Loads what the place list leaves out, such as keywords and a summary, and updates `places`.
+  func fetchDetails(of place: CampusPlace) async
   func togglePin(_ place: CampusPlace)
   func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu?
   func restaurantMenu(for place: CampusPlace) -> RestaurantMenu?

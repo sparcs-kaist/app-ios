@@ -125,7 +125,7 @@ struct CampusExploreView: View {
     ) {
       if let place = selectedPlace {
         CampusPlaceSheet(
-          place: place,
+          selectedPlace: place,
           viewModel: viewModel,
           onSelectPlace: { show($0) },
           onClose: { selectedPlace = nil }
@@ -325,7 +325,8 @@ struct CampusExploreView: View {
 
 /// Owns presentation and scroll state so resizing the sheet does not invalidate the map.
 private struct CampusPlaceSheet: View {
-  let place: CampusPlace
+  /// The place as it was picked; `place` follows it in `viewModel.places` once its details load.
+  let selectedPlace: CampusPlace
   let viewModel: CampusMapViewModelProtocol
   let onSelectPlace: (CampusPlace) -> Void
   let onClose: () -> Void
@@ -334,6 +335,10 @@ private struct CampusPlaceSheet: View {
 
   @State private var selectedDetent: PresentationDetent = .fraction(Self.cardFraction)
   @State private var hasScrolledDetails = false
+
+  private var place: CampusPlace {
+    viewModel.places.first { $0.id == selectedPlace.id } ?? selectedPlace
+  }
 
   var body: some View {
     NavigationStack {
@@ -374,6 +379,9 @@ private struct CampusPlaceSheet: View {
     }
     .onChange(of: place.id) { _, _ in
       hasScrolledDetails = false
+    }
+    .task(id: selectedPlace.id) {
+      await viewModel.fetchDetails(of: selectedPlace)
     }
     .presentationDetents([.fraction(Self.cardFraction), .large], selection: $selectedDetent)
     .presentationBackgroundInteraction(.enabled(upThrough: .fraction(Self.cardFraction)))
