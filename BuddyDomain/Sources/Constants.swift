@@ -225,6 +225,11 @@ public enum Constants {
   public static let phoneNumberLength = 11
   public static let taxiResidenceMaxLength = 15
   
+  // MARK: Campus Map
+  /// Metres. With no campus place this close, the device counts as off campus: the map shows no
+  /// blue dot and no distances.
+  public static let campusMapNearbyPlaceRadius: Double = 3_000
+
   // MARK: Ara
   public static let araPostURL = {
     if Status.isProduction {

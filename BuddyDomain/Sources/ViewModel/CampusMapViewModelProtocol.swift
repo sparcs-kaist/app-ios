@@ -15,8 +15,9 @@ public protocol CampusMapViewModelProtocol: Observable {
   var olevTimetable: OLEVTimetable { get }
   /// Pinned place IDs, in the order they were pinned.
   var pinnedPlaceIDs: [String] { get }
-  /// The device's location while some place on the map is within 1 km of it; `nil` without
-  /// permission or farther away, when the map shows no blue dot and no distances.
+  /// The device's location while some place on the map is within
+  /// `Constants.campusMapNearbyPlaceRadius` of it; `nil` without permission or farther away, when
+  /// the map shows no blue dot and no distances.
   var deviceLocation: CLLocation? { get }
 
   func fetchPlaces() async

@@ -153,15 +153,12 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
 
   // MARK: - Location
 
-  /// With no place within this distance the device counts as off campus, where distances to
-  /// campus places would be meaningless.
-  private static let nearbyPlaceRadius: CLLocationDistance = 1_000
-
-  /// Shows `latestFix` when some place is within `nearbyPlaceRadius` of it, and hides it otherwise.
+  /// Shows `latestFix` when some place is within `Constants.campusMapNearbyPlaceRadius` of it, and
+  /// hides it otherwise.
   /// Runs on every fix and whenever `places` changes.
   private func updateDeviceLocation() {
     guard let fix = latestFix,
-          places.contains(where: { $0.location.distance(from: fix) <= Self.nearbyPlaceRadius }) else {
+          places.contains(where: { $0.location.distance(from: fix) <= Constants.campusMapNearbyPlaceRadius }) else {
       if deviceLocation != nil { deviceLocation = nil }
       return
     }
