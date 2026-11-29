@@ -1249,6 +1249,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos to attach to your reviews of campus places.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Show where you are on the Campus map and how far places are from you.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save timetables and images from posts to your photo library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -1296,6 +1297,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos to attach to your reviews of campus places.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Show where you are on the Campus map and how far places are from you.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save timetables and images from posts to your photo library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
