@@ -1,4 +1,5 @@
 import Testing
+import Observation
 import Factory
 @testable import BuddyDomain
 @testable import BuddyFeatureTimetable
@@ -11,8 +12,11 @@ struct TimetableSharingViewModelTests {
 
   init() {
     Container.shared.crashlyticsService.register { MockCrashlyticsService() }
+    Container.shared.analyticsService.register { MockAnalyticsService() }
     let useCase = useCase
     Container.shared.v2TimetableUseCase.register { useCase }
+    // Previews don't need it.
+    Container.shared.timetableSharingUseCase.register { nil }
   }
 
   @Test func aPreviewThatCouldntLoadIsFetchedAgainNextTime() async {
