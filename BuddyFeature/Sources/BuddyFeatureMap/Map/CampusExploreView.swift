@@ -232,7 +232,11 @@ struct CampusExploreView: View {
 
   private func showMyLocation() {
     withAnimation {
-      position = .camera(MapCamera(centerCoordinate: viewModel.currentLocation.coordinate, distance: 900))
+      if let deviceLocation = viewModel.deviceLocation {
+        position = .camera(MapCamera(centerCoordinate: deviceLocation.coordinate, distance: 900))
+      } else {
+        position = .kaist
+      }
     }
   }
 

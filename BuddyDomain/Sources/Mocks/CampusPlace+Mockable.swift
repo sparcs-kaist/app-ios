@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import CoreLocation
 
 // Coordinates, names, categories and the shop hours come from the KAIST POI sheet
 // (sparcsapp-back `scripts/poi_*.csv`); summaries and menus are made up for design work.
@@ -21,10 +22,8 @@ public extension CampusPlace {
     buildings + dining + cafes + services + olevStops
   }
 
-  /// Stands in for the user's location when the map cannot use the device's (no permission, or off
-  /// campus): the path between Taeul and the Sports Complex, roughly the middle of campus.
-  static let mockCurrentLatitude = 36.37225
-  static let mockCurrentLongitude = 127.36045
+  /// A spot for previews that need a user on campus: the path between Taeul and the Sports Complex.
+  static let mockDeviceLocation = CLLocation(latitude: 36.37225, longitude: 127.36045)
 
   private static let buildings: [CampusPlace] = [
     CampusPlace(

@@ -53,6 +53,7 @@ public struct CampusMapView: View {
 #Preview("Place Card") {
   let viewModel = CampusMapViewModel()
   viewModel.places = CampusPlace.mockList
+  viewModel.deviceLocation = CampusPlace.mockDeviceLocation
   viewModel.state = .loaded
   return ScrollView {
     PlaceDetailView(place: .mock, viewModel: viewModel, onClose: {})

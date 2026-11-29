@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import CoreLocation
 
 @MainActor
 public protocol CampusMapViewModelProtocol: Observable {
@@ -14,9 +15,9 @@ public protocol CampusMapViewModelProtocol: Observable {
   var olevTimetable: OLEVTimetable { get }
   /// Pinned place IDs, in the order they were pinned.
   var pinnedPlaceIDs: [String] { get }
-  /// The device's location while it is on campus; otherwise the middle of campus.
-  var currentLatitude: Double { get }
-  var currentLongitude: Double { get }
+  /// The device's location while some place on the map is within 1 km of it; `nil` without
+  /// permission or farther away, when the map shows no blue dot and no distances.
+  var deviceLocation: CLLocation? { get }
 
   func fetchPlaces() async
   /// Loads what the place list leaves out, such as keywords and a summary, and updates `places`.

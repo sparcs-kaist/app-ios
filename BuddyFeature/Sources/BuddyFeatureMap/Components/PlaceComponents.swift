@@ -63,8 +63,10 @@ struct PlaceRow: View {
 
         HStack(spacing: 4) {
           Text(place.category.title)
-          Text(verbatim: "·")
-          Text(viewModel.distance(to: place).distanceText)
+          if let distance = viewModel.distance(to: place) {
+            Text(verbatim: "·")
+            Text(distance.distanceText)
+          }
           if let hours = place.openingHours {
             Text(verbatim: "·")
             Text(hours.status(at: .now).title)

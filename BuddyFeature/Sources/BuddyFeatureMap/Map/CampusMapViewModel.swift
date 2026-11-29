@@ -14,18 +14,22 @@ import os
 
 private let logger = Logger(subsystem: "org.sparcs.soap", category: "CampusMapViewModel")
 
-/// Loads places from the locations API and follows the device's location on campus. Menus, reviews and the OLEV timetable have no API yet and
+/// Loads places from the locations API and follows the device's location while it is near them. Menus, reviews and the OLEV timetable have no API yet and
 /// still come from mock data; so do the places when no repository is registered, as in previews.
 @MainActor
 @Observable
 public final class CampusMapViewModel: CampusMapViewModelProtocol {
   // MARK: - Properties
   public var state: CampusMapViewState = .loading
-  public var places: [CampusPlace] = []
+  public var places: [CampusPlace] = [] {
+    didSet { updateDeviceLocation() }
+  }
   public var olevTimetable: OLEVTimetable = .mock
   public var pinnedPlaceIDs: [String] = ["N11", "OV3", "wellchai", "tom-n-toms"]
-  public var currentLatitude: Double = CampusPlace.mockCurrentLatitude
-  public var currentLongitude: Double = CampusPlace.mockCurrentLongitude
+  public var deviceLocation: CLLocation?
+  /// The latest fix from Core Location, kept even when it is too far from campus to show, so it can
+  /// be shown once the places arrive.
+  @ObservationIgnored private var latestFix: CLLocation?
 
   @ObservationIgnored private let cafeteriaMenus = CafeteriaMenu.mockList
   @ObservationIgnored private let restaurantMenus = RestaurantMenu.mockList
@@ -80,11 +84,12 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
 
     do {
       for try await update in CLLocationUpdate.liveUpdates() {
-        if let location = update.location, Self.isOnCampus(location) {
-          moveCurrentLocation(to: location.coordinate)
-        } else if update.location != nil || update.authorizationDenied
-                    || update.authorizationDeniedGlobally || update.authorizationRestricted {
-          moveCurrentLocation(to: Self.fallbackCoordinate)
+        if let location = update.location {
+          latestFix = location
+          updateDeviceLocation()
+        } else if update.authorizationDenied || update.authorizationDeniedGlobally || update.authorizationRestricted {
+          latestFix = nil
+          updateDeviceLocation()
         }
       }
     } catch {
@@ -148,24 +153,20 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
 
   // MARK: - Location
 
-  private static let fallbackCoordinate = CLLocationCoordinate2D(
-    latitude: CampusPlace.mockCurrentLatitude, longitude: CampusPlace.mockCurrentLongitude
-  )
-  /// Roughly the middle of the Daejeon main campus; anywhere farther than `campusRadius` from here
-  /// is treated as off campus, where distances to campus places would be meaningless.
-  private static let campusCenter = CLLocation(latitude: 36.3700, longitude: 127.3620)
-  private static let campusRadius: CLLocationDistance = 1_500
+  /// With no place within this distance the device counts as off campus, where distances to
+  /// campus places would be meaningless.
+  private static let nearbyPlaceRadius: CLLocationDistance = 1_000
 
-  private static func isOnCampus(_ location: CLLocation) -> Bool {
-    location.distance(from: campusCenter) <= campusRadius
-  }
-
-  /// Skips moves of a few metres so GPS jitter does not redraw the map every second.
-  private func moveCurrentLocation(to coordinate: CLLocationCoordinate2D) {
-    let current = CLLocation(latitude: currentLatitude, longitude: currentLongitude)
-    let next = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-    guard next.distance(from: current) >= 5 else { return }
-    currentLatitude = coordinate.latitude
-    currentLongitude = coordinate.longitude
+  /// Shows `latestFix` when some place is within `nearbyPlaceRadius` of it, and hides it otherwise.
+  /// Runs on every fix and whenever `places` changes.
+  private func updateDeviceLocation() {
+    guard let fix = latestFix,
+          places.contains(where: { $0.location.distance(from: fix) <= Self.nearbyPlaceRadius }) else {
+      if deviceLocation != nil { deviceLocation = nil }
+      return
+    }
+    // Skips moves of a few metres so GPS jitter does not redraw the map every second.
+    if let deviceLocation, fix.distance(from: deviceLocation) < 5 { return }
+    deviceLocation = fix
   }
 }

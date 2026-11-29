@@ -11,8 +11,9 @@ import BuddyDomain
 
 /// Read-only lookups every map variant shares, built on the protocol so preview doubles get them too.
 extension CampusMapViewModelProtocol {
-  var currentLocation: CLLocation {
-    CLLocation(latitude: currentLatitude, longitude: currentLongitude)
+  /// Where "nearest" is measured from: the device on campus, otherwise the middle of campus.
+  var referenceLocation: CLLocation {
+    deviceLocation ?? .campusCenter
   }
 
   var pinnedPlaces: [CampusPlace] {
@@ -27,15 +28,20 @@ extension CampusMapViewModelProtocol {
     places.first { $0.id == id }
   }
 
-  func distance(to place: CampusPlace) -> CLLocationDistance {
-    currentLocation.distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude))
+  /// How far the device is from `place`; `nil` when its location is unknown or off campus.
+  func distance(to place: CampusPlace) -> CLLocationDistance? {
+    deviceLocation?.distance(from: place.location)
+  }
+
+  private func distanceFromReference(to place: CampusPlace) -> CLLocationDistance {
+    referenceLocation.distance(from: place.location)
   }
 
   /// Places in the given categories, nearest first.
   func nearby(_ categories: Set<CampusPlaceCategory>? = nil, limit: Int = 10) -> [CampusPlace] {
     places
       .filter { categories?.contains($0.category) ?? true }
-      .sorted { distance(to: $0) < distance(to: $1) }
+      .sorted { distanceFromReference(to: $0) < distanceFromReference(to: $1) }
       .prefix(limit)
       .map { $0 }
   }
@@ -49,7 +55,7 @@ extension CampusMapViewModelProtocol {
         ([place.name, place.nameKo, place.code ?? ""] + place.keywords)
           .contains { $0.localizedStandardContains(query) }
       }
-      .sorted { distance(to: $0) < distance(to: $1) }
+      .sorted { distanceFromReference(to: $0) < distanceFromReference(to: $1) }
   }
 
   /// The building a facility sits in.
@@ -64,9 +70,9 @@ extension CampusMapViewModelProtocol {
     return places.filter { $0.buildingCode == code }
   }
 
-  /// The OLEV stop nearest to `place`, or to the user when `place` is nil.
+  /// The OLEV stop nearest to `place`, or to `referenceLocation` when `place` is nil.
   func nearestOLEVStop(to place: CampusPlace? = nil) -> CampusPlace? {
-    let origin = place.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) } ?? currentLocation
+    let origin = place?.location ?? referenceLocation
     return places
       .filter { $0.category == .olevStop }
       .min {
@@ -84,4 +90,13 @@ extension CampusMapViewModelProtocol {
   var olevStops: [CampusPlace] {
     olevTimetable.stops.compactMap { place(id: $0.placeID) }
   }
+}
+
+extension CLLocation {
+  /// Roughly the middle of the Daejeon main campus.
+  static let campusCenter = CLLocation(latitude: 36.3700, longitude: 127.3620)
+}
+
+extension CampusPlace {
+  var location: CLLocation { CLLocation(latitude: latitude, longitude: longitude) }
 }

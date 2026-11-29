@@ -99,10 +99,12 @@ struct CampusMapContent: View {
           }
         }
 
-        Annotation(String(localized: "My Location", bundle: .module), coordinate: viewModel.currentLocation.coordinate, anchor: .center) {
-          CurrentLocationDot()
+        if let deviceLocation = viewModel.deviceLocation {
+          Annotation(String(localized: "My Location", bundle: .module), coordinate: deviceLocation.coordinate, anchor: .center) {
+            CurrentLocationDot()
+          }
+          .annotationTitles(.hidden)
         }
-        .annotationTitles(.hidden)
 
         ForEach(places) { place in
           place.marker
@@ -143,10 +145,10 @@ struct CampusMapContent: View {
   /// Places a bus the right distance along the road between its two stops.
   private func coordinate(of bus: OLEVBusPosition) -> CLLocationCoordinate2D {
     guard viewModel.olevTimetable.stops.indices.contains(bus.fromStopIndex) else {
-      return viewModel.currentLocation.coordinate
+      return CLLocation.campusCenter.coordinate
     }
     let points = leg(bus.fromStopIndex)
-    guard let first = points.first else { return viewModel.currentLocation.coordinate }
+    guard let first = points.first else { return CLLocation.campusCenter.coordinate }
 
     let lengths = zip(points, points.dropFirst()).map { $0.distance(to: $1) }
     var remaining = lengths.reduce(0, +) * bus.fraction
@@ -202,8 +204,7 @@ private extension Array where Element == CLLocationCoordinate2D {
   }
 }
 
-/// The blue dot, drawn by hand because it falls back to the middle of campus when the device's
-/// location cannot be used.
+/// The blue dot, drawn by hand so it shows only while the device is near campus.
 struct CurrentLocationDot: View {
   var body: some View {
     Circle()

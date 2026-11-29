@@ -90,11 +90,13 @@ struct PlaceDetailView: View {
               .font(.headline)
               .lineLimit(1)
               .minimumScaleFactor(0.85)
-            Text("\(distance.distanceText) · \(distance.walkingMinutes) min", bundle: .module)
-              .font(.caption.weight(.medium))
-              .foregroundStyle(.white.opacity(0.85))
-              .lineLimit(1)
-              .minimumScaleFactor(0.85)
+            if let distance {
+              Text("\(distance.distanceText) · \(distance.walkingMinutes) min", bundle: .module)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.white.opacity(0.85))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            }
           }
           Spacer(minLength: 4)
           Image(systemName: "arrow.up.right")
