@@ -33,14 +33,22 @@ final class FriendsListViewModel {
   @ObservationIgnored @Injected(\.crashlyticsService) private var crashlyticsService: CrashlyticsServiceProtocol?
   @ObservationIgnored @Injected(\.analyticsService) private var analyticsService: AnalyticsServiceProtocol?
 
+  /// Bumped by every load, so only the newest one shows: an older one, such as a refresh
+  /// that began before a delete, could otherwise answer last with the list from before.
+  @ObservationIgnored private var loadGeneration = 0
+
   // MARK: - Loading
   func load() async {
     guard let friendUseCase else { return }
+    loadGeneration += 1
+    let request = loadGeneration
     do {
       let list = try await friendUseCase.fetchFriends()
+      guard request == loadGeneration else { return }
       apply(friends: list.friends)
       analyticsService?.logEvent(FriendsListViewEvent.friendsLoaded)
     } catch {
+      guard request == loadGeneration else { return }
       crashlyticsService?.recordException(error: error)
       viewState = .error(message: error.localizedDescription)
     }

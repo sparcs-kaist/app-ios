@@ -27,10 +27,17 @@ public final class MockFriendUseCase: FriendUseCaseProtocol, @unchecked Sendable
   public private(set) var addedCodes: [String] = []
   public private(set) var fetchMyCodeCallCount = 0
 
+  /// When set, a fetch takes the result as it is now but answers only once this returns.
+  public var fetchFriendsGate: (@Sendable () async -> Void)?
+  public private(set) var fetchFriendsCallCount = 0
+
   public init() { }
 
   public func fetchFriends() async throws -> FriendList {
-    try fetchFriendsResult.get()
+    fetchFriendsCallCount += 1
+    let result = fetchFriendsResult
+    await fetchFriendsGate?()
+    return try result.get()
   }
 
   public func addFriend(code: String) async throws {

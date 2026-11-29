@@ -154,7 +154,7 @@ let package = Package(
         ),
         .testTarget(
           name: "BuddyFeatureTimetableTests",
-          dependencies: ["BuddyFeatureTimetable"]
+          dependencies: ["BuddyFeatureTimetable", "BuddyTestSupport"]
         ),
         .testTarget(
           name: "BuddyFeatureSettingsTests",

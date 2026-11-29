@@ -36,6 +36,10 @@ final class TimetableSharingViewModel {
   @ObservationIgnored private var requestGenerations: [String: Int] = [:]
   /// Per semester, what the server last confirmed, to fall back to if a change fails.
   @ObservationIgnored private var confirmed: [String: TimetableSharing] = [:]
+  /// Previews shown as an empty grid because they couldn't load; the next request fetches them again.
+  @ObservationIgnored private var failedPreviews: Set<String> = []
+  /// Previews being fetched, so each is fetched once.
+  @ObservationIgnored private var loadingPreviews: Set<String> = []
 
   // MARK: - Dependencies
   @ObservationIgnored @Injected(\.v2TimetableUseCase) private var timetableUseCase: TimetableUseCaseProtocol?
@@ -145,17 +149,22 @@ final class TimetableSharingViewModel {
   func loadPreview(of timetableID: Int?, in semester: Semester) async {
     guard let timetableUseCase else { return }
     let key = Self.previewKey(timetableID, semester)
-    guard previews[key] == nil else { return }
+    guard previews[key] == nil || failedPreviews.contains(key),
+          loadingPreviews.insert(key).inserted else { return }
+    defer { loadingPreviews.remove(key) }
     do {
       previews[key] = if let timetableID {
         try await timetableUseCase.getTable(id: timetableID)
       } else {
         try await timetableUseCase.getMyTable(semester: semester)
       }
+      failedPreviews.remove(key)
     } catch {
-      // The choice can still be made without a preview; the grid stays empty.
+      // The choice can still be made without a preview; the grid stays empty until a
+      // later request loads it.
       crashlyticsService?.recordException(error: error)
-      previews[key] = Timetable(id: key, lectures: [])
+      failedPreviews.insert(key)
+      if previews[key] == nil { previews[key] = Timetable(id: key, lectures: []) }
     }
   }
 
