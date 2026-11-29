@@ -129,6 +129,18 @@ extension CampusLocationSummaryDTO {
   }
 }
 
+extension CampusLocationSummaryDTO {
+  /// Places from a `GET /v1/locations` body, with each facility tied to its building's code.
+  static func places(from data: Data) throws -> [CampusPlace] {
+    let locations = try JSONDecoder().decode([CampusLocationSummaryDTO].self, from: data)
+    let codesByID = Dictionary(
+      locations.compactMap { location in location.mapCode.map { (location.id, $0) } },
+      uniquingKeysWith: { first, _ in first }
+    )
+    return locations.compactMap { $0.toModel(codesByID: codesByID) }
+  }
+}
+
 extension CampusLocationDetailDTO {
   /// Adds the details to a place from the list, keeping what the list already said about it.
   func merged(into place: CampusPlace) -> CampusPlace {

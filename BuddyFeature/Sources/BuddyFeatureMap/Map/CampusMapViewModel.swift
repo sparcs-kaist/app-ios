@@ -57,13 +57,22 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
       return
     }
 
+    // Shows the places from last time straight away, then replaces them with the server's.
+    if places.isEmpty, let cached = await campusPlaceRepository.cachedPlaces(), !cached.isEmpty {
+      places = cached
+      state = .loaded
+    }
+
     do {
       places = try await campusPlaceRepository.fetchPlaces()
       detailedPlaceIDs = []
       state = .loaded
     } catch {
       logger.error("Failed to fetch campus places: \(error.localizedDescription, privacy: .public)")
-      state = .error(message: error.localizedDescription)
+      // With cached places on screen, an offline launch keeps them rather than showing an error.
+      if places.isEmpty {
+        state = .error(message: error.localizedDescription)
+      }
     }
   }
 

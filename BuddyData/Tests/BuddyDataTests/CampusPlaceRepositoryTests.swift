@@ -59,13 +59,26 @@ struct CampusPlaceRepositoryTests {
     #expect(CampusLocationTimeInfoDTO(opensAt: nil, closesAt: "18:00").toModel() == nil)
   }
 
-  private func makeRepository(json: String) -> CampusPlaceRepository {
+  @Test func keepsTheLastListForTheNextLaunch() async throws {
+    let cacheURL = FileManager.default.temporaryDirectory.appendingPathComponent("campus-\(UUID().uuidString).json")
+    defer { try? FileManager.default.removeItem(at: cacheURL) }
+
+    #expect(await makeRepository(json: listJSON, cacheURL: cacheURL).cachedPlaces() == nil)
+    let fetched = try await makeRepository(json: listJSON, cacheURL: cacheURL).fetchPlaces()
+
+    // A later launch with the server down still has the places from last time.
+    let offline = makeRepository(json: "", status: 503, cacheURL: cacheURL)
+    await #expect(throws: (any Error).self) { _ = try await offline.fetchPlaces() }
+    #expect(await offline.cachedPlaces() == fetched)
+  }
+
+  private func makeRepository(json: String, status: Int = 200, cacheURL: URL? = nil) -> CampusPlaceRepository {
     let data = Data(json.utf8)
     let provider = MoyaProvider<CampusLocationTarget>(endpointClosure: { target in
       Endpoint(url: URL(target: target).absoluteString,
-               sampleResponseClosure: { .networkResponse(200, data) },
+               sampleResponseClosure: { .networkResponse(status, data) },
                method: target.method, task: target.task, httpHeaderFields: target.headers)
     }, stubClosure: MoyaProvider.immediatelyStub)
-    return CampusPlaceRepository(provider: provider)
+    return CampusPlaceRepository(provider: provider, cacheURL: cacheURL)
   }
 }

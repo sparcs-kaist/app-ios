@@ -11,19 +11,32 @@ import BuddyDomain
 
 public actor CampusPlaceRepository: CampusPlaceRepositoryProtocol {
   private let provider: MoyaProvider<CampusLocationTarget>
+  private let cacheURL: URL?
 
-  public init(provider: MoyaProvider<CampusLocationTarget>) {
+  /// - Parameter cacheURL: Where the last place list is kept; `nil` keeps none. Defaults to a file
+  ///   in Caches, which the system may clear when space runs low.
+  public init(provider: MoyaProvider<CampusLocationTarget>, cacheURL: URL? = CampusPlaceRepository.defaultCacheURL) {
     self.provider = provider
+    self.cacheURL = cacheURL
   }
+
+  public static let defaultCacheURL: URL? = FileManager.default
+    .urls(for: .cachesDirectory, in: .userDomainMask).first?
+    .appendingPathComponent("campus-locations.json")
 
   public func fetchPlaces() async throws -> [CampusPlace] {
     let response = try await provider.request(.fetchLocations)
-    let locations = try response.map([CampusLocationSummaryDTO].self)
-    let codesByID = Dictionary(
-      locations.compactMap { location in location.mapCode.map { (location.id, $0) } },
-      uniquingKeysWith: { first, _ in first }
-    )
-    return locations.compactMap { $0.toModel(codesByID: codesByID) }
+    let places = try CampusLocationSummaryDTO.places(from: response.data)
+    // Keeps the body as the server sent it, so the cache is read with the same mapping.
+    if let cacheURL {
+      try? response.data.write(to: cacheURL, options: .atomic)
+    }
+    return places
+  }
+
+  public func cachedPlaces() async -> [CampusPlace]? {
+    guard let cacheURL, let data = try? Data(contentsOf: cacheURL) else { return nil }
+    return try? CampusLocationSummaryDTO.places(from: data)
   }
 
   public func fetchDetails(of place: CampusPlace) async throws -> CampusPlace {
