@@ -12,12 +12,24 @@ struct AddFriendErrorTests {
       .addFriend(code: "ACD347")
   }
 
+  // Bodies as otlplus-server's HttpExceptionFilter sends them: what the handler threw, in `message`.
+
   @Test func unknownCodeIsInvalid() async {
-    let repository = repository(status: 400, body: #"{"statusCode":400,"message":"Invalid friend code","error":"Bad Request"}"#)
+    let repository = repository(status: 400, body: #"{"message":{"message":"Invalid friend code","error":"Bad Request","statusCode":400},"statusCode":400,"timestamp":"2026-11-29T00:00:00.000Z","path":"/api/v2/friends"}"#)
     await #expect(throws: AddFriendError.invalidCode) { try await repository.addFriend(code: "ACD347") }
   }
 
   @Test func ownCodeIsTold() async {
+    let repository = repository(status: 400, body: #"{"message":{"code":"SELF_FRIENDSHIP","message":"You cannot add yourself as a friend"},"statusCode":400,"timestamp":"2026-11-29T00:00:00.000Z","path":"/api/v2/friends"}"#)
+    await #expect(throws: AddFriendError.ownCode) { try await repository.addFriend(code: "ACD347") }
+  }
+
+  @Test func plainMessageIsInvalid() async {
+    let repository = repository(status: 400, body: #"{"message":"Invalid friend code","statusCode":400}"#)
+    await #expect(throws: AddFriendError.invalidCode) { try await repository.addFriend(code: "ACD347") }
+  }
+
+  @Test func topLevelCodeIsStillRead() async {
     let repository = repository(status: 400, body: #"{"code":"SELF_FRIENDSHIP","message":"You cannot add yourself as a friend"}"#)
     await #expect(throws: AddFriendError.ownCode) { try await repository.addFriend(code: "ACD347") }
   }
