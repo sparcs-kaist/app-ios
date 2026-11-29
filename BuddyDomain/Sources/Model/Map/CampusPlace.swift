@@ -30,6 +30,9 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
   public let hoursNote: String?
   public let phoneNumber: String?
   public let floor: String?
+  /// How prominent the place is, lower first: 1 for the landmarks shown with the whole campus in
+  /// view, up to 4 for parking. Mock places are all 0, so they show at any zoom.
+  public let priority: Int
 
   public init(
     id: String,
@@ -46,7 +49,8 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
     openingHours: OpeningHours? = nil,
     hoursNote: String? = nil,
     phoneNumber: String? = nil,
-    floor: String? = nil
+    floor: String? = nil,
+    priority: Int = 0
   ) {
     self.id = id
     self.locationID = locationID
@@ -63,6 +67,7 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
     self.hoursNote = hoursNote
     self.phoneNumber = phoneNumber
     self.floor = floor
+    self.priority = priority
   }
 }
 

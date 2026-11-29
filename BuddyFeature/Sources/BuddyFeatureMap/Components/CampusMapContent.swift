@@ -73,6 +73,8 @@ struct CampusMapContent: View {
   var style: CampusMapStyle = .standard
   /// Set when the host places the compass itself, beside its own controls.
   var scope: Namespace.ID?
+  /// Called when the user stops moving the map, with the region now in view.
+  var onRegionChange: ((MKCoordinateRegion) -> Void)?
 
   var body: some View {
     TimelineView(.periodic(from: .now, by: 10)) { context in
@@ -113,6 +115,9 @@ struct CampusMapContent: View {
         }
       }
       .mapStyle(style.mapStyle)
+      .onMapCameraChange(frequency: .onEnd) { context in
+        onRegionChange?(context.region)
+      }
       .mapControls {
         if scope == nil {
           MapCompass()

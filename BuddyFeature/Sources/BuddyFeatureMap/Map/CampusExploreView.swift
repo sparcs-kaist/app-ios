@@ -26,6 +26,8 @@ struct CampusExploreView: View {
   @State private var selectedPlace: CampusPlace?
   @State private var position: MapCameraPosition = .kaist
   @State private var mapStyle: CampusMapStyle = .standard
+  /// Degrees of latitude in view; starts as the whole campus, as `MapCameraPosition.kaist` frames it.
+  @State private var visibleSpan: CLLocationDegrees = 0.012
 
   @Namespace private var mapScope
 
@@ -45,7 +47,8 @@ struct CampusExploreView: View {
         selection: selection,
         showsOLEVRoute: filter == .olev || selectedPlace?.category == .olevStop,
         style: mapStyle,
-        scope: mapScope
+        scope: mapScope,
+        onRegionChange: { visibleSpan = $0.span.latitudeDelta }
       )
       // Tells the map what the sheet covers, so a focused place lands in the part still showing:
       // the leading side on a wide screen, the bottom otherwise. The bars, the chips and the
@@ -149,9 +152,11 @@ struct CampusExploreView: View {
     }
   }
 
-  /// Markers follow the chips: a category's places, or the campus landmarks.
+  /// Markers follow the chips: a category's places, or the campus landmarks, fewer of them the
+  /// farther out the map is.
   private var mapPlaces: [CampusPlace] {
-    var places = filter.map(places(in:)) ?? viewModel.landmarks
+    let maxPriority = Self.maxPriority(forVisibleSpan: visibleSpan)
+    var places = filter.map(places(in:)) ?? viewModel.landmarks.filter { $0.priority <= maxPriority }
     if let selectedPlace, !places.contains(selectedPlace) {
       places.append(selectedPlace)
     }
@@ -171,6 +176,17 @@ struct CampusExploreView: View {
     }
     let covered = proxy.size.height * Self.cardFraction - proxy.safeAreaInsets.bottom
     return EdgeInsets(top: 0, leading: 0, bottom: max(covered, 0), trailing: 0)
+  }
+
+  /// The least prominent `CampusPlace.priority` to show at a zoom: only the landmarks with the whole
+  /// campus in view, then departments, then dorms and OLEV stops, and parking only close up.
+  static func maxPriority(forVisibleSpan span: CLLocationDegrees) -> Int {
+    switch span {
+    case 0.009...: 1
+    case 0.006...: 2
+    case 0.003...: 3
+    default: .max
+    }
   }
 
   private func places(in filter: CampusPlaceFilter) -> [CampusPlace] {

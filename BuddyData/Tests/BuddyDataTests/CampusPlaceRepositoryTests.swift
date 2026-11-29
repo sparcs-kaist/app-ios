@@ -25,6 +25,7 @@ struct CampusPlaceRepositoryTests {
 
     let cafeteria = try #require(places.first)
     #expect(cafeteria.category == .cafeteria)
+    #expect(cafeteria.priority == 1)
     #expect(cafeteria.locationID == "0193a0a0-0000-7000-8000-000000000001")
     #expect(cafeteria.openingHours?.intervals(on: 2) == [.init(opens: 0, closes: 120), .init(opens: 480, closes: 1440)])
 

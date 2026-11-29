@@ -114,7 +114,8 @@ extension CampusLocationSummaryDTO {
       longitude: longitude,
       buildingCode: buildingID.flatMap { codesByID[$0] },
       keywords: CampusLocationDetailDTO.keywordList(keywords),
-      openingHours: timeInfo?.toModel()
+      openingHours: timeInfo?.toModel(),
+      priority: priority
     )
   }
 
@@ -146,7 +147,8 @@ extension CampusLocationDetailDTO {
       openingHours: timeInfo?.toModel() ?? place.openingHours,
       hoursNote: notes?.hoursNote ?? place.hoursNote,
       phoneNumber: notes?.phoneNumber ?? place.phoneNumber,
-      floor: notes?.floor ?? place.floor
+      floor: notes?.floor ?? place.floor,
+      priority: place.priority
     )
   }
 
