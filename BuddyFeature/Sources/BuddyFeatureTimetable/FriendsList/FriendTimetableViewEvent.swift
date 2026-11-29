@@ -10,6 +10,7 @@ enum FriendTimetableViewEvent: Event {
   case timetableLoaded
   case semesterChanged
   case lectureOpened
+  case favoriteToggled
 
   var source: String { "FriendTimetableView" }
 
@@ -21,6 +22,8 @@ enum FriendTimetableViewEvent: Event {
       "friend_timetable_semester_changed"
     case .lectureOpened:
       "friend_timetable_lecture_opened"
+    case .favoriteToggled:
+      "friend_timetable_favorite_toggled"
     }
   }
 

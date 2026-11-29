@@ -23,6 +23,11 @@ final class FriendTimetableViewModel {
   private(set) var isLoadingTimetable = false
   /// The shown semester's lectures the user takes too, by what the user shares for it.
   private(set) var sharedLectureIDs: Set<Int> = []
+  /// Starts from the friend as opened, and follows the toolbar's button from there.
+  private(set) var isFavorite: Bool
+  /// A favourite change is being saved; the button waits for it.
+  private(set) var isSavingFavorite = false
+  var alertState: AlertState?
 
   /// Bumped for every timetable request, so a slow answer for a semester the user
   /// has since moved off can't replace the one now selected.
@@ -39,6 +44,27 @@ final class FriendTimetableViewModel {
   init(friend: Friend, term: FriendTimetableTerm? = nil) {
     self.friend = friend
     self.selectedTerm = term
+    self.isFavorite = friend.isFavorite
+  }
+
+  /// Shows the change at once, and puts it back if it can't be saved.
+  func toggleFavorite() async {
+    guard let friendUseCase, !isSavingFavorite else { return }
+    let wanted = !isFavorite
+    isFavorite = wanted
+    isSavingFavorite = true
+    defer { isSavingFavorite = false }
+    do {
+      try await friendUseCase.setFavorite(id: friend.id, isFavorite: wanted)
+      analyticsService?.logEvent(FriendTimetableViewEvent.favoriteToggled)
+    } catch {
+      isFavorite = !wanted
+      crashlyticsService?.recordException(error: error)
+      alertState = AlertState(
+        title: String(localized: "Something Went Wrong", bundle: .module),
+        message: error.localizedDescription
+      )
+    }
   }
 
   /// Loads the friend's semesters, then the selected one's timetable. Opens on the

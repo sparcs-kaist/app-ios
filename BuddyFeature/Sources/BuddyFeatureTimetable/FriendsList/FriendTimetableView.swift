@@ -38,13 +38,24 @@ struct FriendTimetableView: View {
     // Friends are a place of their own, not a tab: keep the tab bar out of the way.
     .toolbar(.hidden, for: .tabBar)
     .toolbar {
+      ToolbarItem(placement: .topBarTrailing) {
+        favoriteButton
+      }
       if !viewModel.terms.isEmpty {
+        ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {
           semesterMenu
         }
       }
     }
     .task { await viewModel.load() }
+    .alert(item: $viewModel.alertState) { state in
+      Alert(
+        title: Text(state.title),
+        message: Text(state.message),
+        dismissButton: .default(Text("OK", bundle: .module))
+      )
+    }
     .sheet(item: $selectedLecture) { item in
       NavigationStack {
         LectureDetailView(lecture: item.lecture, onAdd: nil, lectureClass: item.lectureClass)
@@ -60,6 +71,30 @@ struct FriendTimetableView: View {
       .presentationDetents([.medium, .large])
       .trailingPresentationPlacement()
     }
+  }
+
+  /// A yellow star while the friend is a favourite, as in the friends list.
+  private var favoriteButton: some View {
+    Button {
+      Task { await viewModel.toggleFavorite() }
+    } label: {
+      if viewModel.isFavorite {
+        Label {
+          Text("Unfavorite", bundle: .module)
+        } icon: {
+          Image(systemName: "star.fill")
+        }
+      } else {
+        Label {
+          Text("Favorite", bundle: .module)
+        } icon: {
+          Image(systemName: "star")
+        }
+      }
+    }
+    .contentTransition(.symbolEffect(.replace))
+    .tint(viewModel.isFavorite ? .yellow : nil)
+    .disabled(viewModel.isSavingFavorite)
   }
 
   @ViewBuilder
