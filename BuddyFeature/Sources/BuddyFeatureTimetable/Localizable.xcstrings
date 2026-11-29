@@ -2915,6 +2915,22 @@
         }
       }
     },
+    "Set the timetable you share for each semester." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set the timetable you share for each semester."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "학기별로 공유할 시간표를 정할 수 있습니다."
+          }
+        }
+      }
+    },
     "Share it as an image from this menu." : {
       "localizations" : {
         "en" : {
@@ -3518,22 +3534,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@을 탭해 “%2$@”에 추가하세요."
-          }
-        }
-      }
-    },
-    "Tap %@ to choose which timetable your friends see for each semester." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap %@ to choose which timetable your friends see for each semester."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@을 탭해 학기마다 친구에게 보여 줄 시간표를 선택하세요."
           }
         }
       }

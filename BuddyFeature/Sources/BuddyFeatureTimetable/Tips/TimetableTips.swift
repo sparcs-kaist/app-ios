@@ -164,14 +164,7 @@ struct FindFriendsTip: Tip {
   var rules: [Rule] { TimetableOnboarding.afterOnboardingRules }
 }
 
-/// At the top of the friends list, pointing at the Timetable Sharing button by its symbol.
-struct TimetableSharingTip: Tip {
-  var title: Text { Text("Choose What Friends See", bundle: .module) }
-  var message: Text? { Text("Tap \(Image(systemName: "calendar.and.person")) to choose which timetable your friends see for each semester.", bundle: .module) }
-  var image: Image? { Image(systemName: "calendar.and.person") }
-}
-
-/// At the top of the friends list, after `TimetableSharingTip`.
+/// At the top of the friends list, below the Choose What Friends See row.
 struct SwipeFriendTip: Tip {
   var title: Text { Text("Swipe to Favorite or Delete", bundle: .module) }
   var message: Text? { Text("Swipe right on a friend to add them to Favorites, or left to delete them.", bundle: .module) }

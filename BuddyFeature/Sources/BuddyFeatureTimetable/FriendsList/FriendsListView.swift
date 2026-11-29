@@ -17,13 +17,10 @@ struct FriendsListView: View {
   @State private var showSharingSheet = false
   @State private var searchText = ""
 
-  @Namespace private var addFriendsTransition
+  @Namespace private var sheetTransition
 
-  /// Choosing what friends see, then swiping a friend.
-  @State private var tips = TipGroup(.ordered) {
-    TimetableSharingTip()
-    SwipeFriendTip()
-  }
+  /// A group of one, for its observable `currentTip`: the tip's section goes once it's dismissed.
+  @State private var tips = TipGroup { SwipeFriendTip() }
 
   var body: some View {
     content
@@ -32,21 +29,6 @@ struct FriendsListView: View {
       // Friends are a place of their own, not a tab: keep the tab bar out of the way.
       .toolbar(.hidden, for: .tabBar)
       .toolbar {
-        ToolbarItem(placement: .topBarTrailing) {
-          Button {
-            TimetableSharingTip().invalidate(reason: .actionPerformed)
-            showSharingSheet = true
-          } label: {
-            Label {
-              Text("Timetable Sharing", bundle: .module)
-            } icon: {
-              Image(systemName: "calendar.and.person")
-            }
-          }
-        }
-
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
-
         ToolbarItem(placement: .topBarTrailing) {
           Button {
             showAddFriendsSheet = true
@@ -58,17 +40,18 @@ struct FriendsListView: View {
             }
           }
         }
-        .matchedTransitionSource(id: "addFriends", in: addFriendsTransition)
+        .matchedTransitionSource(id: "addFriends", in: sheetTransition)
       }
       .navigationDestination(for: Friend.self) { friend in
         FriendTimetableView(friend: friend)
       }
       .sheet(isPresented: $showSharingSheet) {
         TimetableSharingView()
+          .navigationTransition(.zoom(sourceID: "sharing", in: sheetTransition))
       }
       .sheet(isPresented: $showAddFriendsSheet) {
         AddFriendsView(viewModel: viewModel)
-          .navigationTransition(.zoom(sourceID: "addFriends", in: addFriendsTransition))
+          .navigationTransition(.zoom(sourceID: "addFriends", in: sheetTransition))
       }
       .alert(item: $viewModel.alertState) { state in
         Alert(
@@ -106,6 +89,14 @@ struct FriendsListView: View {
         } label: {
           Text("Add Friend", bundle: .module)
         }
+        .buttonStyle(.borderedProminent)
+
+        Button {
+          showSharingSheet = true
+        } label: {
+          Text("Choose What Friends See", bundle: .module)
+        }
+        .matchedTransitionSource(id: "sharing", in: sheetTransition)
       }
 
     case .loaded(let friends):
@@ -114,10 +105,15 @@ struct FriendsListView: View {
       let others = matches.filter { !$0.isFavorite }
       List {
         // Not while searching, when the rows below are what matters.
-        if searchText.isEmpty, let tip = tips.currentTip {
+        if searchText.isEmpty {
           Section {
-            TipView(tip)
-              .tipBackground(Color.clear)
+            sharingRow
+          }
+          if let tip = tips.currentTip {
+            Section {
+              TipView(tip)
+                .tipBackground(Color.clear)
+            }
           }
         }
         if !favorites.isEmpty {
@@ -168,6 +164,40 @@ struct FriendsListView: View {
         }
       }
     }
+  }
+
+  /// What friends see of your timetables, above the friends themselves.
+  private var sharingRow: some View {
+    Button {
+      showSharingSheet = true
+    } label: {
+      HStack(spacing: 12) {
+        Image(systemName: "calendar.and.person")
+          .font(.title3)
+          .foregroundStyle(.white)
+          .frame(width: 44, height: 44)
+          .background(.tint, in: .circle)
+
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Choose What Friends See", bundle: .module)
+            .font(.body)
+            .foregroundStyle(.primary)
+          Text("Set the timetable you share for each semester.", bundle: .module)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+
+        Spacer()
+
+        Image(systemName: "chevron.right")
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(.tertiary)
+      }
+      .padding(.vertical, 2)
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .matchedTransitionSource(id: "sharing", in: sheetTransition)
   }
 
   private func matching(_ friends: [Friend]) -> [Friend] {
