@@ -63,6 +63,8 @@ public struct TimetableView: View {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.verticalSizeClass) private var verticalSizeClass
 
+  @State private var rootSize: CGSize?
+
   /// Keeps the grid usable on short (landscape) screens where `80%` of the
   /// available height would otherwise squash it.
   private static let minimumGridHeight: CGFloat = 500
@@ -72,7 +74,7 @@ public struct TimetableView: View {
       NavigationStack(path: $path) {
         ScrollView {
           content(
-            gridHeight: max(reader.size.height * 0.8, Self.minimumGridHeight),
+            gridHeight: gridHeight(for: reader.size),
             isWide: reader.size.width > LayoutMetrics.twoColumnWidthThreshold
           )
           .padding()
@@ -270,6 +272,11 @@ public struct TimetableView: View {
       }
       .onChange(of: path.count) { _, count in
         searchSession?.stackDidChange(count: count)
+      }
+      .onChange(of: reader.size, initial: true) { _, size in
+        if path.isEmpty {
+          rootSize = size
+        }
       }
     }
     .timetableThemeFromSettings()
@@ -525,6 +532,14 @@ public struct TimetableView: View {
     withTransaction(transaction) {
       path.removeLast(routes.count)
     }
+  }
+
+  private func gridHeight(for size: CGSize) -> CGFloat {
+    var height = size.height
+    if let rootSize, rootSize.width == size.width {
+      height = min(height, rootSize.height)
+    }
+    return max(height * 0.8, Self.minimumGridHeight)
   }
 
   /// Regular in both directions, as on an iPad or the inner display of iPhone Duo, and wide enough
