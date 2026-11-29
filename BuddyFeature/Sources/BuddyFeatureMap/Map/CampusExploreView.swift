@@ -26,8 +26,13 @@ struct CampusExploreView: View {
   @State private var selectedPlace: CampusPlace?
   @State private var position: MapCameraPosition = .kaist
   @State private var mapStyle: CampusMapStyle = .standard
-  /// Degrees of latitude in view; starts as the whole campus, as `MapCameraPosition.kaist` frames it.
-  @State private var visibleSpan: CLLocationDegrees = 0.012
+  /// The least prominent priority shown; starts with the whole campus in view, as `.kaist` frames it.
+  @State private var maxVisiblePriority = Self.maxPriority(forVisibleSpan: 0.012)
+  /// Where the camera is. A plain reference, not observed: it changes on every frame of a pan or
+  /// zoom, and nothing on screen depends on it.
+  @State private var cameraTracker = CameraTracker()
+  /// Where the camera was before a place was opened, to zoom back out to when its sheet closes.
+  @State private var cameraBeforePlace: MapCamera?
 
   @Namespace private var mapScope
 
@@ -48,7 +53,14 @@ struct CampusExploreView: View {
         showsOLEVRoute: filter == .olev || selectedPlace?.category == .olevStop,
         style: mapStyle,
         scope: mapScope,
-        onRegionChange: { visibleSpan = $0.span.latitudeDelta }
+        onCameraChange: { camera, region in
+          cameraTracker.camera = camera
+          // Runs on every frame of a zoom, so only a change of level touches state, and that change
+          // is animated so markers fade in and out rather than pop.
+          let level = Self.maxPriority(forVisibleSpan: region.span.latitudeDelta)
+          guard level != maxVisiblePriority else { return }
+          withAnimation(.easeInOut(duration: 0.25)) { maxVisiblePriority = level }
+        }
       )
       // Tells the map what the sheet covers, so a focused place lands in the part still showing:
       // the leading side on a wide screen, the bottom otherwise. The bars, the chips and the
@@ -124,14 +136,14 @@ struct CampusExploreView: View {
       }
     }
     .sheet(
-      isPresented: Binding(get: { selectedPlace != nil }, set: { if !$0 { selectedPlace = nil } })
+      isPresented: Binding(get: { selectedPlace != nil }, set: { if !$0 { closePlace() } })
     ) {
       if let place = selectedPlace {
         CampusPlaceSheet(
           selectedPlace: place,
           viewModel: viewModel,
           onSelectPlace: { show($0) },
-          onClose: { selectedPlace = nil }
+          onClose: { closePlace() }
         )
       }
     }
@@ -147,7 +159,7 @@ struct CampusExploreView: View {
       if let id, let place = viewModel.place(id: id) {
         show(place)
       } else {
-        selectedPlace = nil
+        closePlace()
       }
     }
   }
@@ -155,8 +167,7 @@ struct CampusExploreView: View {
   /// Markers follow the chips: a category's places, or the campus landmarks, fewer of them the
   /// farther out the map is.
   private var mapPlaces: [CampusPlace] {
-    let maxPriority = Self.maxPriority(forVisibleSpan: visibleSpan)
-    var places = filter.map(places(in:)) ?? viewModel.landmarks.filter { $0.priority <= maxPriority }
+    var places = filter.map(places(in:)) ?? viewModel.landmarks.filter { $0.priority <= maxVisiblePriority }
     if let selectedPlace, !places.contains(selectedPlace) {
       places.append(selectedPlace)
     }
@@ -197,10 +208,26 @@ struct CampusExploreView: View {
   private func show(_ place: CampusPlace) {
     guard place != selectedPlace else { return }
     closeSearch()
-    withAnimation {
+    // Moving from one place to another keeps the camera from before the first.
+    if selectedPlace == nil {
+      cameraBeforePlace = cameraTracker.camera
+    }
+    withAnimation(.smooth(duration: 0.6)) {
       selectedPlace = place
       position = .focused(on: place)
     }
+  }
+
+  /// Closes the place's sheet and zooms back out to where the map was before it opened.
+  private func closePlace() {
+    guard selectedPlace != nil else { return }
+    withAnimation(.smooth(duration: 0.6)) {
+      selectedPlace = nil
+      if let cameraBeforePlace {
+        position = .camera(cameraBeforePlace)
+      }
+    }
+    cameraBeforePlace = nil
   }
 
   // MARK: - Pieces
@@ -341,6 +368,11 @@ struct CampusExploreView: View {
     }
     .scrollDismissesKeyboard(.immediately)
   }
+}
+
+/// Holds the latest camera without SwiftUI observing it.
+private final class CameraTracker {
+  var camera: MapCamera?
 }
 
 /// Owns presentation and scroll state so resizing the sheet does not invalidate the map.
