@@ -23,6 +23,8 @@ final class FriendsListViewModel {
   private(set) var isResettingCode = false
   /// Shown by the Add Friends sheet, which is in front when a reset fails.
   var codeResetError: AlertState?
+  /// Why a code wasn't added; shown by the Add Friends sheet, which stays open for another try.
+  var addFriendError: AlertState?
 
   var alertState: AlertState?
 
@@ -82,20 +84,27 @@ final class FriendsListViewModel {
   }
 
   // MARK: - Mutations
-  func addFriend(code: String) async {
-    guard let friendUseCase, let normalized = FriendCode.normalized(code) else { return }
+  /// - Returns: Whether the friend was added.
+  func addFriend(code: String) async -> Bool {
+    guard let friendUseCase, let normalized = FriendCode.normalized(code) else { return false }
     do {
       try await friendUseCase.addFriend(code: normalized)
       analyticsService?.logEvent(FriendsListViewEvent.friendAdded)
       await load()
+      return true
     } catch let error as AddFriendError {
-      alertState = AlertState(
+      addFriendError = AlertState(
         title: String(localized: "Couldn’t Add Friend", bundle: .module),
         message: error.localizedDescription
       )
+      return false
     } catch {
       crashlyticsService?.recordException(error: error)
-      presentError(error)
+      addFriendError = AlertState(
+        title: String(localized: "Something Went Wrong", bundle: .module),
+        message: error.localizedDescription
+      )
+      return false
     }
   }
 

@@ -106,6 +106,13 @@ struct AddFriendsView: View {
         dismissButton: .default(Text("OK", bundle: .module))
       )
     }
+    .alert(item: Bindable(viewModel).addFriendError) { state in
+      Alert(
+        title: Text(state.title),
+        message: Text(state.message),
+        dismissButton: .default(Text("OK", bundle: .module))
+      )
+    }
     .alert(Text("Add Friend", bundle: .module), isPresented: $isCodePromptPresented) {
       TextField(String(localized: "6-character code", bundle: .module), text: $codeInput)
         .textInputAutocapitalization(.characters)
@@ -159,8 +166,10 @@ struct AddFriendsView: View {
   private func submitCode() {
     guard let code = FriendCode.normalized(codeInput) else { return }
     Task {
-      await viewModel.addFriend(code: code)
-      dismiss()
+      // On failure the sheet stays, showing why, so another code can be tried.
+      if await viewModel.addFriend(code: code) {
+        dismiss()
+      }
     }
   }
 }
