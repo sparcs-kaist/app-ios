@@ -209,18 +209,28 @@ struct TimetableSharingSemesterView: View {
   }
 }
 
-/// The shared timetable's name, as the timetable view's table menu shows it.
-private struct SelectorLabel: View {
+/// A toolbar menu's current choice, as the timetable view's table menu shows it:
+/// the shared timetable here, and the semester on a friend's timetable.
+struct SelectorLabel: View {
   let name: String
+  /// Swaps the chevron for a spinner while the choice loads, keeping the width.
+  var isLoading = false
 
   var body: some View {
     HStack(spacing: 6) {
       Text(name)
         .fontWeight(.semibold)
         .contentTransition(.numericText())
-      Image(systemName: "chevron.up.chevron.down")
-        .font(.footnote)
-        .accessibilityHidden(true)
+      ZStack {
+        Image(systemName: "chevron.up.chevron.down")
+          .font(.footnote)
+          .opacity(isLoading ? 0 : 1)
+        if isLoading {
+          ProgressView()
+            .controlSize(.mini)
+        }
+      }
+      .accessibilityHidden(true)
     }
   }
 }

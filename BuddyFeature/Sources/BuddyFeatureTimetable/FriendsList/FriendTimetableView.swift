@@ -43,8 +43,18 @@ struct FriendTimetableView: View {
       }
       if !viewModel.terms.isEmpty {
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        ToolbarItem(placement: .topBarTrailing) {
-          semesterMenu
+        if #available(iOS 27.1, *) {
+          // The menu names the semester, which a vertical bar (iPhone Duo) has no
+          // room for: it stays across the top while Back and the star keep to
+          // the side bar, as Timetable Sharing's selector does.
+          ToolbarItem(placement: .topBarTrailing) {
+            semesterMenu
+          }
+          .axisBehavior(.horizontalOnly)
+        } else {
+          ToolbarItem(placement: .topBarTrailing) {
+            semesterMenu
+          }
         }
       }
     }
@@ -221,16 +231,19 @@ struct FriendTimetableView: View {
         }
       }
     } label: {
-      if viewModel.isLoadingTimetable, case .loaded = viewModel.viewState {
-        ProgressView()
-      } else {
-        Label(
-          viewModel.selectedTerm?.description ?? String(localized: "Semester", bundle: .module),
-          systemImage: "calendar"
-        )
-        .labelStyle(.titleAndIcon)
-      }
+      SelectorLabel(
+        name: viewModel.selectedTerm?.description ?? String(localized: "Semester", bundle: .module),
+        isLoading: isSwitchingTerm
+      )
+      .animation(.spring, value: viewModel.selectedTerm)
     }
+    .accessibilityLabel(Text("Semester", bundle: .module))
+    .accessibilityValue(Text(viewModel.selectedTerm?.description ?? ""))
+  }
+
+  /// A semester's timetable loading after the first one showed.
+  private var isSwitchingTerm: Bool {
+    if viewModel.isLoadingTimetable, case .loaded = viewModel.viewState { true } else { false }
   }
 
   private func showLecture(_ item: LectureItem) {
