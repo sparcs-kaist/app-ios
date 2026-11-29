@@ -13,6 +13,8 @@ import Foundation
 /// presentation fields the map needs (summary, phone) that the backend keeps in `notes`.
 public struct CampusPlace: Identifiable, Hashable, Sendable {
   public let id: String
+  /// The backend's `Location.id`, used to ask for the place's details. Mock places have none.
+  public let locationID: String?
   /// Campus map code such as `E11` or `N11`. Facilities inside a building have none.
   public let code: String?
   public let name: String
@@ -31,6 +33,7 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
 
   public init(
     id: String,
+    locationID: String? = nil,
     code: String? = nil,
     name: String,
     nameKo: String,
@@ -46,6 +49,7 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
     floor: String? = nil
   ) {
     self.id = id
+    self.locationID = locationID
     self.code = code
     self.name = name
     self.nameKo = nameKo

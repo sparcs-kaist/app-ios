@@ -23,6 +23,10 @@ extension Container {
     promised()
   }
 
+  public var campusPlaceRepository: Factory<CampusPlaceRepositoryProtocol?> {
+    promised()
+  }
+
   // MARK:  Taxi
   public var taxiRoomRepository: Factory<TaxiRoomRepositoryProtocol?> {
     promised()
