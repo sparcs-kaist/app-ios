@@ -654,6 +654,15 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
       exchanges[token] = Exchange(state: .incoming, since: now(), incomingRequestId: body.msgId)
     case (.request, .incoming):
       exchanges[token]?.incomingRequestId = body.msgId
+    case (.request, .added):
+      // Added before they came back with a new session; send our code again so they finish too.
+      guard let peer = resolved[token], let session, let myCode = await ensureMyCode() else { return }
+      let reply = NearbyMessageBody(type: .accept, sentAt: timestamp(), inReplyTo: body.msgId, friendCode: myCode)
+      do {
+        try await send(reply, to: peer, session: session)
+      } catch {
+        record(error, operation: "accept")
+      }
 
     case (.accept, .requested), (.accept, .adding):
       guard let code = body.friendCode.flatMap(FriendCode.normalized),

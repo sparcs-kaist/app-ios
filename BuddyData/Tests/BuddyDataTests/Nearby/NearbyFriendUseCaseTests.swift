@@ -141,6 +141,28 @@ struct NearbyFriendUseCaseTests {
     #expect(await alice.useCase.visiblePeers() == [NearbyPeer(id: bobAgain.id, name: "Bob", state: .added)])
   }
 
+  @Test func reenteringPeerWhoAsksAgainIsAnswered() async throws {
+    let (alice, bob) = await pair()
+    await alice.useCase.request(bob.id)
+    try await bob.receive()
+    await bob.useCase.accept(alice.id)
+    try await alice.receive()
+    try await bob.receive()
+
+    await bob.useCase.stop()
+    let bobAgain = await Phone.make(name: "Bob", code: "DAVE39", relay: relay, clock: clock, useCase: bob.useCase)
+    await alice.sees(bobAgain, clock: clock)
+    await bobAgain.sees(alice, clock: clock)
+    await bobAgain.useCase.request(alice.id)
+
+    try await alice.receive()
+    #expect(await alice.state(of: bobAgain) == .added)
+    try await bobAgain.receive()
+    #expect(await bobAgain.state(of: alice) == .added)
+    try await alice.receive()
+    #expect(await alice.state(of: bobAgain) == .added)
+  }
+
   @Test func hidesFarAwayPeers() async {
     let alice = await Phone.make(name: "Alice", code: "ALEC47", relay: relay, clock: clock)
     let near = await Phone.make(name: "Near", code: "NEAR44", relay: relay, clock: clock)
