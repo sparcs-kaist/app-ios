@@ -19,8 +19,9 @@ struct TimetableSharingView: View {
         .navigationTitle(Text("Timetable Sharing", bundle: .module))
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
-          ToolbarItem(placement: .confirmationAction) {
-            Button(String(localized: "Done", bundle: .module), systemImage: "checkmark", role: .confirm) {
+          // Each choice saves as it's made, so there is nothing to confirm.
+          ToolbarItem(placement: .cancellationAction) {
+            Button(String(localized: "Close", bundle: .module), systemImage: "xmark", role: .close) {
               dismiss()
             }
           }
