@@ -109,8 +109,6 @@ final class NearbyFriendsViewModel {
         viewState = .unavailable(.serviceUnavailable)
       }
     }
-    // Leaving here (cancellation or Bluetooth going away) ends the session.
-    await nearbyFriendUseCase.stop()
   }
 
   // MARK: - Actions
