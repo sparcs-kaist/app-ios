@@ -22,7 +22,17 @@ final class NearbyFriendsViewModel {
     return peers
   }
 
+  /// Whether a nearby session should run. It keeps running while the relay is
+  /// down, so it notices when the relay is back.
   var isScanning: Bool {
+    switch viewState {
+    case .scanning, .unavailable(.serviceUnavailable): true
+    case .unavailable: false
+    }
+  }
+
+  /// Whether we're actually looking for people, for the header's animation.
+  var isSearching: Bool {
     if case .scanning = viewState { true } else { false }
   }
 
@@ -92,8 +102,12 @@ final class NearbyFriendsViewModel {
     guard !Task.isCancelled else { return }
     analyticsService?.logEvent(AddFriendsViewEvent.nearbyStarted)
     let stream = nearbyFriendUseCase.start(displayName: displayName)
-    for await peers in stream {
-      update(peers)
+    for await discovery in stream {
+      if discovery.isRelayAvailable {
+        update(discovery.peers)
+      } else if isScanning {
+        viewState = .unavailable(.serviceUnavailable)
+      }
     }
     // Leaving here (cancellation or Bluetooth going away) ends the session.
     await nearbyFriendUseCase.stop()

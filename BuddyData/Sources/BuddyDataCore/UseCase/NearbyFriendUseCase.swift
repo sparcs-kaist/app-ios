@@ -31,7 +31,9 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
     public var expiryMargin: TimeInterval = 30
     /// Assumed presence lifetime when the relay's expiry can't be used.
     public var presenceTTL: TimeInterval = 300
+    /// First retry after a failed publish; doubles while it keeps failing.
     public var retryPublishInterval: TimeInterval = 5
+    public var maxRetryPublishInterval: TimeInterval = 60
     public var pollWait: Int = 20
     public var maxPollBackoff: TimeInterval = 30
     /// An unanswered request (ours or theirs), or an accept whose confirm
@@ -92,7 +94,7 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
   private(set) var session: NearbySession?
   private var displayName = ""
   private var myCode: String?
-  private var continuation: AsyncStream<[NearbyPeer]>.Continuation?
+  private var continuation: AsyncStream<NearbyDiscovery>.Continuation?
   /// Identifies the stream returned by the latest `start`, so ending an old
   /// one can't stop a newer session.
   private var streamID: UUID?
@@ -110,7 +112,10 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
   private var seenMessageIds: Set<String> = []
   private var nextOrder = 0
   private var cursor: String?
-  private var lastEmitted: [NearbyPeer]?
+  private var lastEmitted: NearbyDiscovery?
+  /// `false` once a publish failed while nothing of ours was live on the relay;
+  /// back to `true` with the next successful publish.
+  private(set) var isRelayAvailable = true
   /// When our current presence lapses on the relay (on our clock); `nil`
   /// until the session's first successful publish.
   private(set) var presenceExpiresAt: Date?
@@ -139,9 +144,9 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
 
   // MARK: - Lifecycle
 
-  public nonisolated func start(displayName: String) -> AsyncStream<[NearbyPeer]> {
+  public nonisolated func start(displayName: String) -> AsyncStream<NearbyDiscovery> {
     let (stream, continuation) = AsyncStream.makeStream(
-      of: [NearbyPeer].self,
+      of: NearbyDiscovery.self,
       bufferingPolicy: .bufferingNewest(1)
     )
     let id = UUID()
@@ -153,7 +158,7 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
     return stream
   }
 
-  private func run(displayName: String, continuation: AsyncStream<[NearbyPeer]>.Continuation, id: UUID) async {
+  private func run(displayName: String, continuation: AsyncStream<NearbyDiscovery>.Continuation, id: UUID) async {
     guard !Task.isCancelled else {
       continuation.finish()
       return
@@ -198,6 +203,7 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
     let session = NearbySession()
     self.session = session
     self.displayName = NearbyPresenceCard.truncatedName(displayName)
+    isRelayAvailable = true
     return session
   }
 
@@ -302,9 +308,17 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
   }
 
   private func presenceLoop(_ generation: Int) async {
+    var retry = configuration.retryPublishInterval
     while generation == self.generation, !Task.isCancelled {
-      let published = await publishPresence()
-      let delay = published ? configuration.renewInterval : configuration.retryPublishInterval
+      let delay: TimeInterval
+      if await publishPresence() {
+        delay = configuration.renewInterval
+        retry = configuration.retryPublishInterval
+      } else {
+        // Back off while the relay is down rather than hitting it every few seconds.
+        delay = retry
+        retry = min(retry * 2, configuration.maxRetryPublishInterval)
+      }
       guard await Self.sleep(delay) else { return }
     }
   }
@@ -346,6 +360,12 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
   private func pollLoop(_ generation: Int) async {
     var backoff: TimeInterval = 1
     while generation == self.generation, !Task.isCancelled {
+      // Nothing to poll until our presence is on the relay; the presence loop
+      // keeps trying to publish it.
+      guard presenceExpiresAt != nil else {
+        guard await Self.sleep(1) else { return }
+        continue
+      }
       do {
         try await pollOnce(wait: configuration.pollWait)
         backoff = 1
@@ -353,6 +373,7 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
         // Our presence lapsed (e.g. the relay restarted); publish it again.
         _ = await publishPresence()
         guard await Self.sleep(backoff) else { return }
+        backoff = min(backoff * 2, configuration.maxPollBackoff)
       } catch {
         guard !Task.isCancelled else { return }
         logger.error("Mailbox poll failed: \(error.localizedDescription, privacy: .public)")
@@ -382,10 +403,17 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
       // A rotation may have replaced the session while we waited.
       guard self.session?.token == session.token else { return false }
       recordPublished(serverExpiry: serverExpiry)
+      setRelayAvailable(true)
       startAdvertisingIfNeeded()
       return true
     } catch {
       record(error, operation: "putPresence")
+      // A failed renewal while our presence is still live changes nothing yet;
+      // with nothing live, nobody can find us, so say the relay is down.
+      // Sign-in failures are the token refresh's to handle.
+      if self.session?.token == session.token, presenceExpiresAt == nil {
+        if case NetworkError.unauthorized = error {} else { setRelayAvailable(false) }
+      }
       return false
     }
   }
@@ -800,10 +828,17 @@ public actor NearbyFriendUseCase: NearbyFriendUseCaseProtocol {
 
   private func publish() {
     guard let continuation else { return }
-    let peers = visiblePeers()
-    guard peers != lastEmitted else { return }
-    lastEmitted = peers
-    continuation.yield(peers)
+    let discovery = NearbyDiscovery(peers: visiblePeers(), isRelayAvailable: isRelayAvailable)
+    guard discovery != lastEmitted else { return }
+    lastEmitted = discovery
+    continuation.yield(discovery)
+  }
+
+  private func setRelayAvailable(_ available: Bool) {
+    guard isRelayAvailable != available else { return }
+    if !available { logger.error("Nearby relay unreachable; showing nearby friends as unavailable") }
+    isRelayAvailable = available
+    publish()
   }
 
   // MARK: - Helpers

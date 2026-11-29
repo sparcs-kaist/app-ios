@@ -28,6 +28,7 @@ public actor MockNearbyRelayRepository: NearbyRelayRepositoryProtocol {
   public var failPutPresence = false
   public var failPostMessage = false
   public private(set) var putPresenceCallCount = 0
+  public private(set) var pollCallCount = 0
 
   public func setFailPutPresence(_ fails: Bool) {
     failPutPresence = fails
@@ -81,6 +82,7 @@ public actor MockNearbyRelayRepository: NearbyRelayRepositoryProtocol {
   }
 
   public func pollMessages(lookupId: Data, ownerSecret: Data, after: String?, wait: Int) async throws -> RelayMessagesPage {
+    pollCallCount += 1
     guard presences[lookupId] != nil else { throw NetworkError.notFound }
     let acked = after.flatMap(Int.init) ?? 0
     var mailbox = mailboxes[lookupId, default: []]

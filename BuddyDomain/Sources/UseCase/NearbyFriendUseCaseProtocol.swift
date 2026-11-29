@@ -8,9 +8,9 @@
 import Foundation
 
 public protocol NearbyFriendUseCaseProtocol: Sendable {
-  /// Starts a session and emits the sorted peer list until the stream is
-  /// cancelled or `stop()` is called.
-  func start(displayName: String) -> AsyncStream<[NearbyPeer]>
+  /// Starts a session and emits the sorted peer list, and whether the relay
+  /// can be reached, until the stream is cancelled or `stop()` is called.
+  func start(displayName: String) -> AsyncStream<NearbyDiscovery>
   func request(_ peerID: NearbyPeer.ID) async
   /// Withdraws our pending request.
   func cancel(_ peerID: NearbyPeer.ID) async

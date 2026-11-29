@@ -615,6 +615,76 @@ struct NearbyFriendUseCaseTests {
     #expect(beacon.advertisedTokens.count == 1)
   }
 
+  // MARK: - Relay availability
+
+  @Test func firstPublishFailureMarksRelayUnavailableUntilItSucceeds() async throws {
+    let (useCase, _, _) = await beaconPhone()
+    #expect(await useCase.isRelayAvailable)
+
+    await relay.setFailPutPresence(true)
+    #expect(await useCase.publishPresence() == false)
+    #expect(await useCase.isRelayAvailable == false)
+
+    await relay.setFailPutPresence(false)
+    #expect(await useCase.publishPresence())
+    #expect(await useCase.isRelayAvailable)
+  }
+
+  @Test func failedRenewalOfALivePresenceKeepsRelayAvailable() async throws {
+    let (useCase, _, _) = await beaconPhone()
+    #expect(await useCase.publishPresence())
+
+    await relay.setFailPutPresence(true)
+    #expect(await useCase.publishPresence() == false)
+    #expect(await useCase.isRelayAvailable)
+  }
+
+  @Test func newSessionStartsWithRelayAvailable() async throws {
+    let (useCase, _, _) = await beaconPhone()
+    await relay.setFailPutPresence(true)
+    await useCase.publishPresence()
+    #expect(await useCase.isRelayAvailable == false)
+
+    await useCase.prepare(displayName: "Alice")
+    #expect(await useCase.isRelayAvailable)
+  }
+
+  @Test(.timeLimit(.minutes(1))) func streamReportsRelayDownAndBackUp() async throws {
+    let beacon = MockNearbyBeaconService()
+    var configuration = NearbyFriendUseCase.Configuration()
+    configuration.retryPublishInterval = 0.05
+    configuration.maxRetryPublishInterval = 0.05
+    configuration.pollWait = 0
+    let useCase = NearbyFriendUseCase(
+      beaconService: beacon,
+      relayRepository: relay,
+      friendUseCase: MockFriendUseCase(),
+      crashlyticsService: nil,
+      configuration: configuration,
+      now: { Date() }
+    )
+    await relay.setFailPutPresence(true)
+    let stream = useCase.start(displayName: "Alice")
+    var iterator = stream.makeAsyncIterator()
+
+    var down = false
+    while let discovery = await iterator.next() {
+      if !discovery.isRelayAvailable { down = true; break }
+    }
+    #expect(down)
+    #expect(beacon.advertisedTokens.isEmpty)
+    let pollsWhileDown = await relay.pollCallCount
+    #expect(pollsWhileDown == 0)
+
+    await relay.setFailPutPresence(false)
+    var up = false
+    while let discovery = await iterator.next() {
+      if discovery.isRelayAvailable { up = true; break }
+    }
+    #expect(up)
+    await useCase.stop()
+  }
+
   @Test func freshPresenceIsNotRotated() async throws {
     let (useCase, beacon, _) = await beaconPhone()
     await useCase.publishPresence()
@@ -728,7 +798,7 @@ struct NearbyFriendUseCaseTests {
 
     let stream = useCase.start(displayName: "Alice")
     let consumer = Task { () -> [NearbyPeer]? in
-      for await peers in stream where !peers.isEmpty { return peers }
+      for await discovery in stream where !discovery.peers.isEmpty { return discovery.peers }
       return nil
     }
     // Wait for the beacon to start, then let Bob be heard.

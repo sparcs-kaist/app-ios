@@ -160,7 +160,7 @@ struct NearbyUnavailableView: View {
         }
         .buttonStyle(.glass)
         .controlSize(.large)
-      case .unsupported:
+      case .unsupported, .serviceUnavailable:
         EmptyView()
       }
     }
@@ -172,6 +172,7 @@ struct NearbyUnavailableView: View {
     case .permissionDenied: "hand.raised.fill"
     case .bluetoothOff: "antenna.radiowaves.left.and.right.slash"
     case .unsupported: "iphone.slash"
+    case .serviceUnavailable: "icloud.slash"
     }
   }
 
@@ -185,6 +186,8 @@ struct NearbyUnavailableView: View {
       Text("Bluetooth Is Off", bundle: .module)
     case .unsupported:
       Text("Not Available on This Device", bundle: .module)
+    case .serviceUnavailable:
+      Text("Nearby Friends Unavailable", bundle: .module)
     }
   }
 
@@ -198,6 +201,8 @@ struct NearbyUnavailableView: View {
       Text("Turn on Bluetooth in Control Centre or Settings to find friends nearby.", bundle: .module)
     case .unsupported:
       Text("This device can’t find friends nearby. You can still add friends with a code.", bundle: .module)
+    case .serviceUnavailable:
+      Text("Nearby friends isn’t available right now. You can still add friends with a code.", bundle: .module)
     }
   }
 }

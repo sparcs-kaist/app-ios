@@ -30,7 +30,7 @@ struct AddFriendsView: View {
   var body: some View {
     NavigationStack {
       VStack(spacing: 16) {
-        NearbyHeader(isScanning: nearbyViewModel.isScanning)
+        NearbyHeader(isScanning: nearbyViewModel.isSearching)
           .padding(.horizontal)
 
         NearbyFriendsSection(
@@ -262,6 +262,10 @@ private func previewPeers(_ states: NearbyPeerState...) -> [NearbyPeer] {
 
 #Preview("Bluetooth Off") {
   addFriendsPreview(.unavailable(.bluetoothOff))
+}
+
+#Preview("Server Unavailable") {
+  addFriendsPreview(.unavailable(.serviceUnavailable))
 }
 
 #Preview("Unsupported Device") {
