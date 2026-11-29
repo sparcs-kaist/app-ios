@@ -198,6 +198,13 @@ extension Container: @retroactive AutoRegistering {
       VersionRepository(provider: MoyaProvider<VersionTarget>(plugins: [ApplicationNamePlugin()]))
     }
 
+    campusPlaceRepository.register {
+      CampusPlaceRepository(provider: MoyaProvider<CampusLocationTarget>(plugins: [
+        ApplicationNamePlugin(),
+        self.authPlugin.resolve()
+      ]))
+    }
+
     // MARK: Taxi
     taxiRoomRepository.register {
       TaxiRoomRepository(provider: MoyaProvider<TaxiRoomTarget>(plugins: [
