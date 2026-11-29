@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import CoreLocation
 import Observation
 import Factory
 import BuddyDomain
@@ -13,7 +14,7 @@ import os
 
 private let logger = Logger(subsystem: "org.sparcs.soap", category: "CampusMapViewModel")
 
-/// Loads places from the locations API. Menus, reviews and the OLEV timetable have no API yet and
+/// Loads places from the locations API and follows the device's location on campus. Menus, reviews and the OLEV timetable have no API yet and
 /// still come from mock data; so do the places when no repository is registered, as in previews.
 @MainActor
 @Observable
@@ -23,8 +24,8 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   public var places: [CampusPlace] = []
   public var olevTimetable: OLEVTimetable = .mock
   public var pinnedPlaceIDs: [String] = ["N11", "OV3", "wellchai", "tom-n-toms"]
-  public let currentLatitude: Double = CampusPlace.mockCurrentLatitude
-  public let currentLongitude: Double = CampusPlace.mockCurrentLongitude
+  public var currentLatitude: Double = CampusPlace.mockCurrentLatitude
+  public var currentLongitude: Double = CampusPlace.mockCurrentLongitude
 
   @ObservationIgnored private let cafeteriaMenus = CafeteriaMenu.mockList
   @ObservationIgnored private let restaurantMenus = RestaurantMenu.mockList
@@ -69,6 +70,25 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     } catch {
       detailedPlaceIDs.remove(place.id)
       logger.error("Failed to fetch campus place \(place.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
+  public func trackLocation() async {
+    // Holding the session asks for When In Use permission the first time and keeps updates coming.
+    let session = CLServiceSession(authorization: .whenInUse)
+    defer { session.invalidate() }
+
+    do {
+      for try await update in CLLocationUpdate.liveUpdates() {
+        if let location = update.location, Self.isOnCampus(location) {
+          moveCurrentLocation(to: location.coordinate)
+        } else if update.location != nil || update.authorizationDenied
+                    || update.authorizationDeniedGlobally || update.authorizationRestricted {
+          moveCurrentLocation(to: Self.fallbackCoordinate)
+        }
+      }
+    } catch {
+      logger.error("Location updates stopped: \(error.localizedDescription, privacy: .public)")
     }
   }
 
@@ -124,5 +144,28 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
 
   public func deleteReview(for place: CampusPlace) {
     reviewsByPlaceID[place.id]?.removeAll(where: \.isMine)
+  }
+
+  // MARK: - Location
+
+  private static let fallbackCoordinate = CLLocationCoordinate2D(
+    latitude: CampusPlace.mockCurrentLatitude, longitude: CampusPlace.mockCurrentLongitude
+  )
+  /// Roughly the middle of the Daejeon main campus; anywhere farther than `campusRadius` from here
+  /// is treated as off campus, where distances to campus places would be meaningless.
+  private static let campusCenter = CLLocation(latitude: 36.3700, longitude: 127.3620)
+  private static let campusRadius: CLLocationDistance = 1_500
+
+  private static func isOnCampus(_ location: CLLocation) -> Bool {
+    location.distance(from: campusCenter) <= campusRadius
+  }
+
+  /// Skips moves of a few metres so GPS jitter does not redraw the map every second.
+  private func moveCurrentLocation(to coordinate: CLLocationCoordinate2D) {
+    let current = CLLocation(latitude: currentLatitude, longitude: currentLongitude)
+    let next = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+    guard next.distance(from: current) >= 5 else { return }
+    currentLatitude = coordinate.latitude
+    currentLongitude = coordinate.longitude
   }
 }

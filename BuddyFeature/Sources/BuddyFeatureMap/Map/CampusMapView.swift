@@ -36,6 +36,9 @@ public struct CampusMapView: View {
       guard viewModel.state == .loading else { return }
       await viewModel.fetchPlaces()
     }
+    .task {
+      await viewModel.trackLocation()
+    }
   }
 }
 

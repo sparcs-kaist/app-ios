@@ -14,12 +14,15 @@ public protocol CampusMapViewModelProtocol: Observable {
   var olevTimetable: OLEVTimetable { get }
   /// Pinned place IDs, in the order they were pinned.
   var pinnedPlaceIDs: [String] { get }
+  /// The device's location while it is on campus; otherwise the middle of campus.
   var currentLatitude: Double { get }
   var currentLongitude: Double { get }
 
   func fetchPlaces() async
   /// Loads what the place list leaves out, such as keywords and a summary, and updates `places`.
   func fetchDetails(of place: CampusPlace) async
+  /// Asks for location permission and follows the device's location until the task is cancelled.
+  func trackLocation() async
   func togglePin(_ place: CampusPlace)
   func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu?
   func restaurantMenu(for place: CampusPlace) -> RestaurantMenu?

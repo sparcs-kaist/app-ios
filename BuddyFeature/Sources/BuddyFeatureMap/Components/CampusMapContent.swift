@@ -202,7 +202,8 @@ private extension Array where Element == CLLocationCoordinate2D {
   }
 }
 
-/// The blue dot, drawn by hand because the mock location isn't the device's.
+/// The blue dot, drawn by hand because it falls back to the middle of campus when the device's
+/// location cannot be used.
 struct CurrentLocationDot: View {
   var body: some View {
     Circle()
