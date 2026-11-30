@@ -314,7 +314,9 @@ private struct CourseFilterChip: View {
     .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
     .padding(.horizontal, 16)
     .frame(height: Self.height)
-    .glassEffect(.regular.tint(isActive ? Color.accentColor : nil).interactive(), in: .capsule)
+    // Not interactive: interactive glass takes touches even under an open menu, so the bottom
+    // rows of a chip's menu, which sit over the other chips, missed their taps.
+    .glassEffect(.regular.tint(isActive ? Color.accentColor : nil), in: .capsule)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(title)
     .accessibilityValue(selection ?? "")
