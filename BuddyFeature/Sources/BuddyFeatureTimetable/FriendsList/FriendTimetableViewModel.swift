@@ -36,11 +36,12 @@ final class FriendTimetableViewModel {
   // MARK: - Dependencies
   @ObservationIgnored @Injected(\.friendUseCase) private var friendUseCase: FriendUseCaseProtocol?
   @ObservationIgnored @Injected(\.timetableSharingUseCase) private var sharingUseCase: TimetableSharingUseCaseProtocol?
+  @ObservationIgnored @Injected(\.v2TimetableUseCase) private var timetableUseCase: TimetableUseCaseProtocol?
   @ObservationIgnored @Injected(\.crashlyticsService) private var crashlyticsService: CrashlyticsServiceProtocol?
   @ObservationIgnored @Injected(\.analyticsService) private var analyticsService: AnalyticsServiceProtocol?
 
   /// - Parameter term: The semester to open on, such as the one a shared lecture is in.
-  ///   Defaults to the newest.
+  ///   Defaults to the current semester, or the newest when the friend has none for it.
   init(friend: Friend, term: FriendTimetableTerm? = nil) {
     self.friend = friend
     self.selectedTerm = term
@@ -68,11 +69,14 @@ final class FriendTimetableViewModel {
   }
 
   /// Loads the friend's semesters, then the selected one's timetable. Opens on the
-  /// newest semester, as the web does, and keeps the selection across reloads.
+  /// current semester, or else the newest, and keeps the selection across reloads.
   func load() async {
     guard let friendUseCase else { return }
     do {
+      let needsDefault = selectedTerm == nil
+      async let current = needsDefault ? currentTerm() : nil
       let terms = try await friendUseCase.fetchSharedTimetableTerms(friendID: friend.id)
+      if let current = await current, terms.contains(current) { selectedTerm = current }
       self.terms = terms
       guard let term = selectedTerm.flatMap({ terms.contains($0) ? $0 : nil }) ?? terms.first else {
         selectedTerm = nil
@@ -90,6 +94,12 @@ final class FriendTimetableViewModel {
     guard term != selectedTerm, terms.contains(term) else { return }
     analyticsService?.logEvent(FriendTimetableViewEvent.semesterChanged)
     await show(term)
+  }
+
+  /// The semester under way, or `nil` when it can't be read.
+  private func currentTerm() async -> FriendTimetableTerm? {
+    guard let semester = try? await timetableUseCase?.getCurrentSemesters() else { return nil }
+    return FriendTimetableTerm(year: semester.year, semester: semester.semesterType)
   }
 
   /// Compared with what the user shares for the semester, as the web does. Nothing is
