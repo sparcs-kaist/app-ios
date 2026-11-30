@@ -32,6 +32,14 @@ class LectureSearchViewModel {
   var time = LectureTimeFilter() {
     didSet { scheduleSearch() }
   }
+  /// How the server orders the results. Changing it alone doesn't start a search.
+  var order = LectureSearchOrder.code {
+    didSet {
+      guard order != oldValue else { return }
+      analyticsService?.logEvent(LectureSearchViewEvent.orderChanged)
+      scheduleSearch()
+    }
+  }
 
   private(set) var departments: [DepartmentOption] = []
   /// The user's interested departments from Settings, listed first in the department picker.
@@ -56,7 +64,9 @@ class LectureSearchViewModel {
     var keyword: String = ""
     var filter = LectureSearchFilter()
     var time = LectureTimeFilter()
+    var order = LectureSearchOrder.code
 
+    /// The order only arranges results, so it isn't something to search for on its own.
     var isEmpty: Bool { keyword.isEmpty && filter.isEmpty && time.isEmpty }
   }
 
@@ -96,7 +106,7 @@ class LectureSearchViewModel {
   @ObservationIgnored private var wishlistGeneration = 0
 
   private var currentQuery: Query {
-    Query(keyword: searchKeyword.trimmingCharacters(in: .whitespacesAndNewlines), filter: filter, time: time)
+    Query(keyword: searchKeyword.trimmingCharacters(in: .whitespacesAndNewlines), filter: filter, time: time, order: order)
   }
 
   // MARK: - Dependencies
@@ -249,9 +259,10 @@ class LectureSearchViewModel {
     let query = currentQuery
     guard query != lastQuery else { return }
 
-    // Results for a different set of filters would be misleading, so they go at once.
-    // Keyword edits keep the previous results on screen until the new ones arrive.
-    if query.filter != lastQuery.filter || query.time != lastQuery.time || query.isEmpty || state != .loaded {
+    // Results for a different set of filters or another order would be misleading, so they go
+    // at once. Keyword edits keep the previous results on screen until the new ones arrive.
+    if query.filter != lastQuery.filter || query.time != lastQuery.time || query.order != lastQuery.order
+        || query.isEmpty || state != .loaded {
       courses.removeAll()
       state = .loading
     }
@@ -293,6 +304,7 @@ class LectureSearchViewModel {
       keyword: query.keyword,
       filter: query.filter,
       time: query.time,
+      order: query.order,
       limit: Self.pageSize,
       offset: offset
     )

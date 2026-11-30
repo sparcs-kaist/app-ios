@@ -99,6 +99,7 @@ struct LectureSearchList: View {
         CourseFilterBar(
           filter: $viewModel.filter,
           time: $viewModel.time,
+          order: $viewModel.order,
           selectedDepartments: viewModel.selectedDepartments,
           onSelectDepartments: onSelectDepartments,
           onChooseTimeOnTimetable: onChooseTimeOnTimetable
