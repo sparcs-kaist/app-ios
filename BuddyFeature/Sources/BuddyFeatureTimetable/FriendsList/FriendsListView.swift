@@ -18,6 +18,8 @@ struct FriendsListView: View {
   @State private var searchText = ""
 
   @Namespace private var sheetTransition
+  /// Each friend's row, which their timetable zooms out of.
+  @Namespace private var friendTransition
 
   /// A group of one, for its observable `currentTip`: the tip's section goes once it's dismissed.
   @State private var tips = TipGroup { SwipeFriendTip() }
@@ -25,7 +27,7 @@ struct FriendsListView: View {
   var body: some View {
     content
       .navigationTitle(Text("Friends", bundle: .module))
-      .toolbarTitleDisplayMode(.inlineLarge)
+			.toolbarTitleDisplayMode(.inline)
       // Friends are a place of their own, not a tab: keep the tab bar out of the way.
       .toolbar(.hidden, for: .tabBar)
       .toolbar {
@@ -44,6 +46,7 @@ struct FriendsListView: View {
       }
       .navigationDestination(for: Friend.self) { friend in
         FriendTimetableView(friend: friend)
+          .navigationTransition(.zoom(sourceID: friend.id, in: friendTransition))
       }
       .sheet(isPresented: $showSharingSheet) {
         TimetableSharingView()
@@ -69,12 +72,27 @@ struct FriendsListView: View {
 
   @ViewBuilder
   private var content: some View {
-    switch viewModel.viewState {
-    case .loading:
-      ProgressView()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-    case .empty:
+    // Loading and loaded are one list, so the navigation bar keeps its large title and search
+    // field from the start instead of setting them up again when friends arrive.
+    if let friends = listedFriends {
+      friendsList(friends)
+    } else if case .error(let message) = viewModel.viewState {
+      ContentUnavailableView {
+        Label {
+          Text("Couldn’t Load Friends", bundle: .module)
+        } icon: {
+          Image(systemName: "exclamationmark.triangle")
+        }
+      } description: {
+        Text(message)
+      } actions: {
+        Button {
+          Task { await viewModel.load() }
+        } label: {
+          Text("Try Again", bundle: .module)
+        }
+      }
+    } else {
       ContentUnavailableView {
         Label {
           Text("No Friends Yet", bundle: .module)
@@ -98,24 +116,50 @@ struct FriendsListView: View {
         }
         .matchedTransitionSource(id: "sharing", in: sheetTransition)
       }
+    }
+  }
 
-    case .loaded(let friends):
-      let matches = matching(friends)
-      let favorites = matches.filter(\.isFavorite)
-      let others = matches.filter { !$0.isFavorite }
-      List {
-        // Not while searching, when the rows below are what matters.
-        if searchText.isEmpty {
+  /// The friends to list: placeholders while loading, nil when there's no list to show.
+  private var listedFriends: [Friend]? {
+    switch viewModel.viewState {
+    case .loading: Self.placeholderFriends
+    case .loaded(let friends): friends
+    case .empty, .error: nil
+    }
+  }
+
+  private var isLoading: Bool {
+    viewModel.viewState == .loading
+  }
+
+  private func friendsList(_ friends: [Friend]) -> some View {
+    let matches = isLoading ? friends : matching(friends)
+    let favorites = matches.filter(\.isFavorite)
+    let others = matches.filter { !$0.isFavorite }
+    return List {
+      // Not while searching, when the rows below are what matters.
+      if searchText.isEmpty || isLoading {
+        Section {
+          sharingRow
+        }
+        if !isLoading, let tip = tips.currentTip {
           Section {
-            sharingRow
-          }
-          if let tip = tips.currentTip {
-            Section {
-              TipView(tip)
-                .tipBackground(Color.clear)
-            }
+            TipView(tip)
+              .tipBackground(Color.clear)
           }
         }
+      }
+      if isLoading {
+        // The list's own shape with placeholder rows, so nothing jumps when friends arrive.
+        Section {
+          ForEach(friends) { friend in
+            FriendRow(friend: friend)
+          }
+          .redacted(reason: .placeholder)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+        }
+      } else {
         if !favorites.isEmpty {
           Section {
             rows(favorites)
@@ -134,36 +178,30 @@ struct FriendsListView: View {
           }
         }
       }
-      // Rows at a readable width on the inner display, as other scrolling screens are, with the
-      // scroll bar along the screen's edge.
-      .scrollContentWidth(indicatorsAtScreenEdge: true)
-      .overlay {
-        if matches.isEmpty {
-          ContentUnavailableView.search(text: searchText)
-        }
-      }
-      .searchable(text: $searchText, prompt: Text("Search Friends", bundle: .module))
-      .refreshable {
-        await viewModel.load()
-      }
-
-    case .error(let message):
-      ContentUnavailableView {
-        Label {
-          Text("Couldn’t Load Friends", bundle: .module)
-        } icon: {
-          Image(systemName: "exclamationmark.triangle")
-        }
-      } description: {
-        Text(message)
-      } actions: {
-        Button {
-          Task { await viewModel.load() }
-        } label: {
-          Text("Try Again", bundle: .module)
-        }
+    }
+    // Rows at a readable width on the inner display, as other scrolling screens are, with the
+    // scroll bar along the screen's edge.
+    .scrollContentWidth(indicatorsAtScreenEdge: true)
+    .overlay {
+      if matches.isEmpty {
+        ContentUnavailableView.search(text: searchText)
       }
     }
+    // Always shown: the list is there from the push on, and an automatic search field (with the
+    // large title) would start tucked away above it.
+    .searchable(
+      text: $searchText,
+      placement: .navigationBarDrawer(displayMode: .always),
+      prompt: Text("Search Friends", bundle: .module)
+    )
+    .refreshable {
+      await viewModel.load()
+    }
+  }
+
+  /// Plain rows: no favourite star or in-class dot to tint the skeleton.
+  private static let placeholderFriends = Friend.mockList.map {
+    Friend(id: $0.id, name: $0.name, isFavorite: false, hasScheduleNow: false)
   }
 
   /// What friends see of your timetables, above the friends themselves.
@@ -211,6 +249,7 @@ struct FriendsListView: View {
       NavigationLink(value: friend) {
         FriendRow(friend: friend)
       }
+      .matchedTransitionSource(id: friend.id, in: friendTransition)
       .swipeActions(edge: .leading, allowsFullSwipe: true) {
         Button {
           SwipeFriendTip().invalidate(reason: .actionPerformed)
