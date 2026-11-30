@@ -62,7 +62,7 @@ struct LectureSearchList: View {
       } else {
         switch viewModel.state {
         case .loading:
-          ProgressView()
+          skeleton
         case .error(let message):
           ContentUnavailableView {
             Label(String(localized: "Error", bundle: .module), systemImage: "exclamationmark.circle")
@@ -154,6 +154,68 @@ struct LectureSearchList: View {
       onToggleWishlist: { lecture in Task { await viewModel.toggleWishlist(lecture) } },
       showsRatings: showsRatings,
       wishlistHeader: wishlistHeader
+    )
+  }
+
+  /// The results' own shape with placeholder sections, so nothing jumps when the lectures arrive.
+  private var skeleton: some View {
+    LectureSearchResults(
+      courses: Self.placeholderCourses,
+      timetable: nil,
+      onOpenLecture: { _ in },
+      onOpenCourse: { _, _ in },
+      onAddLecture: { _ in },
+      onReplaceLecture: { _ in },
+      wishlistedLectureIDs: [],
+      onToggleWishlist: { _ in },
+      // Grade letters are coloured, and would tint the skeleton.
+      showsRatings: false
+    )
+    .redacted(reason: .placeholder)
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+  }
+
+  /// Courses of a few lengths, with one or two sections each, as real results tend to be.
+  private static let placeholderCourses: [CourseLecture] = [
+    ("Introduction to Programming", 2),
+    ("Data Structures", 1),
+    ("Probability and Statistics for Engineers", 2),
+    ("Operating Systems", 1),
+  ].enumerated().map { index, course in
+    let template = Lecture.mock
+    let courseID = -(index + 1)
+    return CourseLecture(
+      id: courseID,
+      name: course.0,
+      code: template.code,
+      type: template.type,
+      lectures: (0..<course.1).map { section in
+        Lecture(
+          id: courseID * 10 - section,
+          courseID: courseID,
+          section: template.section,
+          name: course.0,
+          subtitle: template.subtitle,
+          code: template.code,
+          department: template.department,
+          type: template.type,
+          capacity: template.capacity,
+          enrolledCount: template.enrolledCount,
+          credit: template.credit,
+          creditAU: template.creditAU,
+          grade: template.grade,
+          load: template.load,
+          speech: template.speech,
+          isEnglish: template.isEnglish,
+          professors: template.professors,
+          classes: template.classes,
+          exams: template.exams,
+          classDuration: template.classDuration,
+          expDuration: template.expDuration
+        )
+      },
+      completed: false
     )
   }
 
