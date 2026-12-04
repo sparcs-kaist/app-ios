@@ -349,10 +349,18 @@ enum InboxPush {
   static func open(_ data: [String: String]) {
     if let inboxID = data["inbox_id"] {
       let store = Container.shared.notificationInboxStore()
-      // It may have been read in the list already, so the count is fetched again, not lowered.
+      let authUseCase = Container.shared.authUseCase()
       Task {
-        try? await store?.markRead(id: inboxID, wasUnread: false)
-        await store?.refresh()
+        // Signed out, it waits until you sign in again rather than being turned away and lost.
+        if let authUseCase {
+          for await isAuthenticated in authUseCase.isAuthenticatedPublisher.values where isAuthenticated { break }
+        }
+        do {
+          try await store?.markRead(id: inboxID, wasUnread: false)
+          // It may have been read in the list already, so the count is fetched again, not lowered.
+          // A failed mark has fetched it already.
+          await store?.refresh()
+        } catch {}
       }
     }
     switch InboxNotification.Destination(category: data["category"], data: data) {

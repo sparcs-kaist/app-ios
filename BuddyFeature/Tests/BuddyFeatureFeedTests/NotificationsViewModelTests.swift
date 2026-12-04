@@ -224,6 +224,96 @@ struct NotificationsViewModelTests {
     #expect(viewModel.hasUnread)
   }
 
+  /// Holds pages the repository returns until `release` is called.
+  private func holdPages(of repository: MockNotificationInboxRepository) -> @Sendable () -> Void {
+    let (stream, continuation) = AsyncStream<Void>.makeStream()
+    repository.beforeReturningNotifications = {
+      for await _ in stream { break }
+    }
+    return {
+      repository.beforeReturningNotifications = nil
+      continuation.finish()
+    }
+  }
+
+  @Test("Mark All as Read is on while the badge counts unread ones not loaded yet")
+  func hasUnreadCountsPagesNotLoaded() async {
+    let repository = MockNotificationInboxRepository()
+    repository.fetchNotificationsResults = [
+      .success(InboxNotificationPage(items: [notification("2", isRead: true)], nextCursor: "2"))
+    ]
+    let store = MockNotificationInboxStore()
+    store.unreadCount = 1
+
+    let viewModel = makeViewModel(repository, store)
+    await viewModel.fetchInitialData()
+
+    #expect(viewModel.hasUnread)
+  }
+
+  @Test("A refresh fetched before a notification was read keeps it read")
+  func refreshKeepsReadsHere() async {
+    let repository = MockNotificationInboxRepository()
+    repository.fetchNotificationsResults = [
+      .success(InboxNotificationPage(items: [notification("2"), notification("1")], nextCursor: nil))
+    ]
+    let store = MockNotificationInboxStore()
+    let viewModel = makeViewModel(repository, store)
+    await viewModel.fetchInitialData()
+
+    let release = holdPages(of: repository)
+    let refreshing = Task { await viewModel.refresh() }
+    await settle()
+    viewModel.markRead(viewModel.notifications[1])
+    release()
+    await refreshing.value
+
+    #expect(viewModel.notifications.map(\.isRead) == [false, true])
+  }
+
+  @Test("A page fetched before Mark All as Read shows read")
+  func pageFetchedBeforeMarkAllReadShowsRead() async {
+    let repository = MockNotificationInboxRepository()
+    repository.fetchNotificationsResults = [
+      .success(InboxNotificationPage(items: [notification("2")], nextCursor: "2")),
+      .success(InboxNotificationPage(items: [notification("1")], nextCursor: nil)),
+    ]
+    let store = MockNotificationInboxStore()
+    let viewModel = makeViewModel(repository, store)
+    await viewModel.fetchInitialData()
+
+    let release = holdPages(of: repository)
+    let loading = Task { await viewModel.loadMoreIfNeeded(after: viewModel.notifications[0]) }
+    await settle()
+    await viewModel.markAllRead()
+    release()
+    await loading.value
+
+    #expect(viewModel.notifications.map(\.id) == ["2", "1"])
+    #expect(viewModel.notifications.allSatisfy { $0.isRead })
+  }
+
+  @Test("A page that failed to load can be tried again")
+  func retryLoadMore() async {
+    let repository = MockNotificationInboxRepository()
+    repository.fetchNotificationsResults = [
+      .success(InboxNotificationPage(items: [notification("2")], nextCursor: "2")),
+      .failure(TestError.testFailure),
+      .success(InboxNotificationPage(items: [notification("1")], nextCursor: nil)),
+    ]
+    let store = MockNotificationInboxStore()
+    let viewModel = makeViewModel(repository, store)
+    await viewModel.fetchInitialData()
+
+    await viewModel.loadMoreIfNeeded(after: viewModel.notifications[0])
+    #expect(viewModel.loadMoreFailed)
+
+    await viewModel.retryLoadMore()
+    #expect(!viewModel.loadMoreFailed)
+    #expect(repository.requestedCursors == [nil, "2", "2"])
+    #expect(viewModel.notifications.map(\.id) == ["2", "1"])
+  }
+
   @Test("Without a repository the list shows an error rather than loading forever")
   func missingRepository() async {
     let viewModel = NotificationsViewModel(

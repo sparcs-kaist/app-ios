@@ -16,6 +16,8 @@ public final class MockNotificationInboxRepository: NotificationInboxRepositoryP
   public var fetchUnreadCountResult: Result<Int, Error> = .success(0)
   public var markReadResult: Result<Void, Error> = .success(())
   public var markAllReadResult: Result<Void, Error> = .success(())
+  /// Awaited before a page is returned, to hold it while the test does something else.
+  public var beforeReturningNotifications: (@Sendable () async -> Void)?
 
   public private(set) var requestedCursors: [String?] = []
   public private(set) var markedReadIDs: [String] = []
@@ -26,7 +28,9 @@ public final class MockNotificationInboxRepository: NotificationInboxRepositoryP
   public func fetchNotifications(cursor: String?, limit: Int) async throws -> InboxNotificationPage {
     let index = min(requestedCursors.count, fetchNotificationsResults.count - 1)
     requestedCursors.append(cursor)
-    return try fetchNotificationsResults[index].get()
+    let result = fetchNotificationsResults[index]
+    await beforeReturningNotifications?()
+    return try result.get()
   }
 
   public func fetchUnreadCount() async throws -> Int {

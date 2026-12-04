@@ -104,6 +104,18 @@ struct NotificationsView: View {
         ProgressView()
           .frame(maxWidth: .infinity)
           .listRowSeparator(.hidden)
+      } else if viewModel.loadMoreFailed {
+        // The last row stays on screen, so it won't ask for the page again by itself.
+        VStack(spacing: 4) {
+          Text("Unable to load more notifications.", bundle: .module)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+          Button(String(localized: "Try Again", bundle: .module)) {
+            Task { await viewModel.retryLoadMore() }
+          }
+        }
+        .frame(maxWidth: .infinity)
+        .listRowSeparator(.hidden)
       }
     }
     .listStyle(.plain)

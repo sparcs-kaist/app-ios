@@ -15,6 +15,7 @@ public final class PreviewNotificationsViewModel: NotificationsViewModelProtocol
   public var state: NotificationsViewState
   public var notifications: [InboxNotification]
   public var isLoadingMore: Bool = false
+  public var loadMoreFailed: Bool = false
   public var alertState: AlertState?
   public var isAlertPresented: Bool = false
 
@@ -28,6 +29,7 @@ public final class PreviewNotificationsViewModel: NotificationsViewModelProtocol
   public func fetchInitialData() async {}
   public func refresh() async {}
   public func loadMoreIfNeeded(after notification: InboxNotification) async {}
+  public func retryLoadMore() async {}
 
   public func open(_ notification: InboxNotification) async -> InboxNotification.Destination? {
     if let index = notifications.firstIndex(where: { $0.id == notification.id }) {
