@@ -35,6 +35,8 @@ public enum DeepLink {
   /// The chat of a Taxi room you are in, such as from a chat notification.
   case taxiChat(roomID: String)
   case araPost(id: Int)
+  /// A Feed post, such as from a comment notification.
+  case feedPost(id: String)
   case timetable
 
   public init?(url: URL) {

@@ -133,7 +133,17 @@ final class PushDelegate: NSObject, UNUserNotificationCenterDelegate, MessagingD
     willPresent notification: UNNotification,
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    guard let roomID = TaxiNotification.roomID(of: notification.request.content) else {
+    let content = notification.request.content
+    if InboxPush.isInboxPush(content) {
+      // A new entry in the Feed tab's list. The app badge is Taxi's alone.
+      MainActor.assumeIsolated {
+        let store = Container.shared.notificationInboxStore()
+        Task { await store?.refresh() }
+      }
+      completionHandler([.banner, .list, .sound])
+      return
+    }
+    guard let roomID = TaxiNotification.roomID(of: content) else {
       completionHandler([.banner, .badge, .sound])
       return
     }
@@ -150,6 +160,16 @@ final class PushDelegate: NSObject, UNUserNotificationCenterDelegate, MessagingD
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
     let content = response.notification.request.content
+    if InboxPush.isInboxPush(content) {
+      if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+        let data = InboxPush.data(of: content)
+        MainActor.assumeIsolated {
+          InboxPush.open(data)
+        }
+      }
+      completionHandler()
+      return
+    }
     guard let roomID = TaxiNotification.roomID(of: content) else {
       completionHandler()
       return
@@ -303,5 +323,53 @@ enum TaxiNotification {
       return nil
     }
     return content.userInfo["room_id"] as? String
+  }
+}
+
+// MARK: - Feed and Ara notifications
+/// Comments and replies on your Feed and Ara posts, which Buddy's backend also keeps in the list on
+/// the Feed tab and names there by `inbox_id`.
+enum InboxPush {
+  static func isInboxPush(_ content: UNNotificationContent) -> Bool {
+    guard let category = content.userInfo["category"] as? String else { return false }
+    return category.hasPrefix("feed_") || category.hasPrefix("ara_")
+  }
+
+  /// The push's data, which FCM delivers as strings.
+  static func data(of content: UNNotificationContent) -> [String: String] {
+    content.userInfo.reduce(into: [String: String]()) { result, entry in
+      if let key = entry.key as? String, let value = entry.value as? String {
+        result[key] = value
+      }
+    }
+  }
+
+  /// Opens the post the notification is about and marks it read in the list.
+  @MainActor
+  static func open(_ data: [String: String]) {
+    if let inboxID = data["inbox_id"] {
+      let store = Container.shared.notificationInboxStore()
+      let authUseCase = Container.shared.authUseCase()
+      Task {
+        // Signed out, it waits until you sign in again rather than being turned away and lost.
+        if let authUseCase {
+          for await isAuthenticated in authUseCase.isAuthenticatedPublisher.values where isAuthenticated { break }
+        }
+        do {
+          try await store?.markRead(id: inboxID, wasUnread: false)
+          // It may have been read in the list already, so the count is fetched again, not lowered.
+          // A failed mark has fetched it already.
+          await store?.refresh()
+        } catch {}
+      }
+    }
+    switch InboxNotification.Destination(category: data["category"], data: data) {
+    case .feedPost(let id):
+      PendingDeepLink.post(.feedPost(id: id))
+    case .araPost(let id):
+      PendingDeepLink.post(.araPost(id: id))
+    case nil:
+      break
+    }
   }
 }

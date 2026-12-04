@@ -45,7 +45,13 @@ struct NotificationSettingsView: View {
       }
 
       Section {
-        toggle(String(localized: "Ara", bundle: .module), for: .ara)
+        toggle(String(localized: "Comments on Your Posts", bundle: .module), for: .araComment)
+        toggle(String(localized: "Replies to Your Comments", bundle: .module), for: .araReply)
+      } header: {
+        Text("Ara", bundle: .module)
+      }
+
+      Section {
         toggle(String(localized: "Timetable", bundle: .module), for: .timetable)
       } footer: {
         Text("These settings apply to this device only.", bundle: .module)

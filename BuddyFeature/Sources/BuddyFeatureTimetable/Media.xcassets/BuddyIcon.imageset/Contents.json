@@ -1,17 +1,18 @@
 {
   "images" : [
     {
-      "filename" : "BuddyIcon.png",
-      "idiom" : "universal",
-      "scale" : "1x"
+      "filename" : "BuddyIcon-light.png",
+      "idiom" : "universal"
     },
     {
-      "idiom" : "universal",
-      "scale" : "2x"
-    },
-    {
-      "idiom" : "universal",
-      "scale" : "3x"
+      "appearances" : [
+        {
+          "appearance" : "luminosity",
+          "value" : "dark"
+        }
+      ],
+      "filename" : "BuddyIcon-dark.png",
+      "idiom" : "universal"
     }
   ],
   "info" : {

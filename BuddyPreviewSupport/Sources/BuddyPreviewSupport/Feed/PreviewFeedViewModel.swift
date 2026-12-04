@@ -15,10 +15,13 @@ public final class PreviewFeedViewModel: FeedViewModelProtocol {
   public var alertState: AlertState?
   public var isAlertPresented: Bool = false
   public var isLoadingMore: Bool = false
+  public var unreadNotificationCount: Int
+  public var openedPosts: [String: FeedPost] = [:]
 
-  public init(state: FeedViewState = .loaded, posts: [FeedPost] = []) {
+  public init(state: FeedViewState = .loaded, posts: [FeedPost] = [], unreadNotificationCount: Int = 0) {
     self.state = state
     self.posts = posts
+    self.unreadNotificationCount = unreadNotificationCount
   }
 
   public func signOut() async throws {}
@@ -26,7 +29,9 @@ public final class PreviewFeedViewModel: FeedViewModelProtocol {
   public func loadNextPage() async {}
   public func deletePost(postID: String) async {}
 
+  public func loadPost(id: String) async throws {}
   public func openSettingsTapped() {}
+  public func openNotificationsTapped() {}
   public func refreshFeed() async {}
   public func writeFeedButtonTapped() {}
 }
