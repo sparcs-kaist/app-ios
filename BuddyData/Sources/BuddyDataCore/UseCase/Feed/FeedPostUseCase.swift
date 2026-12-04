@@ -39,6 +39,14 @@ public final class FeedPostUseCase: FeedPostUseCaseProtocol {
     }
   }
 
+  public func fetchPost(postID: String) async throws -> FeedPost {
+    let context = CrashContext(feature: feature, metadata: ["postID": postID])
+
+    return try await execute(context: context) {
+      try await feedPostRepository.fetchPost(postID: postID)
+    }
+  }
+
   public func writePost(request: FeedCreatePost) async throws {
     let context = CrashContext(
       feature: feature,

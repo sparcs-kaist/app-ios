@@ -19,6 +19,7 @@ public struct FeedView: View {
   @Namespace private var namespace
 
   @State private var showSettingsSheet: Bool = false
+  @State private var showNotificationsSheet: Bool = false
   @State private var showComposeView: Bool = false
   @State private var scrolledPostID: String? = nil
 
@@ -31,10 +32,23 @@ public struct FeedView: View {
     self._path = path
   }
 
+  /// Opens what a notification in the list is about: a Feed post here, an Ara post on the Boards tab.
+  private func open(_ destination: InboxNotification.Destination) {
+    switch destination {
+    case .feedPost(let id):
+      path.append(id)
+    case .araPost(let id):
+      PendingDeepLink.post(.araPost(id: id))
+    }
+  }
+
   public var body: some View {
     feedList
+      .scrollEdgeEffectStyle(.soft, for: .top)
+      // The logo stands in for the title, which still names the screen for VoiceOver and the back
+      // button of the screens pushed from here.
       .navigationTitle(Text("Feed", bundle: .module))
-      .toolbarTitleDisplayMode(.inlineLarge)
+      .toolbarTitleDisplayMode(.inline)
       .navigationDestination(for: String.self) { postID in
         postDestination(postID: postID)
       }
@@ -46,7 +60,41 @@ public struct FeedView: View {
         await viewModel.fetchInitialData()
       }
       .toolbar {
-        ToolbarItem {
+        ToolbarItem(placement: .topBarLeading) {
+          Menu(String(localized: "More", bundle: .module), systemImage: "ellipsis") {
+            Button {
+              viewModel.openNotificationsTapped()
+              showNotificationsSheet = true
+            } label: {
+              Label(String(localized: "Notifications", bundle: .module), systemImage: "bell")
+              // Menu rows don't draw badges, so the count is the row's subtitle.
+              if viewModel.unreadNotificationCount > 0 {
+                Text("\(viewModel.unreadNotificationCount) unread", bundle: .module)
+              }
+            }
+
+            Button(String(localized: "Settings", bundle: .module), systemImage: "gear") {
+              viewModel.openSettingsTapped()
+              showSettingsSheet = true
+            }
+          }
+          // Unread notifications are inside the menu, so the menu shows that there are some.
+          .badge(viewModel.unreadNotificationCount)
+        }
+        // Notifications and Settings both zoom out of the menu they're chosen from.
+        .matchedTransitionSource(id: "MoreMenu", in: namespace)
+
+        ToolbarItem(placement: .principal) {
+          Image("BuddyIcon", bundle: .module)
+            .resizable()
+            .scaledToFit()
+            .frame(height: 28)
+            .accessibilityLabel(Text("Buddy", bundle: .module))
+            .accessibilityAddTraits(.isHeader)
+        }
+        .sharedBackgroundVisibility(.hidden)
+
+        ToolbarItem(placement: .topBarTrailing) {
           Button(String(localized: "Write", bundle: .module), systemImage: "square.and.pencil") {
             viewModel.writeFeedButtonTapped()
             showComposeView = true
@@ -54,19 +102,24 @@ public struct FeedView: View {
         }
         .keptOutOfOverflow()
         .matchedTransitionSource(id: "ComposeView", in: namespace)
-
-        ToolbarSpacer(.fixed)
-
-        ToolbarItem {
-          Button(String(localized: "Settings", bundle: .module), systemImage: "gear") {
-            viewModel.openSettingsTapped()
-            showSettingsSheet = true
-          }
-        }
+      }
+      // Something opened from a notification or a link would otherwise open underneath these.
+      // Compose stays, so a draft isn't lost.
+      .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { _ in
+        showNotificationsSheet = false
+        showSettingsSheet = false
       }
       .sheet(isPresented: $showSettingsSheet) {
         SettingsView()
           .presentationDragIndicator(.visible)
+          .navigationTransition(.zoom(sourceID: "MoreMenu", in: namespace))
+      }
+      .sheet(isPresented: $showNotificationsSheet) {
+        NotificationsView { destination in
+          open(destination)
+        }
+        .presentationDragIndicator(.visible)
+        .navigationTransition(.zoom(sourceID: "MoreMenu", in: namespace))
       }
       .sheet(isPresented: $showComposeView, onDismiss: {
         Task {
@@ -97,19 +150,30 @@ public struct FeedView: View {
       })
       .environment(spoilerContents)
       .environment(imageAspects)
+    } else {
+      // Not in the loaded Feed, such as an older post a notification is about.
+      FeedPostLoadingView(postID: postID) {
+        try await viewModel.loadPost(id: postID)
+      }
     }
   }
 
   /// Resolve by ID so a refresh or deletion cannot redirect a detail's writes
   /// to a different row.
   private func postBinding(id: String) -> Binding<FeedPost>? {
-    guard let post = viewModel.posts.first(where: { $0.id == id }) else { return nil }
+    if let post = viewModel.posts.first(where: { $0.id == id }) {
+      return Binding(
+        get: { viewModel.posts.first(where: { $0.id == id }) ?? post },
+        set: { newValue in
+          guard let index = viewModel.posts.firstIndex(where: { $0.id == id }) else { return }
+          viewModel.posts[index] = newValue
+        }
+      )
+    }
+    guard let post = viewModel.openedPosts[id] else { return nil }
     return Binding(
-      get: { viewModel.posts.first(where: { $0.id == id }) ?? post },
-      set: { newValue in
-        guard let index = viewModel.posts.firstIndex(where: { $0.id == id }) else { return }
-        viewModel.posts[index] = newValue
-      }
+      get: { viewModel.openedPosts[id] ?? post },
+      set: { viewModel.openedPosts[id] = $0 }
     )
   }
 
@@ -245,5 +309,41 @@ private extension ToolbarContent {
   @Previewable @State var path = NavigationPath()
   NavigationStack(path: $path) {
     FeedView(PreviewFeedViewModel(state: .loaded, posts: []), path: $path)
+  }
+}
+
+/// Fetches a post the Feed hasn't loaded; the post's own view replaces this once it arrives.
+private struct FeedPostLoadingView: View {
+  let postID: String
+  let load: () async throws -> Void
+
+  @State private var errorMessage: String?
+
+  var body: some View {
+    Group {
+      if let errorMessage {
+        ContentUnavailableView {
+          Label(String(localized: "Unable to Load Post", bundle: .module), systemImage: "exclamationmark.triangle")
+        } description: {
+          Text(errorMessage)
+        } actions: {
+          Button(String(localized: "Try Again", bundle: .module)) {
+            Task { await fetch() }
+          }
+        }
+      } else {
+        ProgressView()
+      }
+    }
+    .task(id: postID) { await fetch() }
+  }
+
+  private func fetch() async {
+    errorMessage = nil
+    do {
+      try await load()
+    } catch {
+      errorMessage = error.localizedDescription
+    }
   }
 }

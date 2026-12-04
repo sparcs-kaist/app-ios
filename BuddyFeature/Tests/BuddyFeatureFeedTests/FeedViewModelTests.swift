@@ -117,4 +117,37 @@ struct FeedViewModelTests {
 
     tearDownFeedTestDependencies()
   }
+
+  @Test("loadPost fetches a post that isn't in the Feed, such as one a notification is about")
+  @MainActor
+  func loadPostNotInFeed() async throws {
+    let mockUseCase = MockFeedPostUseCase()
+    mockUseCase.fetchPostResult = .success(FeedTestFixtures.makePost(id: "old"))
+    setupFeedTestDependencies(feedPostUseCase: mockUseCase)
+    defer { tearDownFeedTestDependencies() }
+
+    let viewModel = FeedViewModel()
+    try await viewModel.loadPost(id: "old")
+
+    #expect(viewModel.openedPosts["old"]?.id == "old")
+    #expect(viewModel.posts.isEmpty)
+
+    await viewModel.deletePost(postID: "old")
+    #expect(viewModel.openedPosts["old"] == nil)
+  }
+
+  @Test("loadPost throws when the post can't be fetched")
+  @MainActor
+  func loadPostFails() async {
+    let mockUseCase = MockFeedPostUseCase()
+    mockUseCase.fetchPostResult = .failure(TestError.testFailure)
+    setupFeedTestDependencies(feedPostUseCase: mockUseCase)
+    defer { tearDownFeedTestDependencies() }
+
+    let viewModel = FeedViewModel()
+    await #expect(throws: (any Error).self) {
+      try await viewModel.loadPost(id: "gone")
+    }
+    #expect(viewModel.openedPosts.isEmpty)
+  }
 }

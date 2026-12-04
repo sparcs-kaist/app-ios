@@ -1,0 +1,155 @@
+//
+//  NotificationsViewModel.swift
+//  BuddyFeature
+//
+//  Created by Soongyu Kwon on 04/12/2026.
+//
+
+import Foundation
+import Observation
+import Factory
+import BuddyDomain
+import os
+
+private let logger = Logger(subsystem: "org.sparcs.soap", category: "NotificationsViewModel")
+
+@MainActor
+@Observable
+public final class NotificationsViewModel: NotificationsViewModelProtocol {
+  public private(set) var state: NotificationsViewState = .loading
+  public private(set) var notifications: [InboxNotification] = []
+  public private(set) var isLoadingMore: Bool = false
+  public var alertState: AlertState? = nil
+  public var isAlertPresented: Bool = false
+
+  public var hasUnread: Bool { notifications.contains { !$0.isRead } }
+
+  private var nextCursor: String? = nil
+  /// Changes whenever the list is loaded afresh, so a page fetched for the list it replaced is
+  /// dropped rather than appended to the new one.
+  private var listGeneration = 0
+  private static let pageSize = 20
+
+  // MARK: - Dependencies
+  @ObservationIgnored private let repository: NotificationInboxRepositoryProtocol?
+  @ObservationIgnored private let store: NotificationInboxStoreProtocol?
+  @ObservationIgnored private let analyticsService: AnalyticsServiceProtocol?
+
+  /// Resolved from the container unless given, as tests do: the container is shared by test
+  /// suites running in parallel, so registering on it from one races the others' clean-up.
+  public init(
+    repository: NotificationInboxRepositoryProtocol? = Container.shared.notificationInboxRepository(),
+    store: NotificationInboxStoreProtocol? = Container.shared.notificationInboxStore(),
+    analyticsService: AnalyticsServiceProtocol? = Container.shared.analyticsService()
+  ) {
+    self.repository = repository
+    self.store = store
+    self.analyticsService = analyticsService
+  }
+
+  public func fetchInitialData() async {
+    guard let repository else {
+      state = .error(message: String(localized: "Notifications aren't available.", bundle: .module))
+      return
+    }
+
+    listGeneration += 1
+    let generation = listGeneration
+    do {
+      let page = try await repository.fetchNotifications(cursor: nil, limit: Self.pageSize)
+      // A later refresh has already replaced the list.
+      guard generation == listGeneration else { return }
+      notifications = page.items
+      nextCursor = page.nextCursor
+      state = .loaded
+    } catch {
+      logger.error("Failed to fetch notifications: \(error.localizedDescription, privacy: .public)")
+      // A failed pull to refresh keeps what's already shown.
+      if notifications.isEmpty {
+        state = .error(message: error.localizedDescription)
+      } else {
+        alertState = .init(
+          title: String(localized: "Unable to load notifications.", bundle: .module),
+          message: error.localizedDescription
+        )
+        isAlertPresented = true
+      }
+    }
+    // The list is what the badge counts, so it's brought up to date with it.
+    await store?.refresh()
+  }
+
+  public func refresh() async {
+    await fetchInitialData()
+  }
+
+  public func loadMoreIfNeeded(after notification: InboxNotification) async {
+    guard notification.id == notifications.last?.id,
+          let nextCursor, !isLoadingMore, let repository else { return }
+
+    isLoadingMore = true
+    defer { isLoadingMore = false }
+
+    let generation = listGeneration
+    do {
+      let page = try await repository.fetchNotifications(cursor: nextCursor, limit: Self.pageSize)
+      // Refreshed in the meantime: this page belongs to the list that was replaced.
+      guard generation == listGeneration else { return }
+      // Read in the meantime from a push, so the server's copy may be newer.
+      let shownIDs = Set(notifications.map(\.id))
+      notifications.append(contentsOf: page.items.filter { !shownIDs.contains($0.id) })
+      self.nextCursor = page.nextCursor
+    } catch {
+      guard generation == listGeneration else { return }
+      logger.error("Failed to load more notifications: \(error.localizedDescription, privacy: .public)")
+      alertState = .init(
+        title: String(localized: "Unable to load more notifications.", bundle: .module),
+        message: error.localizedDescription
+      )
+      isAlertPresented = true
+    }
+  }
+
+  public func open(_ notification: InboxNotification) async -> InboxNotification.Destination? {
+    analyticsService?.logEvent(NotificationsViewEvent.notificationOpened(notification.kind))
+    // Opening the post shouldn't wait for the server.
+    markRead(notification)
+    return notification.destination
+  }
+
+  public func markRead(_ notification: InboxNotification) {
+    guard !notification.isRead,
+          let index = notifications.firstIndex(where: { $0.id == notification.id }),
+          !notifications[index].isRead else { return }
+    notifications[index].isRead = true
+    let id = notification.id
+    Task { [weak self, store] in
+      do {
+        try await store?.markRead(id: id, wasUnread: true)
+      } catch {
+        // The server still counts it, so the list shows it unread again, matching the badge.
+        guard let self, let index = self.notifications.firstIndex(where: { $0.id == id }) else { return }
+        self.notifications[index].isRead = false
+      }
+    }
+  }
+
+  public func markAllRead() async {
+    guard let store else { return }
+
+    do {
+      try await store.markAllRead()
+      for index in notifications.indices {
+        notifications[index].isRead = true
+      }
+      analyticsService?.logEvent(NotificationsViewEvent.markedAllRead)
+    } catch {
+      logger.error("Failed to mark all notifications read: \(error.localizedDescription, privacy: .public)")
+      alertState = .init(
+        title: String(localized: "Unable to mark notifications as read.", bundle: .module),
+        message: error.localizedDescription
+      )
+      isAlertPresented = true
+    }
+  }
+}

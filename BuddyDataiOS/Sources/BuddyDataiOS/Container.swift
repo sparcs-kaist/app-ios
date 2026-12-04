@@ -99,6 +99,15 @@ extension Container: @retroactive AutoRegistering {
     }
   }
 
+  private var notificationInboxProvider: Factory<MoyaProvider<NotificationInboxTarget>> {
+    self {
+      MoyaProvider<NotificationInboxTarget>(plugins: [
+        ApplicationNamePlugin(),
+        self.authPlugin.resolve()
+      ])
+    }
+  }
+
   private var araBoardRepository: Factory<AraBoardRepositoryProtocol> {
     self {
       AraBoardRepository(
@@ -294,6 +303,18 @@ extension Container: @retroactive AutoRegistering {
         taxiRoomRepository: self.taxiRoomRepository.resolve(),
         makeTaxiChatService: { self.taxiChatService.resolve() },
         userUseCase: self.userUseCase.resolve(),
+        authUseCase: self.authUseCase.resolve()
+      )
+    }
+    .scope(.singleton)
+
+    notificationInboxRepository.register {
+      NotificationInboxRepository(provider: self.notificationInboxProvider.resolve())
+    }
+
+    notificationInboxStore.register {
+      NotificationInboxStore(
+        repository: self.notificationInboxRepository.resolve(),
         authUseCase: self.authUseCase.resolve()
       )
     }

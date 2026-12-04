@@ -136,6 +136,11 @@ struct MainView: View {
       Task {
         await viewModel.resolvePost(id: id)
       }
+    case .feedPost(let id):
+      // Opened as if chosen from the Feed, such as from a comment notification.
+      selectedTab = .feed
+      feedPath = NavigationPath()
+      feedPath.append(id)
     case .timetable:
       selectedTab = .timetable
     }

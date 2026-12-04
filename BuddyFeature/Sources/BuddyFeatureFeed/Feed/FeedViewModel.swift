@@ -19,6 +19,7 @@ public final class FeedViewModel: FeedViewModelProtocol {
   // MARK: - Properteis
   public var state: FeedViewState = .loading
   public var posts: [FeedPost] = []
+  public var openedPosts: [String: FeedPost] = [:]
   public var alertState: AlertState? = nil
   public var isAlertPresented: Bool = false
 
@@ -33,6 +34,11 @@ public final class FeedViewModel: FeedViewModelProtocol {
   @ObservationIgnored @Injected(
     \.analyticsService
   ) private var analyticsService: AnalyticsServiceProtocol?
+  @ObservationIgnored @Injected(
+    \.notificationInboxStore
+  ) private var notificationInboxStore: NotificationInboxStoreProtocol?
+
+  public var unreadNotificationCount: Int { notificationInboxStore?.unreadCount ?? 0 }
 
   // MARK: - Functions
   public func fetchInitialData() async {
@@ -74,6 +80,7 @@ public final class FeedViewModel: FeedViewModelProtocol {
     do {
       try await feedPostUseCase.deletePost(postID: postID)
       self.posts.removeAll { $0.id == postID }
+      self.openedPosts[postID] = nil
     } catch {
       logger.error("Failed to delete post: \(error.localizedDescription, privacy: .public)")
       self.alertState = .init(title: String(localized: "Unable to delete post.", bundle: .module), message: error.localizedDescription)
@@ -81,8 +88,17 @@ public final class FeedViewModel: FeedViewModelProtocol {
     }
   }
 
+  public func loadPost(id: String) async throws {
+    guard let feedPostUseCase else { throw NetworkError.notFound }
+    openedPosts[id] = try await feedPostUseCase.fetchPost(postID: id)
+  }
+
   public func openSettingsTapped() {
     analyticsService?.logEvent(FeedViewEvent.openSettingsButtonTapped)
+  }
+
+  public func openNotificationsTapped() {
+    analyticsService?.logEvent(FeedViewEvent.openNotificationsButtonTapped)
   }
 
   public func refreshFeed() async {

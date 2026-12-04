@@ -9,6 +9,7 @@ import Foundation
 
 public protocol FeedPostRepositoryProtocol: Sendable {
   func fetchPosts(cursor: String?, page: Int) async throws -> FeedPostPage
+  func fetchPost(postID: String) async throws -> FeedPost
   func writePost(request: FeedCreatePost) async throws
   func deletePost(postID: String) async throws
   func vote(postID: String, type: FeedVoteType) async throws

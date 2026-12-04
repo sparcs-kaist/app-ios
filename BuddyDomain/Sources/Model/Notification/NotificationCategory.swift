@@ -18,6 +18,9 @@ public enum NotificationCategory: String, CaseIterable, Sendable {
   case taxiChat = "taxi_chat"
   /// Updates on your Taxi rides, such as riders joining, settlement and departure reminders.
   case taxiEvent = "taxi_event"
-  case ara
+  /// Comments on your Ara posts.
+  case araComment = "ara_comment"
+  /// Replies to your Ara comments.
+  case araReply = "ara_reply"
   case timetable
 }
