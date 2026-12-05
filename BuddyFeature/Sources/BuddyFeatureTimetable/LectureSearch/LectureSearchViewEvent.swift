@@ -12,6 +12,7 @@ enum LectureSearchViewEvent: Event {
   case lecturesSearched
   case lectureWishlisted
   case lectureUnwishlisted
+  case orderChanged
 
   var source: String { "LectureSearchView" }
 
@@ -23,6 +24,8 @@ enum LectureSearchViewEvent: Event {
       "lecture_wishlisted"
     case .lectureUnwishlisted:
       "lecture_unwishlisted"
+    case .orderChanged:
+      "lecture_search_order_changed"
     }
   }
 

@@ -18,6 +18,7 @@ public struct LectureSearchRequestDTO: Codable {
   let day: Int?
   let begin: Int?
   let end: Int?
+  let order: String
   let limit: Int
   let offset: Int
 }
@@ -35,6 +36,7 @@ extension LectureSearchRequestDTO {
       day: model.time.day?.rawValue,
       begin: model.time.begin,
       end: model.time.end,
+      order: model.order.rawValue,
       limit: model.limit,
       offset: model.offset
     )
@@ -46,6 +48,7 @@ extension LectureSearchRequestDTO {
     var parameters: [String: Any] = [
       "year": year,
       "semester": semester,
+      "order": order,
       "limit": limit,
       "offset": offset
     ]

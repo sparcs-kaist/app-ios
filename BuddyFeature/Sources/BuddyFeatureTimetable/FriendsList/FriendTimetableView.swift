@@ -34,6 +34,7 @@ struct FriendTimetableView: View {
     }
     .background(Color.systemGroupedBackground)
     .navigationTitle(viewModel.friend.name)
+    .navigationSubtitle(inClassStatus)
     .toolbarTitleDisplayMode(.inline)
     // Friends are a place of their own, not a tab: keep the tab bar out of the way.
     .toolbar(.hidden, for: .tabBar)
@@ -41,7 +42,8 @@ struct FriendTimetableView: View {
       ToolbarItem(placement: .topBarTrailing) {
         favoriteButton
       }
-      if !viewModel.terms.isEmpty {
+      // Up from the start, loading, so it doesn't pop in beside the star once semesters arrive.
+      if showsSemesterMenu {
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         if #available(iOS 27.1, *) {
           // The menu names the semester, which a vertical bar (iPhone Duo) has no
@@ -83,6 +85,16 @@ struct FriendTimetableView: View {
     }
   }
 
+  /// Whether the friend is in class, as their row in the friends list says, kept current by
+  /// pulling to refresh. Nothing between semesters, when the server can't tell.
+  private var inClassStatus: String {
+    switch viewModel.hasScheduleNow {
+    case true?: String(localized: "In class now", bundle: .module)
+    case false?: String(localized: "Not in class", bundle: .module)
+    case nil: ""
+    }
+  }
+
   /// A yellow star while the friend is a favourite, as in the friends list.
   private var favoriteButton: some View {
     Button {
@@ -111,8 +123,12 @@ struct FriendTimetableView: View {
   private func content(gridHeight: CGFloat, isWide: Bool) -> some View {
     switch viewModel.viewState {
     case .loading:
-      ProgressView()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      // The loaded layout with placeholder lectures, so the grid and list don't pop in.
+      timetableLayout(Self.placeholder, gridHeight: gridHeight, isWide: isWide)
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .scrollDisabled(true)
     case .empty:
       ContentUnavailableView {
         Label(String(localized: "No Timetable", bundle: .module), systemImage: "calendar")
@@ -130,36 +146,47 @@ struct FriendTimetableView: View {
         }
       }
     case .loaded(let friendTimetable):
-      ScrollView {
-        VStack(alignment: .leading, spacing: 16) {
-          header(friendTimetable)
-
-          if isWide {
-            // As the timetable tab lays out a wide screen: the grid on the left, its lectures
-            // on the right. Half-folded, the gutter widens to the fold band and the grid takes
-            // the leading half, so neither is cut in two by the crease.
-            HStack(alignment: .top, spacing: foldSplit?.gutter ?? 28) {
-              grid(friendTimetable, height: gridHeight)
-                .frame(minWidth: foldSplit?.leadingWidth, maxWidth: foldSplit?.leadingWidth ?? .infinity)
-              lectureList(friendTimetable)
-                .frame(maxWidth: .infinity)
-            }
-            .foldSplit($foldSplit)
-            .animation(.snappy, value: foldSplit)
-          } else {
-            grid(friendTimetable, height: gridHeight)
-            lectureList(friendTimetable)
-          }
-        }
-        .padding()
-        // Crossfade from one semester's table to the next.
-        .animation(.spring, value: friendTimetable)
-      }
-      // One readable column when narrow; two when wide take the whole width, as the timetable
-      // tab does. Either way the scroll bar runs along the screen's edge.
-      .scrollContentWidth(isEnabled: !isWide, indicatorsAtScreenEdge: true)
-      .refreshable { await viewModel.load() }
+      timetableLayout(friendTimetable, gridHeight: gridHeight, isWide: isWide)
+        .refreshable { await viewModel.refresh() }
     }
+  }
+
+  /// Stands in for the friend's timetable while it loads.
+  private static let placeholder = FriendTimetable(
+    term: FriendTimetableTerm(year: Calendar.current.component(.year, from: .now), semester: .autumn),
+    source: .enrolment,
+    timetable: Timetable(id: "placeholder", lectures: Array(Lecture.mockList.prefix(4)))
+  )
+
+  private func timetableLayout(_ friendTimetable: FriendTimetable, gridHeight: CGFloat, isWide: Bool) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        header(friendTimetable)
+
+        if isWide {
+          // As the timetable tab lays out a wide screen: the grid on the left, its lectures
+          // on the right. Half-folded, the gutter widens to the fold band and the grid takes
+          // the leading half, so neither is cut in two by the crease.
+          HStack(alignment: .top, spacing: foldSplit?.gutter ?? 28) {
+            grid(friendTimetable, height: gridHeight)
+              .frame(minWidth: foldSplit?.leadingWidth, maxWidth: foldSplit?.leadingWidth ?? .infinity)
+            lectureList(friendTimetable)
+              .frame(maxWidth: .infinity)
+          }
+          .foldSplit($foldSplit)
+          .animation(.snappy, value: foldSplit)
+        } else {
+          grid(friendTimetable, height: gridHeight)
+          lectureList(friendTimetable)
+        }
+      }
+      .padding()
+      // Crossfade from one semester's table to the next.
+      .animation(.spring, value: friendTimetable)
+    }
+    // One readable column when narrow; two when wide take the whole width, as the timetable
+    // tab does. Either way the scroll bar runs along the screen's edge.
+    .scrollContentWidth(isEnabled: !isWide, indicatorsAtScreenEdge: true)
   }
 
   private func header(_ friendTimetable: FriendTimetable) -> some View {
@@ -181,7 +208,10 @@ struct FriendTimetableView: View {
   private func grid(_ friendTimetable: FriendTimetable, height: CGFloat) -> some View {
     ThemedGridCard {
       TimetableGrid(
-        selectedTimetable: friendTimetable.timetable,
+        // An empty grid while loading: placeholder lectures would read as real classes.
+        selectedTimetable: friendTimetable == Self.placeholder
+          ? Timetable(id: "placeholder", lectures: [])
+          : friendTimetable.timetable,
         sharedLectureIDs: viewModel.sharedLectureIDs,
         selectedLecture: { showLecture($0) },
         placement: .view
@@ -232,18 +262,41 @@ struct FriendTimetableView: View {
       }
     } label: {
       SelectorLabel(
-        name: viewModel.selectedTerm?.description ?? String(localized: "Semester", bundle: .module),
-        isLoading: isSwitchingTerm
+        // A semester's worth of width before any is known, so the title beside it doesn't
+        // shift when the real one arrives.
+        name: (viewModel.selectedTerm ?? Self.placeholder.term).description,
+        isLoading: isLoadingTerm,
+        isPlaceholder: viewModel.selectedTerm == nil,
+        reservingWidthFor: reservedTermNames
       )
       .animation(.spring, value: viewModel.selectedTerm)
     }
+    // Nothing to pick until the semesters arrive.
+    .disabled(viewModel.terms.isEmpty)
     .accessibilityLabel(Text("Semester", bundle: .module))
     .accessibilityValue(Text(viewModel.selectedTerm?.description ?? ""))
   }
 
-  /// A semester's timetable loading after the first one showed.
-  private var isSwitchingTerm: Bool {
-    if viewModel.isLoadingTimetable, case .loaded = viewModel.viewState { true } else { false }
+  /// While loading, before the semesters are known, and whenever there are some to pick from.
+  /// Every semester of the placeholder's year and the friend's years: the selector is as
+  /// wide as the widest, loading or not, so the title beside it stays put.
+  private var reservedTermNames: [String] {
+    let years = Set([Self.placeholder.term.year] + viewModel.terms.map(\.year))
+    let names = years.flatMap { year in
+      [SemesterType.spring, .summer, .autumn, .winter].map {
+        FriendTimetableTerm(year: year, semester: $0).description
+      }
+    }
+    return Array(Set(names)).sorted()
+  }
+
+  private var showsSemesterMenu: Bool {
+    !viewModel.terms.isEmpty || viewModel.viewState == .loading
+  }
+
+  /// The semesters, or a semester's timetable, loading.
+  private var isLoadingTerm: Bool {
+    viewModel.isLoadingTimetable || viewModel.viewState == .loading
   }
 
   private func showLecture(_ item: LectureItem) {
