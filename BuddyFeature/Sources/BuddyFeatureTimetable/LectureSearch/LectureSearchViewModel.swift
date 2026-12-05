@@ -32,7 +32,8 @@ class LectureSearchViewModel {
   var time = LectureTimeFilter() {
     didSet { scheduleSearch() }
   }
-  /// How the server orders the results. Changing it alone doesn't start a search.
+  /// How the server orders the results. Changing it searches again when there is a keyword or
+  /// filter; on its own it isn't something to search for.
   var order = LectureSearchOrder.code {
     didSet {
       guard order != oldValue else { return }

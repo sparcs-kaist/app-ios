@@ -27,7 +27,7 @@ struct FriendsListView: View {
   var body: some View {
     content
       .navigationTitle(Text("Friends", bundle: .module))
-			.toolbarTitleDisplayMode(.inline)
+      .toolbarTitleDisplayMode(.inline)
       // Friends are a place of their own, not a tab: keep the tab bar out of the way.
       .toolbar(.hidden, for: .tabBar)
       .toolbar {
@@ -72,8 +72,8 @@ struct FriendsListView: View {
 
   @ViewBuilder
   private var content: some View {
-    // Loading and loaded are one list, so the navigation bar keeps its large title and search
-    // field from the start instead of setting them up again when friends arrive.
+    // Loading and loaded are one list, so the navigation bar keeps its search field from the
+    // start instead of setting it up again when friends arrive.
     if let friends = listedFriends {
       friendsList(friends)
     } else if case .error(let message) = viewModel.viewState {
@@ -187,8 +187,8 @@ struct FriendsListView: View {
         ContentUnavailableView.search(text: searchText)
       }
     }
-    // Always shown: the list is there from the push on, and an automatic search field (with the
-    // large title) would start tucked away above it.
+    // Always shown: the list is there from the push on, and an automatic search field would
+    // start tucked away above it.
     .searchable(
       text: $searchText,
       placement: .navigationBarDrawer(displayMode: .always),

@@ -85,10 +85,10 @@ struct FriendTimetableView: View {
     }
   }
 
-  /// Whether the friend is in class, as their row in the friends list says. Nothing between
-  /// semesters, when the server can't tell.
+  /// Whether the friend is in class, as their row in the friends list says, kept current by
+  /// pulling to refresh. Nothing between semesters, when the server can't tell.
   private var inClassStatus: String {
-    switch viewModel.friend.hasScheduleNow {
+    switch viewModel.hasScheduleNow {
     case true?: String(localized: "In class now", bundle: .module)
     case false?: String(localized: "Not in class", bundle: .module)
     case nil: ""
@@ -147,7 +147,7 @@ struct FriendTimetableView: View {
       }
     case .loaded(let friendTimetable):
       timetableLayout(friendTimetable, gridHeight: gridHeight, isWide: isWide)
-        .refreshable { await viewModel.load() }
+        .refreshable { await viewModel.refresh() }
     }
   }
 

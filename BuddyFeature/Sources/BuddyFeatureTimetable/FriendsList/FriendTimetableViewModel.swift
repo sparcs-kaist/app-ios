@@ -27,7 +27,13 @@ final class FriendTimetableViewModel {
   private(set) var isFavorite: Bool
   /// A favourite change is being saved; the button waits for it.
   private(set) var isSavingFavorite = false
+  /// Whether the friend is in class: as opened, then as the server says on each pull to refresh.
+  private(set) var hasScheduleNow: Bool?
   var alertState: AlertState?
+
+  /// How long, once the friend's semesters are in, to keep waiting for the current semester
+  /// before opening on the newest instead.
+  private static let currentTermGrace: Duration = .milliseconds(500)
 
   /// Bumped for every timetable request, so a slow answer for a semester the user
   /// has since moved off can't replace the one now selected.
@@ -46,6 +52,7 @@ final class FriendTimetableViewModel {
     self.friend = friend
     self.selectedTerm = term
     self.isFavorite = friend.isFavorite
+    self.hasScheduleNow = friend.hasScheduleNow
   }
 
   /// Shows the change at once, and puts it back if it can't be saved.
@@ -73,10 +80,15 @@ final class FriendTimetableViewModel {
   func load() async {
     guard let friendUseCase else { return }
     do {
-      let needsDefault = selectedTerm == nil
-      async let current = needsDefault ? currentTerm() : nil
+      // Asked alongside the friend's semesters. Usually cached and so already there; when it
+      // isn't, a slow answer only gets a short grace, so it can't hold the timetable up.
+      let currentTask = selectedTerm == nil ? Task { await self.currentTerm() } : nil
       let terms = try await friendUseCase.fetchSharedTimetableTerms(friendID: friend.id)
-      if let current = await current, terms.contains(current) { selectedTerm = current }
+      if let currentTask,
+         let current = await Self.value(of: currentTask, within: Self.currentTermGrace),
+         terms.contains(current) {
+        selectedTerm = current
+      }
       self.terms = terms
       guard let term = selectedTerm.flatMap({ terms.contains($0) ? $0 : nil }) ?? terms.first else {
         selectedTerm = nil
@@ -90,6 +102,21 @@ final class FriendTimetableViewModel {
     }
   }
 
+  /// Pull to refresh: the timetable, and whether the friend is in class now.
+  func refresh() async {
+    async let status: Void = refreshScheduleStatus()
+    await load()
+    await status
+  }
+
+  /// Only the friends list carries the in-class status. Kept as it was when that can't be read.
+  private func refreshScheduleStatus() async {
+    guard let friendUseCase,
+          let list = try? await friendUseCase.fetchFriends(),
+          let latest = list.friends.first(where: { $0.id == friend.id }) else { return }
+    hasScheduleNow = latest.hasScheduleNow
+  }
+
   func select(_ term: FriendTimetableTerm) async {
     guard term != selectedTerm, terms.contains(term) else { return }
     analyticsService?.logEvent(FriendTimetableViewEvent.semesterChanged)
@@ -100,6 +127,24 @@ final class FriendTimetableViewModel {
   private func currentTerm() async -> FriendTimetableTerm? {
     guard let semester = try? await timetableUseCase?.getCurrentSemesters() else { return nil }
     return FriendTimetableTerm(year: semester.year, semester: semester.semesterType)
+  }
+
+  /// `task`'s answer, or `nil` when it takes longer than `timeout`. Requests can't be
+  /// cancelled, so this stops waiting rather than racing them in a task group, which would
+  /// wait for the slow request regardless.
+  private static func value(
+    of task: Task<FriendTimetableTerm?, Never>,
+    within timeout: Duration
+  ) async -> FriendTimetableTerm? {
+    let race = FirstAnswer()
+    return await withCheckedContinuation { continuation in
+      race.continuation = continuation
+      Task { @MainActor in race.resume(with: await task.value) }
+      Task { @MainActor in
+        try? await Task.sleep(for: timeout)
+        race.resume(with: nil)
+      }
+    }
   }
 
   /// Compared with what the user shares for the semester, as the web does. Nothing is
@@ -136,5 +181,16 @@ final class FriendTimetableViewModel {
       crashlyticsService?.recordException(error: error)
       viewState = .error(message: error.localizedDescription)
     }
+  }
+}
+
+/// Resumes a continuation with whichever answer comes first, and ignores the rest.
+@MainActor
+private final class FirstAnswer {
+  var continuation: CheckedContinuation<FriendTimetableTerm?, Never>?
+
+  func resume(with term: FriendTimetableTerm?) {
+    continuation?.resume(returning: term)
+    continuation = nil
   }
 }
