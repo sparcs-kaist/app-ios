@@ -217,6 +217,15 @@ public actor AuthUseCase: AuthUseCaseProtocol {
       // A widget refreshing with the same token at the same time wins the
       // rotation and leaves this request rejected, though the session is fine.
       if refreshTokenWasRotatedElsewhere(from: currentRefreshToken) {
+        // `TokenStorage.save` writes the refresh token before the access token,
+        // so the widget may still be saving. Its refresh token proves the session
+        // is alive: fail this refresh without signing out, and the next one
+        // finds either the widget's access token or its refresh token to use.
+        guard tokenStorage.getAccessToken() != nil, !tokenStorage.isTokenExpired() else {
+          logger.info("Refresh token was rotated by another process that hasn't saved its access token yet.")
+          rejectedRefreshToken = nil
+          throw AuthUseCaseError.refreshFailed(error)
+        }
         logger.info("Refresh token was rotated by another process; using its tokens.")
         _isAuthenticatedSubject.value = true
         lastFailure = nil

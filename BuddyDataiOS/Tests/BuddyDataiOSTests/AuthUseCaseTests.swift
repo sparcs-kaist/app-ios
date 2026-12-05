@@ -79,6 +79,28 @@ struct AuthUseCaseTests {
     #expect(try await fixture.auth.getValidAccessToken() == "access-from-widget")
   }
 
+  @Test func rotationHalfSavedByAnotherProcessIsNotASuccessOrASignOut() async throws {
+    let fixture = Fixture(refreshCooldown: 0)
+    fixture.service.result = .failure(NetworkError.serverError(statusCode: 403))
+    await #expect(throws: AuthUseCaseError.self) { try await fixture.auth.refreshAccessToken(force: true) }
+
+    // On the second rejection of the same token, a widget has saved its refresh
+    // token but not yet its access token.
+    fixture.service.onRefresh = { [storage = fixture.storage] in
+      storage.refreshToken = "refresh-from-widget"
+    }
+    await #expect(throws: AuthUseCaseError.self) { try await fixture.auth.refreshAccessToken(force: true) }
+    #expect(fixture.storage.clearCount == 0)
+    #expect(fixture.storage.getRefreshToken() == "refresh-from-widget")
+    #expect(isAuthenticated(fixture.auth))
+
+    // The widget finishes saving.
+    fixture.service.onRefresh = nil
+    try fixture.storage.save(accessToken: "access-from-widget", refreshToken: "refresh-from-widget")
+    #expect(try await fixture.auth.getValidAccessToken() == "access-from-widget")
+    #expect(fixture.service.refreshCount == 2)
+  }
+
   @Test func rotationSavedAfterRejectionPreservesSession() async throws {
     let fixture = Fixture(refreshCooldown: 0)
     fixture.service.result = .failure(NetworkError.serverError(statusCode: 403))
