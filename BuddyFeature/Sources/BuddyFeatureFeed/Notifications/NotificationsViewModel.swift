@@ -27,9 +27,11 @@ public final class NotificationsViewModel: NotificationsViewModelProtocol {
   public var hasUnread: Bool { (store?.unreadCount ?? 0) > 0 || notifications.contains { !$0.isRead } }
 
   private var nextCursor: String? = nil
-  /// Changes whenever the list is loaded afresh, so a page fetched for the list it replaced is
-  /// dropped rather than appended to the new one.
+  /// Changes whenever the list is replaced by a fresh one, so a page fetched for the list it
+  /// replaced is dropped rather than appended to the new one.
   private var listGeneration = 0
+  /// Numbers each load of the first page, so only the latest one replaces the list.
+  private var latestFirstPageRequest = 0
   /// Notifications marked read here. A page fetched before the server took that in still has them
   /// unread, so they are shown read whatever a page says. Nothing becomes unread again.
   private var readHere: Set<String> = []
@@ -60,15 +62,19 @@ public final class NotificationsViewModel: NotificationsViewModelProtocol {
       return
     }
 
-    listGeneration += 1
-    let generation = listGeneration
+    latestFirstPageRequest += 1
+    let request = latestFirstPageRequest
     let fetchedAllReadGeneration = allReadGeneration
     do {
       let page = try await repository.fetchNotifications(cursor: nil, limit: Self.pageSize)
-      // A later refresh has already replaced the list.
-      guard generation == listGeneration else { return }
+      // A later refresh was started, and it replaces the list instead.
+      guard request == latestFirstPageRequest else { return }
+      listGeneration += 1
       notifications = withReadsHere(page.items, fetchedAllReadGeneration: fetchedAllReadGeneration)
       nextCursor = page.nextCursor
+      // A page still loading belongs to the list just replaced and will be dropped, so the new
+      // list's last row mustn't wait for it.
+      isLoadingMore = false
       loadMoreFailed = false
       state = .loaded
     } catch {
@@ -104,11 +110,12 @@ public final class NotificationsViewModel: NotificationsViewModelProtocol {
   private func loadMore() async {
     guard let nextCursor, !isLoadingMore, let repository else { return }
 
+    let generation = listGeneration
     isLoadingMore = true
     loadMoreFailed = false
-    defer { isLoadingMore = false }
+    // Once the list is replaced, a load for the new one may be under way: it's left to that.
+    defer { if generation == listGeneration { isLoadingMore = false } }
 
-    let generation = listGeneration
     let fetchedAllReadGeneration = allReadGeneration
     do {
       let page = try await repository.fetchNotifications(cursor: nextCursor, limit: Self.pageSize)
@@ -145,12 +152,14 @@ public final class NotificationsViewModel: NotificationsViewModelProtocol {
     notifications[index].isRead = true
     let id = notification.id
     readHere.insert(id)
+    let markedAllReadGeneration = allReadGeneration
     Task { [weak self, store] in
       do {
         try await store?.markRead(id: id, wasUnread: true)
       } catch {
         // The server still counts it, so the list shows it unread again, matching the badge.
-        guard let self else { return }
+        // Unless every notification was marked read meanwhile: then the server has it read.
+        guard let self, self.allReadGeneration == markedAllReadGeneration else { return }
         self.readHere.remove(id)
         guard let index = self.notifications.firstIndex(where: { $0.id == id }) else { return }
         self.notifications[index].isRead = false

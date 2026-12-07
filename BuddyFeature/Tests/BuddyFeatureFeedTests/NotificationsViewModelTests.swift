@@ -293,6 +293,61 @@ struct NotificationsViewModelTests {
     #expect(viewModel.notifications.allSatisfy { $0.isRead })
   }
 
+  @Test("Refreshing while a page loads lets the new list load its next page")
+  func refreshDuringLoadMoreKeepsPaging() async {
+    let repository = MockNotificationInboxRepository()
+    repository.fetchNotificationsResults = [
+      .success(InboxNotificationPage(items: [notification("old-2")], nextCursor: "old-2")),
+      .success(InboxNotificationPage(items: [notification("old-1")], nextCursor: nil)),
+      .success(InboxNotificationPage(items: [notification("3")], nextCursor: "3")),
+      .success(InboxNotificationPage(items: [notification("2")], nextCursor: nil)),
+    ]
+    let store = MockNotificationInboxStore()
+    let viewModel = makeViewModel(repository, store)
+    await viewModel.fetchInitialData()
+
+    // Only the old list's next page is held.
+    let (stream, continuation) = AsyncStream<Void>.makeStream()
+    repository.beforeReturningNotifications = { for await _ in stream { break } }
+    let loadingOld = Task { await viewModel.loadMoreIfNeeded(after: viewModel.notifications[0]) }
+    await settle()
+    repository.beforeReturningNotifications = nil
+
+    await viewModel.refresh()
+    #expect(!viewModel.isLoadingMore)
+    await viewModel.loadMoreIfNeeded(after: viewModel.notifications[0])
+
+    continuation.finish()
+    await loadingOld.value
+
+    #expect(repository.requestedCursors == [nil, "old-2", nil, "3"])
+    #expect(viewModel.notifications.map(\.id) == ["3", "2"])
+    #expect(!viewModel.isLoadingMore)
+  }
+
+  @Test("A mark-read that fails after Mark All as Read leaves the notification read")
+  func failedMarkReadAfterMarkAllReadStaysRead() async {
+    let repository = MockNotificationInboxRepository()
+    repository.fetchNotificationsResults = [
+      .success(InboxNotificationPage(items: [notification("2"), notification("1")], nextCursor: nil))
+    ]
+    let store = MockNotificationInboxStore()
+    store.markReadError = TestError.testFailure
+    let viewModel = makeViewModel(repository, store)
+    await viewModel.fetchInitialData()
+
+    let (stream, continuation) = AsyncStream<Void>.makeStream()
+    store.beforeFinishingMarkRead = { for await _ in stream { break } }
+    viewModel.markRead(viewModel.notifications[1])
+    await settle()
+    await viewModel.markAllRead()
+    continuation.finish()
+    await settle()
+
+    #expect(store.markedRead.map(\.id) == ["1"])
+    #expect(viewModel.notifications.allSatisfy { $0.isRead })
+  }
+
   @Test("A page that failed to load can be tried again")
   func retryLoadMore() async {
     let repository = MockNotificationInboxRepository()

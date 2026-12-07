@@ -35,6 +35,10 @@ public final class NotificationInboxStore: NotificationInboxStoreProtocol {
   /// still include them; it is fetched once they have all arrived.
   @ObservationIgnored private var readsInFlight = 0
   @ObservationIgnored private var refreshAfterReads = false
+  /// Numbers each count fetch, and the newest whose count is shown, so a fetch answered after a
+  /// later one doesn't bring back the older count.
+  @ObservationIgnored private var lastCountRequest = 0
+  @ObservationIgnored private var shownCountRequest = 0
 
   // Registered from the container, which is not on the main actor.
   public nonisolated init(
@@ -58,6 +62,8 @@ public final class NotificationInboxStore: NotificationInboxStoreProtocol {
     }
     let fetchedSession = session
     let fetchedGeneration = readGeneration
+    lastCountRequest += 1
+    let request = lastCountRequest
     let count: Int
     do {
       count = try await repository.fetchUnreadCount()
@@ -66,7 +72,10 @@ public final class NotificationInboxStore: NotificationInboxStoreProtocol {
       return
     }
     guard session == fetchedSession else { return }
+    // A fetch sent later has already been answered, with a count at least as new as this one.
+    guard request > shownCountRequest else { return }
     if readGeneration == fetchedGeneration {
+      shownCountRequest = request
       unreadCount = count
     } else if readsInFlight > 0 {
       refreshAfterReads = true

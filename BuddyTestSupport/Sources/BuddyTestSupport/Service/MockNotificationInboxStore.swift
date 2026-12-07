@@ -15,6 +15,8 @@ public final class MockNotificationInboxStore: NotificationInboxStoreProtocol {
   public var unreadCount: Int = 0
   public var markAllReadError: Error?
   public var markReadError: Error?
+  /// Awaited before a mark finishes, to hold it while the test does something else.
+  public var beforeFinishingMarkRead: (@MainActor () async -> Void)?
 
   public private(set) var refreshCallCount = 0
   public private(set) var markedRead: [(id: String, wasUnread: Bool)] = []
@@ -28,6 +30,7 @@ public final class MockNotificationInboxStore: NotificationInboxStoreProtocol {
 
   public func markRead(id: String, wasUnread: Bool) async throws {
     markedRead.append((id, wasUnread))
+    await beforeFinishingMarkRead?()
     if let markReadError { throw markReadError }
     if wasUnread { unreadCount = max(0, unreadCount - 1) }
   }
