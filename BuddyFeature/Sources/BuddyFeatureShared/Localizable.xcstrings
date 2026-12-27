@@ -18,6 +18,39 @@
         }
       }
     },
+    "By Course Code" : {
+      "comment" : "A lecture search order: by course code.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "과목코드순"
+          }
+        }
+      }
+    },
+    "By Enrolment" : {
+      "comment" : "A lecture search order: most enrolled lectures first.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수강자 많은 순"
+          }
+        }
+      }
+    },
+    "By Popularity" : {
+      "comment" : "A lecture search order: most reviewed courses first.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인기순"
+          }
+        }
+      }
+    },
     "Free" : {
       "comment" : "The price of a Market listing given away for nothing.",
       "localizations" : {
@@ -157,6 +190,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "공유"
+          }
+        }
+      }
+    },
+    "Sort" : {
+      "comment" : "The title of the menu that chooses how lecture search results are ordered.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정렬"
           }
         }
       }

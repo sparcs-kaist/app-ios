@@ -215,12 +215,25 @@ struct SelectorLabel: View {
   let name: String
   /// Swaps the chevron for a spinner while the choice loads, keeping the width.
   var isLoading = false
+  /// Greys the name out while it stands in for one not yet known, holding the width.
+  var isPlaceholder = false
+  /// Names the label is always as wide as the widest of, so a different one, or one
+  /// arriving, doesn't resize it and shift what sits beside it.
+  var reservingWidthFor: [String] = []
 
   var body: some View {
     HStack(spacing: 6) {
-      Text(name)
-        .fontWeight(.semibold)
-        .contentTransition(.numericText())
+      ZStack(alignment: .trailing) {
+        ForEach(reservingWidthFor, id: \.self) { reserved in
+          Text(reserved)
+            .fontWeight(.semibold)
+            .hidden()
+        }
+        Text(name)
+          .fontWeight(.semibold)
+          .contentTransition(.numericText())
+          .redacted(reason: isPlaceholder ? .placeholder : [])
+      }
       ZStack {
         Image(systemName: "chevron.up.chevron.down")
           .font(.footnote)

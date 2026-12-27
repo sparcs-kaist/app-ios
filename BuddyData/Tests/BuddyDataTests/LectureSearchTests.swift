@@ -29,6 +29,7 @@ struct LectureSearchTests {
       URLQueryItem(name: "keyword", value: "system"),
       URLQueryItem(name: "limit", value: "100"),
       URLQueryItem(name: "offset", value: "0"),
+      URLQueryItem(name: "order", value: "code"),
       URLQueryItem(name: "semester", value: "3"),
       URLQueryItem(name: "year", value: "2026")
     ])
@@ -50,11 +51,24 @@ struct LectureSearchTests {
       URLQueryItem(name: "level", value: "400"),
       URLQueryItem(name: "limit", value: "100"),
       URLQueryItem(name: "offset", value: "100"),
+      URLQueryItem(name: "order", value: "code"),
       URLQueryItem(name: "semester", value: "3"),
       URLQueryItem(name: "type", value: "MR"),
       URLQueryItem(name: "type", value: "ME"),
       URLQueryItem(name: "year", value: "2026")
     ])
+  }
+
+  @Test(arguments: [
+    (LectureSearchOrder.code, "code"),
+    (.popular, "popular"),
+    (.studentCount, "studentCount")
+  ])
+  func orderIsSentAsTheServerSpellsIt(order: LectureSearchOrder, value: String) throws {
+    let request = LectureSearchRequest(semester: semester, keyword: "", order: order, limit: 100, offset: 0)
+    let items = try queryItems(for: request)
+
+    #expect(items.filter { $0.name == "order" } == [URLQueryItem(name: "order", value: value)])
   }
 
   @Test func timeFilterSendsDayAndMinutes() throws {

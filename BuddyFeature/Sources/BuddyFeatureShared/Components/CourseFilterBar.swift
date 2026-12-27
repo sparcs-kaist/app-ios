@@ -13,10 +13,13 @@ import BuddyDomain
 /// Pass `period` to add the "offered recently" chip, which only course search supports, and
 /// `time` to add the class time chip, which only lecture search supports. Pass
 /// `onChooseTimeOnTimetable` as well to offer choosing that time by dragging on the timetable.
+/// Pass `order` to add the sort chip, which only lecture search supports. Sorting isn't a
+/// filter, so the clear button leaves it alone.
 public struct CourseFilterBar: View {
   @Binding private var filter: LectureSearchFilter
   private let period: Binding<CourseSearchPeriod?>?
   private let time: Binding<LectureTimeFilter>?
+  private let order: Binding<LectureSearchOrder>?
   private let selectedDepartments: [DepartmentOption]
   private let onSelectDepartments: () -> Void
   private let onChooseTimeOnTimetable: (() -> Void)?
@@ -25,6 +28,7 @@ public struct CourseFilterBar: View {
     filter: Binding<LectureSearchFilter>,
     period: Binding<CourseSearchPeriod?>? = nil,
     time: Binding<LectureTimeFilter>? = nil,
+    order: Binding<LectureSearchOrder>? = nil,
     selectedDepartments: [DepartmentOption],
     onSelectDepartments: @escaping () -> Void,
     onChooseTimeOnTimetable: (() -> Void)? = nil
@@ -32,6 +36,7 @@ public struct CourseFilterBar: View {
     self._filter = filter
     self.period = period
     self.time = time
+    self.order = order
     self.selectedDepartments = selectedDepartments
     self.onSelectDepartments = onSelectDepartments
     self.onChooseTimeOnTimetable = onChooseTimeOnTimetable
@@ -59,6 +64,9 @@ public struct CourseFilterBar: View {
           if let period {
             periodChip(period)
           }
+          if let order {
+            orderChip(order)
+          }
         }
         .padding(.vertical, 4)
       }
@@ -68,9 +76,11 @@ public struct CourseFilterBar: View {
     .animation(.snappy, value: filter)
     .animation(.snappy, value: period?.wrappedValue)
     .animation(.snappy, value: time?.wrappedValue)
+    .animation(.snappy, value: order?.wrappedValue)
     .sensoryFeedback(.selection, trigger: filter)
     .sensoryFeedback(.selection, trigger: period?.wrappedValue)
     .sensoryFeedback(.selection, trigger: time?.wrappedValue)
+    .sensoryFeedback(.selection, trigger: order?.wrappedValue)
   }
 
   // MARK: - Chips
@@ -146,6 +156,24 @@ public struct CourseFilterBar: View {
       CourseFilterChip(
         title: String(localized: "Period", bundle: .module),
         selection: period.wrappedValue?.title
+      )
+    }
+    .menuOrder(.fixed)
+    .buttonStyle(.plain)
+  }
+
+  /// Shows its title until the order is changed from the default, like the filter chips.
+  private func orderChip(_ order: Binding<LectureSearchOrder>) -> some View {
+    Menu {
+      Picker(String(localized: "Sort", bundle: .module), selection: order) {
+        ForEach(LectureSearchOrder.allCases) { order in
+          Text(order.title).tag(order)
+        }
+      }
+    } label: {
+      CourseFilterChip(
+        title: String(localized: "Sort", bundle: .module),
+        selection: order.wrappedValue == .code ? nil : order.wrappedValue.title
       )
     }
     .menuOrder(.fixed)
@@ -286,7 +314,9 @@ private struct CourseFilterChip: View {
     .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
     .padding(.horizontal, 16)
     .frame(height: Self.height)
-    .glassEffect(.regular.tint(isActive ? Color.accentColor : nil).interactive(), in: .capsule)
+    // Not interactive: interactive glass takes touches even under an open menu, so the bottom
+    // rows of a chip's menu, which sit over the other chips, missed their taps.
+    .glassEffect(.regular.tint(isActive ? Color.accentColor : nil), in: .capsule)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(title)
     .accessibilityValue(selection ?? "")
@@ -322,6 +352,19 @@ private extension CourseSearchPeriod {
       String(localized: "Within 2 Years", bundle: .module)
     case .threeYears:
       String(localized: "Within 3 Years", bundle: .module)
+    }
+  }
+}
+
+private extension LectureSearchOrder {
+  var title: String {
+    switch self {
+    case .code:
+      String(localized: "By Course Code", bundle: .module)
+    case .popular:
+      String(localized: "By Popularity", bundle: .module)
+    case .studentCount:
+      String(localized: "By Enrolment", bundle: .module)
     }
   }
 }

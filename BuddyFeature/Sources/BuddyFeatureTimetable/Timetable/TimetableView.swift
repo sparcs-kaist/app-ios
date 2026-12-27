@@ -43,6 +43,7 @@ public struct TimetableView: View {
   /// Shared with the Credits screen, so its data loads once and grade edits show here too.
   @State private var creditViewModel = CreditCalculationViewModel()
   @Namespace private var creditsTransition
+  @Namespace private var friendsTransition
   private let startEditingTip = StartEditingTip()
   private let addEventTip = AddEventTip()
   /// Friends, sharing, then asking Siri, once the onboarding is over.
@@ -103,6 +104,7 @@ public struct TimetableView: View {
               path.append(TimetableRoute.friends)
             }
           }
+          .matchedTransitionSource(id: "friends", in: friendsTransition)
 
           ToolbarSpacer(.fixed, placement: .topBarTrailing)
 
@@ -140,9 +142,8 @@ public struct TimetableView: View {
               .navigationTransition(.zoom(sourceID: CreditsSummaryCard.transitionID, in: creditsTransition))
           case .friends:
             // On the path rather than `isPresented`, so a friend it pushes by value lands above it.
-            // No zoom from the toolbar button: it hid the Friends list's leading toolbar item
-            // on the first push.
             FriendsListView()
+              .navigationTransition(.zoom(sourceID: "friends", in: friendsTransition))
           }
         }
         .sheet(item: $selectedLecture) { (item: LectureItem) in
