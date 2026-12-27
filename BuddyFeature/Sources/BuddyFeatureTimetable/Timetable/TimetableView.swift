@@ -181,6 +181,7 @@ public struct TimetableView: View {
               }
             )
             .trailingPresentationPlacement()
+            .dismissesOnDeepLink()
             .onAppear {
               selectedDetent = .medium
             }
@@ -204,9 +205,11 @@ public struct TimetableView: View {
               backgroundColorHex: item.backgroundColorHex
             )]
           )
+          .dismissesOnDeepLink()
         }
         .sheet(item: $screenshotShareImage) { item in
           TimetableShareSheet(item: item)
+            .dismissesOnDeepLink()
         }
         .task {
           for await _ in NotificationCenter.default.notifications(named: UIApplication.userDidTakeScreenshotNotification) {

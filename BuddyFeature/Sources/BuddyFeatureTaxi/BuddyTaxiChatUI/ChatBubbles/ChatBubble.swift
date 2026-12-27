@@ -34,6 +34,7 @@ struct ChatBubble: View {
       .environment(\.openURL, OpenURLAction(handler: handleURL))
       .sheet(item: $selectedURL) { url in
         SafariViewWrapper(url: url)
+          .dismissesOnDeepLink()
       }
       .contextMenu {
         Button(String(localized: "Copy", bundle: .module), systemImage: "doc.on.doc") {

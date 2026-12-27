@@ -117,6 +117,7 @@ public struct TaxiListView: View {
     // losing its back button.
     .fullScreenCover(isPresented: $showChatList) {
       TaxiChatListView()
+        .dismissesOnDeepLink()
     }
     .navigationDestination(item: $selectedChatRoom) { room in
       TaxiChatView(room: room)
@@ -135,6 +136,7 @@ public struct TaxiListView: View {
           }
         }
         .taxiPreviewPresentation()
+        .dismissesOnDeepLink()
         .leadingPresentationPlacement()
     }
     .task {

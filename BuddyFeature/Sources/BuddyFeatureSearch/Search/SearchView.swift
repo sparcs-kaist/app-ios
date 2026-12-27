@@ -140,6 +140,7 @@ public struct SearchView: View {
         }
       }
       .presentationDragIndicator(.visible)
+      .dismissesOnDeepLink()
     }
     .task {
       await viewModel.fetchDepartments()
@@ -206,6 +207,7 @@ public struct SearchView: View {
     } content: {
       TaxiPreviewView(room: $0) { joinedRoom = $0 }
         .taxiPreviewPresentation()
+        .dismissesOnDeepLink()
     }
   }
   

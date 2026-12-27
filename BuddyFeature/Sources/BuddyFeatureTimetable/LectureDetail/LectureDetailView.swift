@@ -159,6 +159,8 @@ struct LectureDetailView: View {
     }
     // In the full-screen lecture search, the timetable preview stays a tap away.
     .lectureSearchTimetablePreview()
+    // Without `onAdd` it's a sheet's root; pushed in lecture search, dismissing would only go back.
+    .dismissesOnDeepLink(isEnabled: onAdd == nil && !showReviewComposeView)
     .analyticsScreen(name: "Lecture Detail", class: String(describing: Self.self))
   }
 

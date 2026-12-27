@@ -167,6 +167,7 @@ public struct FullScreenImageViewer: View {
     // A pinch belongs to the image (smaller settles it in the safe area); the zoom transition
     // would otherwise take it as pinch-to-close. The swipe down above still dismisses.
     .interactiveDismissDisabled()
+    .dismissesOnDeepLink()
     .modifier(ZoomTransition(sourceID: gallery.urls.indices.contains(selection) ? gallery.urls[selection] : nil,
                              namespace: transitionNamespace))
   }

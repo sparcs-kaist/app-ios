@@ -151,6 +151,7 @@ public struct PostView: View {
       })
       .sheet(item: $tappedURL) { url in
         SafariViewWrapper(url: url)
+          .dismissesOnDeepLink()
       }
       .sheet(isPresented: $showEditView) {
         if let board = viewModel.post.board {

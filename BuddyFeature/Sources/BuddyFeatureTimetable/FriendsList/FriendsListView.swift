@@ -47,10 +47,12 @@ struct FriendsListView: View {
       }
       .sheet(isPresented: $showSharingSheet) {
         TimetableSharingView()
+          .dismissesOnDeepLink()
           .navigationTransition(.zoom(sourceID: "sharing", in: sheetTransition))
       }
       .sheet(isPresented: $showAddFriendsSheet) {
         AddFriendsView(viewModel: viewModel)
+          .dismissesOnDeepLink()
           .navigationTransition(.zoom(sourceID: "addFriends", in: sheetTransition))
       }
       .alert(item: $viewModel.alertState) { state in

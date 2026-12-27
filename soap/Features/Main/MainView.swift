@@ -92,7 +92,7 @@ struct MainView: View {
 //    }
     .onOpenURL { url in
       guard let deepLink = DeepLink(url: url) else { return }
-      handle(deepLink: deepLink)
+      PendingDeepLink.post(deepLink)
     }
     .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
       guard let deepLink = notification.object as? DeepLink else { return }
