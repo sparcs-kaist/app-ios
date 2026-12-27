@@ -74,15 +74,18 @@ struct NotificationsView: View {
           Task { await viewModel.refresh() }
         }
       }
-    case .loaded where viewModel.notifications.isEmpty:
-      ContentUnavailableView {
-        Label(String(localized: "No Notifications", bundle: .module), systemImage: "bell")
-      } description: {
-        Text("Comments and replies on your Feed and Ara posts appear here.", bundle: .module)
-      }
-      .refreshable { await viewModel.refresh() }
     case .loaded:
       list
+        .overlay {
+          if viewModel.notifications.isEmpty {
+            ContentUnavailableView {
+              Label(String(localized: "No Notifications", bundle: .module), systemImage: "bell")
+            } description: {
+              Text("Comments and replies on your Feed and Ara posts appear here.", bundle: .module)
+            }
+            .allowsHitTesting(false)
+          }
+        }
     }
   }
 
