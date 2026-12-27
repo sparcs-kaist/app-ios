@@ -47,7 +47,7 @@ public struct SystemTaxiNotifications: TaxiNotificationCleaning {
     }
   }
 
-  private func removeDelivered(where matches: @escaping @Sendable (UNNotification) -> Bool) {
+  func removeDelivered(where matches: @escaping @Sendable (UNNotification) -> Bool) {
     UNUserNotificationCenter.current().getDeliveredNotifications { notifications in
       let identifiers = notifications.filter(matches).map(\.request.identifier)
       guard !identifiers.isEmpty else { return }

@@ -22,6 +22,7 @@ public final class NotificationInboxStore: NotificationInboxStoreProtocol {
   @ObservationIgnored private let authUseCase: AuthUseCaseProtocol?
   /// Whether Buddy is in the foreground, as it changes, starting with now.
   @ObservationIgnored private let isInForeground: @MainActor () -> AsyncStream<Bool>
+  @ObservationIgnored private let removeDelivered: @Sendable () -> Void
 
   // MARK: - State
   @ObservationIgnored private var observationTasks: [Task<Void, Never>] = []
@@ -44,11 +45,13 @@ public final class NotificationInboxStore: NotificationInboxStoreProtocol {
   public nonisolated init(
     repository: NotificationInboxRepositoryProtocol?,
     authUseCase: AuthUseCaseProtocol?,
-    isInForeground: @escaping @MainActor () -> AsyncStream<Bool> = TaxiUnreadStore.applicationIsInForeground
+    isInForeground: @escaping @MainActor () -> AsyncStream<Bool> = TaxiUnreadStore.applicationIsInForeground,
+    removeDelivered: @escaping @Sendable () -> Void = NotificationInboxStore.removeDeliveredPushes
   ) {
     self.repository = repository
     self.authUseCase = authUseCase
     self.isInForeground = isInForeground
+    self.removeDelivered = removeDelivered
     Task { @MainActor [weak self] in self?.observe() }
   }
 
@@ -118,6 +121,13 @@ public final class NotificationInboxStore: NotificationInboxStoreProtocol {
     unreadCount = 0
   }
 
+  public nonisolated static func removeDeliveredPushes() {
+    SystemTaxiNotifications().removeDelivered {
+      guard let category = $0.request.content.userInfo["category"] as? String else { return false }
+      return category.hasPrefix("feed_") || category.hasPrefix("ara_")
+    }
+  }
+
   // MARK: - Private
 
   private func observe() {
@@ -140,10 +150,12 @@ public final class NotificationInboxStore: NotificationInboxStoreProtocol {
 
   private func authenticationChanged(to isAuthenticated: Bool) {
     guard isAuthenticated != self.isAuthenticated || session == 0 else { return }
+    let signedOut = self.isAuthenticated && !isAuthenticated
     self.isAuthenticated = isAuthenticated
     session += 1
-    // The next person to sign in mustn't see the previous account's count.
+    // The next person to sign in mustn't see the previous account's count or notifications.
     unreadCount = 0
+    if signedOut { removeDelivered() }
     if isAuthenticated {
       Task { await refresh() }
     }
