@@ -22,6 +22,7 @@ public struct FeedView: View {
   @State private var showNotificationsSheet: Bool = false
   @State private var showComposeView: Bool = false
   @State private var scrolledPostID: String? = nil
+  @State private var deletedPostID: String?
 
   @State private var spoilerContents = SpoilerContents()
   @State private var imageAspects = FeedImageAspects()
@@ -37,9 +38,15 @@ public struct FeedView: View {
     switch destination {
     case .feedPost(let id):
       path.append(id)
+      refreshPost(id: id)
     case .araPost(let id):
       PendingDeepLink.post(.araPost(id: id))
     }
+  }
+
+  private func refreshPost(id: String) {
+    deletedPostID = nil
+    Task { await viewModel.refreshPost(id: id) }
   }
 
   public var body: some View {
@@ -51,6 +58,7 @@ public struct FeedView: View {
       .toolbarTitleDisplayMode(.inline)
       .navigationDestination(for: String.self) { postID in
         postDestination(postID: postID)
+          .id(postID)
       }
       .onChange(of: viewModel.posts.map(\.id), initial: true) {
         imageAspects.prefetch(viewModel.posts)
@@ -105,9 +113,12 @@ public struct FeedView: View {
       }
       // Something opened from a notification or a link would otherwise open underneath these.
       // Compose stays, so a draft isn't lost.
-      .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { _ in
+      .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
         showNotificationsSheet = false
         showSettingsSheet = false
+        if case .feedPost(let id) = notification.object as? DeepLink {
+          refreshPost(id: id)
+        }
       }
       .sheet(isPresented: $showSettingsSheet) {
         SettingsView()
@@ -146,11 +157,12 @@ public struct FeedView: View {
   private func postDestination(postID: String) -> some View {
     if let post = postBinding(id: postID) {
       FeedPostView(post: post, onDelete: {
+        deletedPostID = postID
         await viewModel.deletePost(postID: postID)
       })
       .environment(spoilerContents)
       .environment(imageAspects)
-    } else {
+    } else if postID != deletedPostID {
       // Not in the loaded Feed, such as an older post a notification is about.
       FeedPostLoadingView(postID: postID) {
         try await viewModel.loadPost(id: postID)

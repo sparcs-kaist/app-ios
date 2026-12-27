@@ -93,6 +93,25 @@ public final class FeedViewModel: FeedViewModelProtocol {
     openedPosts[id] = try await feedPostUseCase.fetchPost(postID: id)
   }
 
+  public func refreshPost(id: String) async {
+    guard let feedPostUseCase,
+          openedPosts[id] != nil || posts.contains(where: { $0.id == id }) else { return }
+
+    do {
+      let post = try await feedPostUseCase.fetchPost(postID: id)
+      if let index = posts.firstIndex(where: { $0.id == id }) {
+        posts[index] = post
+      } else if openedPosts[id] != nil {
+        openedPosts[id] = post
+      }
+    } catch NetworkError.notFound {
+      posts.removeAll { $0.id == id }
+      openedPosts[id] = nil
+    } catch {
+      logger.error("Failed to refresh post: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
   public func openSettingsTapped() {
     analyticsService?.logEvent(FeedViewEvent.openSettingsButtonTapped)
   }

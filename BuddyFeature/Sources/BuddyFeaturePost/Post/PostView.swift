@@ -169,6 +169,10 @@ public struct PostView: View {
       .task {
         await viewModel.fetchPost()
       }
+      .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
+        guard case .araPost(viewModel.post.id) = notification.object as? DeepLink else { return }
+        Task { await viewModel.fetchPost() }
+      }
       .task(id: viewModel.post.id) {
         await PostToolsTip.postOpened.donate()
       }

@@ -24,6 +24,8 @@ public protocol FeedViewModelProtocol: Observable {
   func deletePost(postID: String) async
   /// Fetches a post that isn't in `posts` into `openedPosts`.
   func loadPost(id: String) async throws
+  /// Fetches a post already in `posts` or `openedPosts` again.
+  func refreshPost(id: String) async
 
   func openSettingsTapped()
   func openNotificationsTapped()

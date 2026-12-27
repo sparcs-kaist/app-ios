@@ -30,6 +30,7 @@ public final class PreviewFeedViewModel: FeedViewModelProtocol {
   public func deletePost(postID: String) async {}
 
   public func loadPost(id: String) async throws {}
+  public func refreshPost(id: String) async {}
   public func openSettingsTapped() {}
   public func openNotificationsTapped() {}
   public func refreshFeed() async {}
