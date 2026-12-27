@@ -12,6 +12,7 @@ enum FeedViewEvent: Event {
   case feedRefreshed
   case writeFeedButtonTapped
   case openSettingsButtonTapped
+  case openNotificationsButtonTapped
   
   var source: String { "FeedView" }
 
@@ -23,6 +24,8 @@ enum FeedViewEvent: Event {
       "write_feed_button_tapped"
     case .openSettingsButtonTapped:
       "open_settings_button_tapped"
+    case .openNotificationsButtonTapped:
+      "open_notifications_button_tapped"
     }
   }
 

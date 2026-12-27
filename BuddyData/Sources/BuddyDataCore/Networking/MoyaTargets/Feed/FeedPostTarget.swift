@@ -11,6 +11,7 @@ import BuddyDomain
 
 public enum FeedPostTarget {
   case fetchPosts(cursor: String?, limit: Int)
+  case fetchPost(postID: String)
   case writePost(request: FeedPostRequestDTO)
   case delete(postID: String)
   case vote(postID: String, type: FeedVoteType)
@@ -27,7 +28,7 @@ extension FeedPostTarget: TargetType, AccessTokenAuthorizable {
     switch self {
     case .fetchPosts, .writePost:
       "/posts"
-    case .delete(let postID):
+    case .fetchPost(let postID), .delete(let postID):
       "/posts/\(postID)"
     case .vote(let postID, _):
       "/posts/\(postID)/vote"
@@ -40,7 +41,7 @@ extension FeedPostTarget: TargetType, AccessTokenAuthorizable {
 
   public var method: Moya.Method {
     switch self {
-    case .fetchPosts:
+    case .fetchPosts, .fetchPost:
       .get
     case .writePost, .vote, .reportPost:
       .post
@@ -60,7 +61,7 @@ extension FeedPostTarget: TargetType, AccessTokenAuthorizable {
       return .requestParameters(parameters: parameters, encoding: URLEncoding.queryString)
     case .writePost(let request):
       return .requestJSONEncodable(request)
-    case .delete(_):
+    case .fetchPost, .delete(_):
       return .requestPlain
     case .vote(_, let type):
       return .requestParameters(parameters: ["vote": type.rawValue], encoding: JSONEncoding.default)

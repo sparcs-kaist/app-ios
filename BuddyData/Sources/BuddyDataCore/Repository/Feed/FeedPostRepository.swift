@@ -25,6 +25,11 @@ public actor FeedPostRepository: FeedPostRepositoryProtocol {
     return page
   }
 
+  public func fetchPost(postID: String) async throws -> FeedPost {
+    let response = try await provider.request(.fetchPost(postID: postID))
+    return try response.map(FeedPostDTO.self).toModel()
+  }
+
   public func writePost(request: FeedCreatePost) async throws {
     _ = try await provider.request(.writePost(request: FeedPostRequestDTO.fromModel(request)))
   }

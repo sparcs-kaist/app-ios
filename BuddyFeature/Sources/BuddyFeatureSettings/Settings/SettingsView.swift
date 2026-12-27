@@ -34,31 +34,50 @@ public struct SettingsView: View {
           appSettings
         }
         
-        // One section per service, each holding everything that service lets you set.
+        // One section per service, each holding everything that service lets you set, its icons in
+        // the service's key colour.
         Section(header: Text("Feed", bundle: .module)) {
-          NavigationLink(String(localized: "Profile", bundle: .module)) { FeedSettingsView() }
+          NavigationLink { FeedSettingsView() } label: {
+            SettingsLabel(String(localized: "Profile", bundle: .module), systemImage: "person.fill", color: .feed)
+          }
         }
 
         Section(header: Text("OTL", bundle: .module)) {
-          NavigationLink(String(localized: "Settings", bundle: .module)) { TimetableSettingsView() }
-          NavigationLink(String(localized: "Timetable Theme", bundle: .module)) { TimetableThemeSettingsView() }
+          NavigationLink { TimetableSettingsView() } label: {
+            SettingsLabel(String(localized: "Settings", bundle: .module), systemImage: "gearshape.fill", color: .otl)
+          }
+          NavigationLink { TimetableThemeSettingsView() } label: {
+            SettingsLabel(String(localized: "Timetable Theme", bundle: .module), systemImage: "paintpalette.fill", color: .otl)
+          }
         }
 
         Section(header: Text("Ara", bundle: .module)) {
-          NavigationLink(String(localized: "Profile", bundle: .module)) { AraSettingsView() }
-          NavigationLink(String(localized: "Board Sections", bundle: .module)) { BoardSectionsSettingsView() }
-          NavigationLink(String(localized: "Blocked Users", bundle: .module)) { BlockedUsersView() }
+          NavigationLink { AraSettingsView() } label: {
+            SettingsLabel(String(localized: "Profile", bundle: .module), systemImage: "person.fill", color: .ara)
+          }
+          NavigationLink { BoardSectionsSettingsView() } label: {
+            SettingsLabel(String(localized: "Board Sections", bundle: .module), systemImage: "square.grid.2x2.fill", color: .ara)
+          }
+          NavigationLink { BlockedUsersView() } label: {
+            SettingsLabel(String(localized: "Blocked Users", bundle: .module), systemImage: "hand.raised.fill", color: .ara)
+          }
         }
 
         Section(header: Text("Taxi", bundle: .module)) {
-          NavigationLink(String(localized: "Profile", bundle: .module)) { TaxiSettingsView() }
+          NavigationLink { TaxiSettingsView() } label: {
+            SettingsLabel(String(localized: "Profile", bundle: .module), systemImage: "car.fill", color: .taxi)
+          }
         }
-				
-				Section {
-					Button(String(localized: "Chat with Us", bundle: .module), systemImage: "bubble.left.and.text.bubble.right") {
-						ChannelIO.showMessenger()
-					}
-				}
+
+        Section {
+          Button {
+            ChannelIO.showMessenger()
+          } label: {
+            SettingsLabel(String(localized: "Chat with Us", bundle: .module), systemImage: "bubble.left.and.text.bubble.right.fill", color: .green)
+          }
+          // Buttons would otherwise tint their title like a link.
+          .foregroundStyle(.primary)
+        }
         
         Section() {
           terms
@@ -70,13 +89,14 @@ public struct SettingsView: View {
           NavigationLink {
             DebugSettingsView(viewModel: viewModel)
           } label: {
-            Label(String(localized: "Debug Settings", bundle: .module), systemImage: "hammer")
+            SettingsLabel(String(localized: "Debug Settings", bundle: .module), systemImage: "hammer.fill", color: .brown)
           }
         }
         #endif
 
+        // Like Settings' own Sign Out: centred red text, without an icon.
         Section {
-          Button(String(localized: "Sign Out", bundle: .module), systemImage: "iphone.and.arrow.right.outward", role: .destructive) {
+          Button(String(localized: "Sign Out", bundle: .module), role: .destructive) {
             Task {
               do {
                 try await viewModel.signOut()
@@ -87,6 +107,7 @@ public struct SettingsView: View {
             }
           }
           .foregroundStyle(.red)
+          .frame(maxWidth: .infinity)
         }
       }
       .navigationTitle(Text("Settings", bundle: .module))
@@ -116,36 +137,73 @@ public struct SettingsView: View {
       NavigationLink {
         NotificationSettingsView()
       } label: {
-        Label(String(localized: "Notifications", bundle: .module), systemImage: "bell.badge")
+        SettingsLabel(String(localized: "Notifications", bundle: .module), systemImage: "bell.badge.fill", color: .red)
       }
 
-      Button(String(localized: "Change Language", bundle: .module), systemImage: "globe") {
+      Button {
         if let url = URL(string: UIApplication.openSettingsURLString) {
           openURL(url)
         }
+      } label: {
+        SettingsLabel(String(localized: "Change Language", bundle: .module), systemImage: "globe", color: .blue)
       }
 
-      Button(String(localized: "Send Feedback", bundle: .module), systemImage: "exclamationmark.bubble") {
+      Button {
         if let url = URL(string: "mailto:buddy@sparcs.org"), UIApplication.shared.canOpenURL(url) {
           openURL(url)
         }
+      } label: {
+        SettingsLabel(String(localized: "Send Feedback", bundle: .module), systemImage: "envelope.fill", color: .cyan)
       }
     }
+    // Buttons would otherwise tint their title like a link.
+    .foregroundStyle(.primary)
   }
   
   private var terms: some View {
     Group {
-      Button(String(localized: "Privacy Policy", bundle: .module), systemImage: "hand.raised.fill") {
+      Button {
         openURL(Constants.privacyPolicyURL)
+      } label: {
+        SettingsLabel(String(localized: "Privacy Policy", bundle: .module), systemImage: "lock.fill", color: .blue)
       }
-      Button(String(localized: "Terms of Use", bundle: .module), systemImage: "doc.text") {
+      Button {
         openURL(Constants.termsOfUseURL)
+      } label: {
+        SettingsLabel(String(localized: "Terms of Use", bundle: .module), systemImage: "doc.text.fill", color: .gray)
       }
-      Button(String(localized: "Acknowledgements", bundle: .module), systemImage: "heart.text.square") {
+      Button {
         showCreditView = true
+      } label: {
+        SettingsLabel(String(localized: "Acknowledgements", bundle: .module), systemImage: "heart.fill", color: .pink)
       }
     }
     .foregroundStyle(.primary)
+  }
+}
+
+/// A row's title with a white symbol on a coloured rounded square, as in the Settings app.
+struct SettingsLabel: View {
+  private let title: String
+  private let systemImage: String
+  private let color: Color
+
+  init(_ title: String, systemImage: String, color: Color) {
+    self.title = title
+    self.systemImage = systemImage
+    self.color = color
+  }
+
+  var body: some View {
+    Label {
+      Text(title)
+    } icon: {
+      Image(systemName: systemImage)
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(.white)
+        .frame(width: 30, height: 30)
+        .background(color.gradient, in: .rect(cornerRadius: 8))
+    }
   }
 }
 

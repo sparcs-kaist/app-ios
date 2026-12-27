@@ -89,6 +89,7 @@ struct FeedPostRow: View {
     )
     .sheet(item: $safariSheetURL) { url in
       SafariViewWrapper(url: url)
+        .dismissesOnDeepLink()
     }
   }
 

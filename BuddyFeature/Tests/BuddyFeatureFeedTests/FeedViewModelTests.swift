@@ -17,6 +17,8 @@ struct FeedViewModelTests {
   @Test("Initial state is loading")
   @MainActor
   func initialStateIsLoading() {
+    setupFeedTestDependencies()
+    defer { tearDownFeedTestDependencies() }
     let viewModel = FeedViewModel()
     #expect(viewModel.state == .loading)
     #expect(viewModel.posts.isEmpty)
@@ -116,5 +118,67 @@ struct FeedViewModelTests {
     #expect(viewModel.alertState != nil)
 
     tearDownFeedTestDependencies()
+  }
+
+  @Test("loadPost fetches a post that isn't in the Feed, such as one a notification is about")
+  @MainActor
+  func loadPostNotInFeed() async throws {
+    let mockUseCase = MockFeedPostUseCase()
+    mockUseCase.fetchPostResult = .success(FeedTestFixtures.makePost(id: "old"))
+    setupFeedTestDependencies(feedPostUseCase: mockUseCase)
+    defer { tearDownFeedTestDependencies() }
+
+    let viewModel = FeedViewModel()
+    try await viewModel.loadPost(id: "old")
+
+    #expect(viewModel.openedPosts["old"]?.id == "old")
+    #expect(viewModel.posts.isEmpty)
+
+    await viewModel.deletePost(postID: "old")
+    #expect(viewModel.openedPosts["old"] == nil)
+  }
+
+  @Test("refreshPost replaces the copy held, and drops it once the post is gone")
+  @MainActor
+  func refreshPost() async {
+    let mockUseCase = MockFeedPostUseCase()
+    setupFeedTestDependencies(feedPostUseCase: mockUseCase)
+    defer { tearDownFeedTestDependencies() }
+
+    let viewModel = FeedViewModel()
+    viewModel.posts = [FeedTestFixtures.makePost(id: "listed")]
+    viewModel.openedPosts["old"] = FeedTestFixtures.makePost(id: "old")
+
+    for id in ["listed", "old"] {
+      var updated = FeedTestFixtures.makePost(id: id)
+      updated.commentCount = 42
+      mockUseCase.fetchPostResult = .success(updated)
+      await viewModel.refreshPost(id: id)
+    }
+    #expect(viewModel.posts.map(\.commentCount) == [42])
+    #expect(viewModel.openedPosts["old"]?.commentCount == 42)
+
+    mockUseCase.fetchPostResult = .failure(TestError.testFailure)
+    await viewModel.refreshPost(id: "old")
+    #expect(viewModel.openedPosts["old"] != nil)
+
+    mockUseCase.fetchPostResult = .failure(NetworkError.notFound)
+    await viewModel.refreshPost(id: "old")
+    #expect(viewModel.openedPosts["old"] == nil)
+  }
+
+  @Test("loadPost throws when the post can't be fetched")
+  @MainActor
+  func loadPostFails() async {
+    let mockUseCase = MockFeedPostUseCase()
+    mockUseCase.fetchPostResult = .failure(TestError.testFailure)
+    setupFeedTestDependencies(feedPostUseCase: mockUseCase)
+    defer { tearDownFeedTestDependencies() }
+
+    let viewModel = FeedViewModel()
+    await #expect(throws: (any Error).self) {
+      try await viewModel.loadPost(id: "gone")
+    }
+    #expect(viewModel.openedPosts.isEmpty)
   }
 }

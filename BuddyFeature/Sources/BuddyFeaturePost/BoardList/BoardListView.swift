@@ -64,6 +64,7 @@ public struct BoardListView: View {
     }
     .navigationDestination(item: $deepLinkedPost) { post in
       PostView(post: post)
+        .id(post.id)
         .toolbar(.hidden, for: .tabBar)
     }
     .analyticsScreen(name: "Board List", class: String(describing: Self.self))

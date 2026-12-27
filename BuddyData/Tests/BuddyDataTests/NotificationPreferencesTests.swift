@@ -68,7 +68,7 @@ struct NotificationPreferencesTests {
     let stub = FCMAPIStub { _ in (500, "") }
 
     await #expect(throws: (any Error).self) {
-      try await stub.repository.setNotificationPreference(.ara, isEnabled: false, deviceUUID: "device-1")
+      try await stub.repository.setNotificationPreference(.araComment, isEnabled: false, deviceUUID: "device-1")
     }
   }
 }

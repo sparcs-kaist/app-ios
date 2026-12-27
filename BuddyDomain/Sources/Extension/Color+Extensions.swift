@@ -94,6 +94,17 @@ public extension Color {
   // MARK: - Custom Colors
   static let upvote = Color(hex: "ff4500")
   static let downvote = Color(hex: "047dff")
+
+  // MARK: - Service Colors
+  /// Each service's key colour, as its own website uses it.
+  static let feed = Color.indigo
+  /// OTL's dark highlight (otl.sparcs.org's `Highlight.dark`). Its main highlight, #E54C65, is too
+  /// close to Ara's red to tell the two apart side by side.
+  static let otl = Color(hex: "963246")
+  /// Ara's accent colour (newara.sparcs.org).
+  static let ara = Color(hex: "ed3a3a")
+  /// Taxi's purple (taxi.sparcs.org).
+  static let taxi = Color(hex: "6e3678")
 }
 
 public extension Color {

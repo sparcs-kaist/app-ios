@@ -94,6 +94,14 @@ extension Container {
     promised()
   }
 
+  public var notificationInboxStore: Factory<NotificationInboxStoreProtocol?> {
+    promised()
+  }
+
+  public var notificationInboxRepository: Factory<NotificationInboxRepositoryProtocol?> {
+    promised()
+  }
+
   public var analyticsService: Factory<AnalyticsServiceProtocol?> {
     promised()
   }

@@ -83,6 +83,10 @@ struct FeedPostView: View {
         await viewModel.fetchComments(postID: post.id, initial: true)
         await viewModel.fetchFeedUser()
       }
+      .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
+        guard case .feedPost(post.id) = notification.object as? DeepLink else { return }
+        Task { await viewModel.fetchComments(postID: post.id, initial: true) }
+      }
       .refreshable {
         await viewModel.fetchComments(postID: post.id, initial: false)
       }

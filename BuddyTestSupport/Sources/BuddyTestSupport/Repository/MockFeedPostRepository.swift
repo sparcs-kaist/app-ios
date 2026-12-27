@@ -17,6 +17,8 @@ public final class MockFeedPostRepository: FeedPostRepositoryProtocol, @unchecke
   public var reportPostResult: Result<Void, Error> = .success(())
 
   public var fetchPostsCallCount = 0
+  public var fetchPostResult: Result<FeedPost, Error> = .failure(NetworkError.notFound)
+  public var fetchPostCallCount = 0
   public var writePostCallCount = 0
   public var deletePostCallCount = 0
   public var voteCallCount = 0
@@ -41,6 +43,11 @@ public final class MockFeedPostRepository: FeedPostRepositoryProtocol, @unchecke
     lastCursor = cursor
     lastPage = page
     return try fetchPostsResult.get()
+  }
+
+  public func fetchPost(postID: String) async throws -> FeedPost {
+    fetchPostCallCount += 1
+    return try fetchPostResult.get()
   }
 
   public func writePost(request: FeedCreatePost) async throws {

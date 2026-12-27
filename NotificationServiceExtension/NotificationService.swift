@@ -35,6 +35,7 @@ class NotificationService: UNNotificationServiceExtension {
     }
 
     guard TaxiChatNotification.isTaxiChat(bestAttemptContent) else {
+      bestAttemptContent.subtitle = TaxiChatNotification.localizedSubtitle(of: bestAttemptContent)
       Messaging.serviceExtension().populateNotificationContent(bestAttemptContent, withContentHandler: contentHandler)
       return
     }
@@ -169,13 +170,21 @@ enum TaxiChatNotification {
   /// it was changed for Buddy alone in Settings, and this extension has no strings of its own; so
   /// it is looked up here, in the app's bundle, in the language the app last ran in.
   static func localizedBody(of content: UNNotificationContent) -> String {
+    localized("loc", of: content, fallback: content.body)
+  }
+
+  static func localizedSubtitle(of content: UNNotificationContent) -> String {
+    localized("subtitle-loc", of: content, fallback: content.subtitle)
+  }
+
+  private static func localized(_ prefix: String, of content: UNNotificationContent, fallback: String) -> String {
     guard let aps = content.userInfo["aps"] as? [String: Any],
           let alert = aps["alert"] as? [String: Any],
-          let key = alert["loc-key"] as? String else {
-      return content.body
+          let key = alert["\(prefix)-key"] as? String else {
+      return fallback
     }
-    let format = appStrings.localizedString(forKey: key, value: content.body, table: nil)
-    let arguments = (alert["loc-args"] as? [String]) ?? []
+    let format = appStrings.localizedString(forKey: key, value: fallback, table: nil)
+    let arguments = (alert["\(prefix)-args"] as? [String]) ?? []
     return substitute(arguments, into: format)
   }
 
