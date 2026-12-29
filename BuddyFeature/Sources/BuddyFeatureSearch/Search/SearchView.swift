@@ -51,7 +51,7 @@ public struct SearchView: View {
           )
         } else {
           ContentUnavailableView(
-            "Search Anything",
+            String(localized: "Search Anything", bundle: .module),
             systemImage: "magnifyingglass",
             description: Text("Find courses, posts, rides and more.", bundle: .module)
           )
