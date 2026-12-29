@@ -44,7 +44,8 @@ struct CampusMapLibreView: UIViewRepresentable {
     map.delegate = context.coordinator
     map.automaticallyAdjustsContentInset = false
     map.logoView.isHidden = true
-    map.minimumZoomLevel = 11
+    // Far enough out for a phone to show the main and Munji campuses together.
+    map.minimumZoomLevel = 12
     map.maximumZoomLevel = 20
     map.maximumPitch = 60
     map.compassViewPosition = .topRight
@@ -117,10 +118,7 @@ struct CampusMapLibreView: UIViewRepresentable {
       layOutOrnaments(on: map)
       if bounds != content.tiles.bounds {
         bounds = content.tiles.bounds
-        map.maximumScreenBounds = MLNCoordinateBounds(
-          sw: CLLocationCoordinate2D(latitude: content.tiles.bounds.south, longitude: content.tiles.bounds.west),
-          ne: CLLocationCoordinate2D(latitude: content.tiles.bounds.north, longitude: content.tiles.bounds.east)
-        )
+        map.maximumScreenBounds = Self.screenBounds(around: content.tiles.bounds)
       }
       if let url = nextStyleURL() { map.styleURL = url }
 
@@ -210,6 +208,17 @@ struct CampusMapLibreView: UIViewRepresentable {
         camera,
         withDuration: animated ? 0.6 : 0,
         animationTimingFunction: CAMediaTimingFunction(name: .easeInEaseOut)
+      )
+    }
+
+    /// How far the edges of the screen may go: half the map past each of its own edges. Munji
+    /// campus is right by the northern one, and would otherwise stay under the bars.
+    private static func screenBounds(around bounds: CampusMapTiles.Bounds) -> MLNCoordinateBounds {
+      let latitudeMargin = (bounds.north - bounds.south) / 2
+      let longitudeMargin = (bounds.east - bounds.west) / 2
+      return MLNCoordinateBounds(
+        sw: CLLocationCoordinate2D(latitude: bounds.south - latitudeMargin, longitude: bounds.west - longitudeMargin),
+        ne: CLLocationCoordinate2D(latitude: bounds.north + latitudeMargin, longitude: bounds.east + longitudeMargin)
       )
     }
 
