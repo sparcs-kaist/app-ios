@@ -25,6 +25,11 @@ public protocol CampusMapViewModelProtocol: Observable {
   func refreshIfNeeded() async
   /// Fills in what only a place's own page says, such as its opening hours. Asks once per place.
   func loadDetails(for place: CampusPlace) async
+  /// The quickest walk between two points, or nil when there is none.
+  func walk(from start: CampusRoute.Point, to end: CampusRoute.Point) async throws -> CampusRoute?
+  /// The next good way between two points by shuttle, or nil when no bus is left today or
+  /// none saves any walking.
+  func olevTrip(from start: CampusRoute.Point, to end: CampusRoute.Point) async throws -> OLEVTrip?
   func togglePin(_ place: CampusPlace)
   func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu?
   func restaurantMenu(for place: CampusPlace) -> RestaurantMenu?

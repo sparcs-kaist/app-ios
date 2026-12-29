@@ -133,6 +133,41 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     }
   }
 
+  public func walk(from start: CampusRoute.Point, to end: CampusRoute.Point) async throws -> CampusRoute? {
+    try await walks(from: start, to: [end]).first ?? nil
+  }
+
+  public func olevTrip(from start: CampusRoute.Point, to end: CampusRoute.Point) async throws -> OLEVTrip? {
+    let timetable = olevTimetable
+    let stops = timetable.stops.map { stop in places.first { $0.id == stop.placeID } }
+    // Every stop has a place, but should one go missing, the rest still take passengers.
+    let points = stops.compactMap { $0.map { CampusRoute.Point(latitude: $0.latitude, longitude: $0.longitude) } }
+    async let walksFromStart = walks(from: start, to: points + [end])
+    async let walksFromEnd = walks(from: end, to: points)
+    var toStops = try await walksFromStart[...], fromStops = try await walksFromEnd[...]
+    let directWalk = toStops.popLast() ?? nil
+    let walksToStops = stops.map { $0 == nil ? nil : toStops.popFirst() ?? nil }
+    let walksFromStops = stops.map { $0 == nil ? nil : (fromStops.popFirst() ?? nil)?.reversed }
+
+    guard let ride = timetable.quickestRide(
+      from: .now,
+      walksToStops: walksToStops.map { $0?.duration },
+      walksFromStops: walksFromStops.map { $0?.duration },
+      directWalk: directWalk?.duration
+    ), let walkToStop = walksToStops[ride.boardingStop], let walkFromStop = walksFromStops[ride.alightingStop] else { return nil }
+    return OLEVTrip(walkToStop: walkToStop, ride: ride, walkFromStop: walkFromStop)
+  }
+
+  private func walks(from start: CampusRoute.Point, to ends: [CampusRoute.Point]) async throws -> [CampusRoute?] {
+    guard let campusMapRepository else { throw CocoaError(.featureUnsupported) }
+    do {
+      return try await campusMapRepository.fetchWalks(from: start, to: ends)
+    } catch {
+      logger.error("Directions unavailable: \(error.localizedDescription, privacy: .public)")
+      throw error
+    }
+  }
+
   public func togglePin(_ place: CampusPlace) {
     if let index = pinnedPlaceIDs.firstIndex(of: place.id) {
       pinnedPlaceIDs.remove(at: index)
