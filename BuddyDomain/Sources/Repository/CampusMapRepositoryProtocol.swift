@@ -1,0 +1,19 @@
+//
+//  CampusMapRepositoryProtocol.swift
+//  BuddyDomain
+//
+//  Created by Soongyu Kwon on 30/12/2026.
+//
+
+import Foundation
+
+public protocol CampusMapRepositoryProtocol: Sendable {
+  /// The active release's tiles, downloaded once and kept. Without a connection, the last ones.
+  func fetchTiles() async throws -> CampusMapTiles
+  func fetchPlaces() async throws -> [CampusPlace]
+  func fetchPlaceDetails(id: String) async throws -> CampusPlaceDetails
+  /// The shuttle's timetable and its road between the stops among `places`. Nil when no OLEV route is running.
+  func fetchOLEVTimetable(places: [CampusPlace]) async throws -> OLEVTimetable?
+  /// Today's menus of the cafeterias among `places`.
+  func fetchCafeteriaMenus(for places: [CampusPlace]) async throws -> [CafeteriaMenu]
+}

@@ -102,6 +102,10 @@ extension Container {
     promised()
   }
 
+  public var campusMapRepository: Factory<CampusMapRepositoryProtocol?> {
+    promised()
+  }
+
   public var analyticsService: Factory<AnalyticsServiceProtocol?> {
     promised()
   }

@@ -1,0 +1,320 @@
+import CryptoKit
+import Foundation
+import Moya
+import os
+import Testing
+import BuddyDomain
+@testable import BuddyDataCore
+
+@Suite("Campus map")
+struct CampusMapRepositoryTests {
+  // MARK: - Release
+
+  @Test func downloadsTheTilesOnceAndKeepsThem() async throws {
+    let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles"])
+
+    async let first = stub.repository.fetchTiles()
+    async let second = stub.repository.fetchTiles()
+    let tiles = try await [first, second]
+    let later = try await stub.makeRepository().fetchTiles()
+
+    #expect(tiles[0] == tiles[1])
+    #expect(tiles[0] == later)
+    #expect(try String(contentsOf: later.fileURL, encoding: .utf8) == "tiles")
+    #expect(later.bounds == CampusMapTiles.Bounds(west: 127.3, south: 36.3, east: 127.4, north: 36.4))
+    #expect(stub.downloadCount == 1)
+  }
+
+  @Test func usesTheSavedReleaseOffline() async throws {
+    let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles"])
+    let online = try await stub.repository.fetchTiles()
+
+    stub.respond { _ in (503, "") }
+
+    #expect(try await stub.makeRepository().fetchTiles() == online)
+  }
+
+  @Test func staysOnTheSavedReleaseUntilTheNewTilesArrive() async throws {
+    let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles"])
+    let old = try await stub.repository.fetchTiles()
+
+    // What downloads for the new release isn't what its manifest promises.
+    let next = MapAPIStub.manifest(files: ["campus.pmtiles": "new tiles"])
+    stub.respond { _ in (200, next) }
+
+    #expect(try await stub.makeRepository().fetchTiles() == old)
+    stub.respond { _ in (503, "") }
+    #expect(try await stub.makeRepository().fetchTiles() == old)
+  }
+
+  @Test func removesPastReleasesOnceNothingMayBeReadingThem() async throws {
+    let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles"])
+    let old = try await stub.repository.fetchTiles()
+    let next = MapAPIStub.manifest(files: ["campus.pmtiles": "new tiles"])
+    stub.respond { _ in (200, next) }
+    stub.serve(["campus.pmtiles": "new tiles"])
+
+    // The map on screen still has the old file open.
+    let new = try await stub.repository.fetchTiles()
+    #expect(new != old)
+    #expect(FileManager.default.fileExists(atPath: old.fileURL.path))
+
+    #expect(try await stub.makeRepository().fetchTiles() == new)
+    #expect(!FileManager.default.fileExists(atPath: old.fileURL.path))
+    #expect(FileManager.default.fileExists(atPath: new.fileURL.path))
+  }
+
+  @Test func failsWithoutAReleaseOrASavedOne() async throws {
+    let stub = try MapAPIStub(files: [:])
+    stub.respond { _ in (404, "") }
+
+    await #expect(throws: (any Error).self) { try await stub.repository.fetchTiles() }
+  }
+
+  @Test func refusesTilesThatDontMatchTheirHash() async throws {
+    let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles"], served: "half the til")
+
+    await #expect(throws: CampusMapRepositoryError.self) { try await stub.repository.fetchTiles() }
+  }
+
+  // MARK: - Places
+
+  @Test func readsPlaces() async throws {
+    let stub = try MapAPIStub(files: [:])
+    stub.respond { _ in (200, #"""
+      {"type":"FeatureCollection","features":[
+        {"type":"Feature","geometry":{"type":"Point","coordinates":[127.3593,36.3737]},"properties":
+          {"id":"a","building_id":null,"code":"N11","name_ko":"카이마루","name_en":"Kaimaru","type":"BUILDING","category":"CAFETERIA","priority":1,"cafeteria_id":"kaimaru"}},
+        {"type":"Feature","geometry":{"type":"Point","coordinates":[127.3594,36.3738]},"properties":
+          {"id":"b","building_id":"a","code":null,"name_ko":"우체국","name_en":null,"type":"FACILITY","category":"SOMETHING_NEW","priority":3,"cafeteria_id":null}}
+      ]}
+      """#) }
+
+    let places = try await stub.repository.fetchPlaces()
+
+    #expect(places.map(\.id) == ["a", "b"])
+    #expect(places[0].category == .cafeteria)
+    #expect(places[0].cafeteriaID == "kaimaru")
+    #expect(places[0].latitude == 36.3737)
+    #expect(places[1].name == "우체국")
+    #expect(places[1].category == .other)
+    #expect(places[1].buildingID == "a")
+    #expect(places[1].buildingCode == "N11")
+    #expect(places[1].priority == 3)
+  }
+
+  @Test func usesTheSavedPlacesOffline() async throws {
+    let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles"])
+    let manifest = stub.manifest
+    stub.respond { target in
+      target.path == "/map/manifest" ? (200, manifest) : (200, #"""
+        {"type":"FeatureCollection","features":[
+          {"type":"Feature","geometry":{"type":"Point","coordinates":[127.3593,36.3737]},"properties":
+            {"id":"a","building_id":null,"code":"N11","name_ko":"카이마루","name_en":"Kaimaru","type":"BUILDING","category":"CAFETERIA","priority":1,"cafeteria_id":"kaimaru"}}
+        ]}
+        """#)
+    }
+    let online = try await stub.repository.fetchPlaces()
+    // Cleaning up past releases leaves them alone.
+    _ = try await stub.repository.fetchTiles()
+
+    stub.respond { _ in (503, "") }
+
+    #expect(try await stub.makeRepository().fetchPlaces() == online)
+  }
+
+  @Test func readsPlaceDetails() async throws {
+    let stub = try MapAPIStub(files: [:])
+    stub.respond { _ in (200, #"""
+      {"id":"a","keywords":"coffee, 커피,","hours":{"weekly":{"mon":[["17:00","24:00"],["09:00","14:30"]],"sun":[]},"note":null},
+       "menu":[{"name_ko":"라떼","name_en":"Latte","price":3000},{"name_ko":"차","name_en":null,"price":2000}]}
+      """#) }
+
+    let details = try await stub.repository.fetchPlaceDetails(id: "a")
+
+    #expect(stub.paths == ["/locations/a"])
+    #expect(details.keywords == ["coffee", "커피"])
+    #expect(details.openingHours?.weekly[2] == [.init(opens: 540, closes: 870), .init(opens: 1020, closes: 1440)])
+    #expect(details.openingHours?.weekly[1] == [])
+    #expect(details.menu?.sections.flatMap(\.items).map(\.price) == [3000, 2000])
+  }
+
+  @Test func hoursWithOnlyANoteAreUnknownRatherThanClosed() async throws {
+    let stub = try MapAPIStub(files: [:])
+    stub.respond { _ in (200, #"{"id":"a","keywords":null,"hours":{"weekly":{},"note":{"ko":"문의","en":"Ask"}},"menu":null}"#) }
+
+    let details = try await stub.repository.fetchPlaceDetails(id: "a")
+
+    #expect(details.openingHours == nil)
+    #expect(details.hoursNote != nil)
+    #expect(details.menu == nil)
+  }
+
+  // MARK: - Shuttle
+
+  @Test func readsTheLoopAndCutsItsLineAtTheStops() async throws {
+    // Out along a road and back on it, so the second and third stops lie on points passed twice.
+    let line = #"{"features":[{"geometry":{"coordinates":[[127.360,36.370],[127.361,36.370],[127.362,36.370],[127.363,36.370],[127.362,36.370],[127.361,36.370],[127.360,36.370]]},"properties":{"route_id":"r"}}]}"#
+    let stub = try MapAPIStub(files: ["bus_routes.geojson": line])
+    let manifest = stub.manifest
+    stub.respond { target in
+      target.path == "/bus/routes" ? (200, #"""
+        [{"id":"r","kind":"OLEV","loop":true,
+          "stops":[{"location_id":"s1","minutes":0},{"location_id":"s2","minutes":4},{"location_id":"s3","minutes":10},{"location_id":"s1","minutes":15}],
+          "timetables":[{"name":"Weekday","days":["mon","tue"],"departures":["09:15","08:30"]}]}]
+        """#) : (200, manifest)
+    }
+    let places = [("s1", 127.360), ("s2", 127.363), ("s3", 127.361)].map { id, longitude in
+      CampusPlace(id: id, name: id, nameKo: id, category: .olevStop, latitude: 36.3701, longitude: longitude)
+    }
+
+    let timetable = try #require(try await stub.repository.fetchOLEVTimetable(places: places))
+
+    #expect(timetable.stops.map(\.placeID) == ["s1", "s2", "s3"])
+    #expect(timetable.loopDuration == 15)
+    #expect(timetable.services == [.init(days: [2, 3], departures: [510, 555])])
+    #expect(timetable.stops.map { $0.path.map(\.longitude) } == [
+      [127.360, 127.361, 127.362, 127.363], [127.363, 127.362, 127.361], [127.361, 127.360]
+    ])
+  }
+
+  @Test func theTimetableSurvivesAMissingLine() async throws {
+    let stub = try MapAPIStub(files: [:])
+    stub.respond { target in
+      target.path == "/bus/routes"
+        ? (200, #"[{"id":"r","kind":"OLEV","loop":false,"stops":[{"location_id":"s1","minutes":0},{"location_id":"s2","minutes":4}],"timetables":[]}]"#)
+        : (500, "")
+    }
+
+    let timetable = try #require(try await stub.repository.fetchOLEVTimetable(places: []))
+
+    #expect(timetable.stops.map(\.offset) == [0, 4])
+    #expect(timetable.loopDuration == nil)
+  }
+
+  /// On the way back to the first stop, the bus is still on the map.
+  @Test func aLoopBusDrivesBackToTheFirstStop() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "Asia/Seoul"))
+    let timetable = OLEVTimetable(
+      services: [.init(days: [4], departures: [600])],
+      stops: [.init(placeID: "s1", offset: 0), .init(placeID: "s2", offset: 10)],
+      loopDuration: 20
+    )
+    let wednesday = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 10, minute: 15)))
+
+    let bus = try #require(timetable.buses(at: wednesday, calendar: calendar).first)
+
+    #expect(bus.fromStopIndex == 1)
+    #expect(bus.toStopIndex == 0)
+    #expect(bus.fraction == 0.5)
+    #expect(timetable.buses(at: wednesday.addingTimeInterval(86_400), calendar: calendar).isEmpty)
+  }
+
+  // MARK: - Menus
+
+  @Test func readsTheMenusOfTheCafeteriasOnTheMap() async throws {
+    let stub = try MapAPIStub(files: [:])
+    stub.respond { _ in (200, #"""
+      [{"cafeteria":{"id":"west","name":"West"},"date":"2026-12-30","meals":[
+         {"type":"breakfast","starts_at":null,"ends_at":null,"menus":[],"notes":[]},
+         {"type":"lunch","starts_at":"2026-12-30T11:20:00+09:00","ends_at":"2026-12-30T13:30:00+09:00","notes":["Closes early"],
+          "menus":[{"name":null,"price":null,"price_estimated":false,"kcal":812,"sold_out":true,"items":["Rice","Soup"]}]}]},
+       {"cafeteria":{"id":"elsewhere","name":"Elsewhere"},"date":"2026-12-30","meals":[]}]
+      """#) }
+    let west = CampusPlace(id: "p", name: "W2", nameKo: "W2", category: .cafeteria, latitude: 0, longitude: 0, cafeteriaID: "west")
+    let other = CampusPlace(id: "q", name: "Q", nameKo: "Q", category: .cafe, latitude: 0, longitude: 0)
+
+    let menus = try await stub.repository.fetchCafeteriaMenus(for: [west, other])
+
+    let meal = try #require(menus.first?.meals.first)
+    #expect(menus.map(\.placeID) == ["p"])
+    #expect(menus[0].meals.map(\.kind) == [.lunch])
+    #expect(meal.serving == OpeningHours.Interval(opens: 680, closes: 810))
+    #expect(meal.notes == ["Closes early"])
+    #expect(meal.courses.first?.price == nil)
+    #expect(meal.courses.first?.isSoldOut == true)
+    #expect(meal.courses.first?.dishes == ["Rice", "Soup"])
+  }
+}
+
+/// Answers the map's requests, and serves its release files from memory into a directory of its own.
+private final class MapAPIStub: Sendable {
+  typealias Response = @Sendable (CampusMapTarget) -> (Int, String)
+
+  private struct State {
+    var response: Response
+    var paths: [String] = []
+    var downloads = 0
+    var served: [String: String]
+  }
+
+  let manifest: String
+  let repository: CampusMapRepository
+  private let state: OSAllocatedUnfairLock<State>
+  private let build: @Sendable () -> CampusMapRepository
+
+  /// `served` replaces what a download really contains.
+  init(files: [String: String], served: String? = nil) throws {
+    let manifest = Self.manifest(files: files)
+    let state = OSAllocatedUnfairLock(initialState: State(
+      response: { _ in (200, manifest) },
+      served: files.mapValues { served ?? $0 }
+    ))
+    let directory = URL.temporaryDirectory.appending(path: "CampusMapTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+
+    let build: @Sendable () -> CampusMapRepository = {
+      let provider = MoyaProvider<CampusMapTarget>(
+        endpointClosure: { target in
+          let (status, body) = state.withLock { state in
+            state.paths.append(target.path)
+            return state.response(target)
+          }
+          return Endpoint(
+            url: URL(target: target).absoluteString,
+            sampleResponseClosure: { .networkResponse(status, Data(body.utf8)) },
+            method: target.method,
+            task: target.task,
+            httpHeaderFields: target.headers
+          )
+        },
+        stubClosure: MoyaProvider.immediatelyStub
+      )
+      return CampusMapRepository(provider: provider, directory: directory) { url in
+        let content = state.withLock { state in
+          state.downloads += 1
+          return state.served[url.lastPathComponent] ?? ""
+        }
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try Data(content.utf8).write(to: file)
+        return file
+      }
+    }
+    self.manifest = manifest
+    self.state = state
+    self.build = build
+    repository = build()
+  }
+
+  /// Another launch of the app: the same files, nothing in memory.
+  func makeRepository() -> CampusMapRepository { build() }
+
+  static func manifest(files: [String: String]) -> String {
+    let entries = files.map { name, content in
+      let hash = SHA256.hash(data: Data(content.utf8)).map { String(format: "%02x", $0) }.joined()
+      return #""\#(name)":{"url":"https://files.test/\#(name)","size":1,"sha256":"\#(hash)"}"#
+    }
+    return #"{"bounds":[127.3,36.3,127.4,36.4],"files":{\#(entries.joined(separator: ","))}}"#
+  }
+
+  func serve(_ files: [String: String]) {
+    state.withLock { $0.served = files }
+  }
+
+  func respond(_ response: @escaping Response) {
+    state.withLock { $0.response = response }
+  }
+
+  var paths: [String] { state.withLock { $0.paths } }
+  var downloadCount: Int { state.withLock { $0.downloads } }
+}

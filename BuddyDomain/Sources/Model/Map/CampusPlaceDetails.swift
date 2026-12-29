@@ -1,0 +1,41 @@
+//
+//  CampusPlaceDetails.swift
+//  BuddyDomain
+//
+//  Created by Soongyu Kwon on 30/12/2026.
+//
+
+import Foundation
+
+/// What a place's own page adds to its entry in the list of places.
+public struct CampusPlaceDetails: Hashable, Sendable {
+  public let keywords: [String]
+  public let openingHours: OpeningHours?
+  public let hoursNote: String?
+  public let menu: RestaurantMenu?
+
+  public init(
+    keywords: [String] = [],
+    openingHours: OpeningHours? = nil,
+    hoursNote: String? = nil,
+    menu: RestaurantMenu? = nil
+  ) {
+    self.keywords = keywords
+    self.openingHours = openingHours
+    self.hoursNote = hoursNote
+    self.menu = menu
+  }
+}
+
+public extension CampusPlace {
+  func adding(_ details: CampusPlaceDetails) -> CampusPlace {
+    CampusPlace(
+      id: id, code: code, name: name, nameKo: nameKo, category: category,
+      latitude: latitude, longitude: longitude,
+      buildingID: buildingID, buildingCode: buildingCode, cafeteriaID: cafeteriaID, priority: priority,
+      keywords: details.keywords, summary: summary,
+      openingHours: details.openingHours, hoursNote: details.hoursNote,
+      phoneNumber: phoneNumber, floor: floor
+    )
+  }
+}

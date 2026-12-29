@@ -312,6 +312,12 @@ extension Container: @retroactive AutoRegistering {
       NotificationInboxRepository(provider: self.notificationInboxProvider.resolve())
     }
 
+    campusMapRepository.register {
+      // Everything on the map is public, so its requests carry no sign-in.
+      CampusMapRepository(provider: MoyaProvider<CampusMapTarget>(plugins: [ApplicationNamePlugin()]))
+    }
+    .scope(.singleton)
+
     notificationInboxStore.register {
       NotificationInboxStore(
         repository: self.notificationInboxRepository.resolve(),
