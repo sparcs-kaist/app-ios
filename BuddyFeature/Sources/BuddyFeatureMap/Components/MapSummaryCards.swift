@@ -55,9 +55,17 @@ struct PlaceCarouselCard: View {
       PlaceIcon(category: place.category, size: 40)
 
       VStack(alignment: .leading, spacing: 2) {
-        Text(place.displayName)
-          .font(.subheadline.weight(.semibold))
-          .lineLimit(1)
+        HStack(spacing: 4) {
+          Text(place.displayName)
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+          if viewModel.isPinned(place) {
+            Image(systemName: "pin.fill")
+              .font(.caption2)
+              .foregroundStyle(.orange)
+              .accessibilityLabel(Text("Pinned", bundle: .module))
+          }
+        }
         TimelineView(.everyMinute) { context in
           statusLine(at: context.date)
         }

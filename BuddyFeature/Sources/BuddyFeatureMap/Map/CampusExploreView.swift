@@ -160,10 +160,13 @@ struct CampusExploreView: View {
     return places
   }
 
-  /// The cards along the bottom: the chosen category nearest first, otherwise the pinned places.
+  /// The cards along the bottom: the chosen category nearest first, otherwise the pinned places
+  /// and then the nearest of the rest.
   private var carouselPlaces: [CampusPlace] {
     if let filter { return places(in: filter) }
-    return viewModel.pinnedPlaces.isEmpty ? viewModel.nearby(limit: 6) : viewModel.pinnedPlaces
+    let pinned = viewModel.pinnedPlaces
+    let nearby = viewModel.nearby(limit: pinned.count + 6).filter { !viewModel.isPinned($0) }
+    return pinned + nearby.prefix(6)
   }
 
   private func sheetInsets(in proxy: GeometryProxy) -> EdgeInsets {
