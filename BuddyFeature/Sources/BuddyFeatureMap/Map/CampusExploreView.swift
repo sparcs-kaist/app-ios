@@ -26,6 +26,9 @@ struct CampusExploreView: View {
   /// The ID alone: the place itself gains its details while its sheet is open.
   @State private var selectedPlaceID: String?
   @State private var camera: CampusMapCamera = .campus
+  /// Set while the sheet shows directions rather than the selected place.
+  @State private var directions: CampusDirections?
+  @State private var itineraryState: CampusItineraryState = .finding
 
   /// How much of the screen a place's sheet takes while the map stays usable behind it.
   private static let cardFraction = CampusPlaceSheet.cardFraction
@@ -44,7 +47,8 @@ struct CampusExploreView: View {
         places: mapPlaces,
         camera: camera,
         selection: selection,
-        showsOLEVRoute: filter == .olev || selectedPlace?.category == .olevStop,
+        showsOLEVRoute: directions == nil && (filter == .olev || selectedPlace?.category == .olevStop),
+        directions: directions == nil ? [] : itineraryState.itinerary.map(viewModel.lines) ?? [],
         showsAllPlaces: filter != nil
       )
       // Tells the map what the sheet covers, so a focused place lands in the part still showing:
@@ -74,7 +78,7 @@ struct CampusExploreView: View {
           }
       }
       .safeAreaInset(edge: .bottom, spacing: 0) {
-        if selectedPlace == nil {
+        if !isSheetPresented {
           carousel
         }
       }
@@ -116,15 +120,24 @@ struct CampusExploreView: View {
     .task(id: selectedPlaceID) {
       if let selectedPlace { await viewModel.loadDetails(for: selectedPlace) }
     }
-    .sheet(
-      isPresented: Binding(get: { selectedPlace != nil }, set: { if !$0 { selectedPlaceID = nil } })
-    ) {
-      if let place = selectedPlace {
+    .task(id: directions) { await followDirections() }
+    .sheet(isPresented: Binding(get: { isSheetPresented }, set: { if !$0 { closeSheet() } })) {
+      if let directions {
+        CampusDirectionsSheet(
+          directions: Binding(get: { self.directions ?? directions }, set: { self.directions = $0 }),
+          state: itineraryState,
+          viewModel: viewModel,
+          onClose: closeDirections
+        )
+        .campusSheet()
+        .preferredColorScheme(appearance.colorScheme)
+      } else if let place = selectedPlace {
         CampusPlaceSheet(
           place: place,
           viewModel: viewModel,
           onSelectPlace: { show($0) },
-          onClose: { selectedPlaceID = nil }
+          onDirections: { showDirections(to: place) },
+          onClose: closeSheet
         )
         .preferredColorScheme(appearance.colorScheme)
       }
@@ -137,11 +150,17 @@ struct CampusExploreView: View {
     selectedPlaceID.flatMap(viewModel.place)
   }
 
+  private var isSheetPresented: Bool {
+    directions != nil || selectedPlace != nil
+  }
+
   /// The map's marker selection and the sheet's place are one thing.
   private var selection: Binding<String?> {
     Binding {
-      selectedPlaceID
+      directions.map(\.highlightedPlaceID) ?? selectedPlaceID
     } set: { id in
+      // A stray tap shouldn't throw away the directions.
+      guard directions == nil else { return }
       if let id, let place = viewModel.place(id: id) {
         show(place)
       } else {
@@ -154,8 +173,9 @@ struct CampusExploreView: View {
   /// the map is zoomed in.
   private var mapPlaces: [CampusPlace] {
     var places = filter.map(places(in:)) ?? viewModel.places
-    if let selectedPlace, !places.contains(selectedPlace) {
-      places.append(selectedPlace)
+    let focused = directions.map { [$0.start.placeID, $0.destination.placeID] } ?? [selectedPlaceID]
+    for place in focused.compactMap({ $0.flatMap(viewModel.place) }) where !places.contains(place) {
+      places.append(place)
     }
     return places
   }
@@ -170,11 +190,13 @@ struct CampusExploreView: View {
   }
 
   private func sheetInsets(in proxy: GeometryProxy) -> EdgeInsets {
-    guard selectedPlace != nil else { return EdgeInsets() }
+    guard isSheetPresented else { return EdgeInsets() }
     if horizontalSizeClass == .regular {
       return EdgeInsets(top: 0, leading: Self.leadingSheetWidth, bottom: 0, trailing: 0)
     }
-    let covered = proxy.size.height * Self.cardFraction - proxy.safeAreaInsets.bottom
+    // The sheet's fraction is of the whole screen, bars and all.
+    let height = proxy.safeAreaInsets.top + proxy.size.height + proxy.safeAreaInsets.bottom
+    let covered = height * Self.cardFraction - proxy.safeAreaInsets.bottom
     return EdgeInsets(top: 0, leading: 0, bottom: max(covered, 0), trailing: 0)
   }
 
@@ -189,6 +211,58 @@ struct CampusExploreView: View {
     withAnimation {
       selectedPlaceID = place.id
       camera = .focused(on: place)
+    }
+  }
+
+  private func closeSheet() {
+    withAnimation {
+      directions = nil
+      selectedPlaceID = nil
+    }
+  }
+
+  // MARK: - Directions
+
+  private func showDirections(to place: CampusPlace) {
+    itineraryState = .finding
+    withAnimation { directions = CampusDirections(destination: .place(place.id)) }
+  }
+
+  /// Back to the place they were asked from.
+  private func closeDirections() {
+    withAnimation { directions = nil }
+    if let selectedPlace { camera = .focused(on: selectedPlace) }
+  }
+
+  /// Finds the way asked for, and the next bus once it is too late for the one found.
+  private func followDirections() async {
+    guard let directions else { return }
+    itineraryState = .finding
+    var isFirst = true
+    repeat {
+      let state = await findItinerary(for: directions)
+      // The user may have asked for something else, or closed the directions, by now.
+      guard !Task.isCancelled else { return }
+      itineraryState = state
+      if isFirst, let itinerary = state.itinerary { camera = .fitting(viewModel.lines(of: itinerary)) }
+      isFirst = false
+
+      guard case .olev(let trip) = state.itinerary else { return }
+      try? await Task.sleep(for: .seconds(max(trip.leaves.timeIntervalSinceNow, 0) + 1))
+    } while !Task.isCancelled
+  }
+
+  private func findItinerary(for directions: CampusDirections) async -> CampusItineraryState {
+    guard let start = viewModel.point(of: directions.start), let end = viewModel.point(of: directions.destination) else {
+      return .notFound
+    }
+    do {
+      switch directions.mode {
+      case .walk: return try await viewModel.walk(from: start, to: end).map { .found(.walk($0)) } ?? .notFound
+      case .olev: return try await viewModel.olevTrip(from: start, to: end).map { .found(.olev($0)) } ?? .notFound
+      }
+    } catch {
+      return .failed
     }
   }
 
@@ -325,6 +399,7 @@ private struct CampusPlaceSheet: View {
   let place: CampusPlace
   let viewModel: CampusMapViewModelProtocol
   let onSelectPlace: (CampusPlace) -> Void
+  let onDirections: () -> Void
   let onClose: () -> Void
 
   static let cardFraction: CGFloat = 0.42
@@ -340,7 +415,8 @@ private struct CampusPlaceSheet: View {
           viewModel: viewModel,
           showsHeader: false,
           showsDepartureEdgePeeks: selectedDetent == .large,
-          onSelectPlace: onSelectPlace
+          onSelectPlace: onSelectPlace,
+          onDirections: onDirections
         )
         // Keep nested horizontal carousels usable while the sheet's vertical scroll is locked.
         .environment(\.isScrollEnabled, true)
@@ -419,6 +495,14 @@ private struct CampusPlaceSheet: View {
 }
 
 private extension View {
+  /// Directions open at the height of a place's card, so the map behind has the same room.
+  func campusSheet() -> some View {
+    presentationDetents([.fraction(CampusPlaceSheet.cardFraction), .large])
+      .presentationBackgroundInteraction(.enabled(upThrough: .fraction(CampusPlaceSheet.cardFraction)))
+      .presentationDragIndicator(.visible)
+      .leadingPresentationPlacement()
+  }
+
   /// Places a sheet on the leading side where the screen is wide enough; before iOS 27 there is
   /// no such placement and the sheet stays where the system puts it.
   @ViewBuilder

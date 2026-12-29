@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import MapKit
 import UIKit
 import BuddyDomain
 
@@ -16,9 +15,12 @@ struct PlaceDetailView: View {
   var showsHeader: Bool = true
   var showsDepartureEdgePeeks = false
   var onSelectPlace: ((CampusPlace) -> Void)?
+  var onDirections: (() -> Void)?
   var onClose: (() -> Void)?
 
   @State private var showsAllHours = false
+  /// The way there on foot, once found.
+  @State private var walk: CampusRoute?
 
   private var reviews: [PlaceReview] {
     viewModel.reviews(for: place)
@@ -75,15 +77,26 @@ struct PlaceDetailView: View {
 
       secondaryActions
     }
+    .task(id: place.id) {
+      walk = nil
+      walk = try? await viewModel.walk(
+        from: CampusRoute.Point(viewModel.currentLocation.coordinate),
+        to: CampusRoute.Point(place.coordinate)
+      )
+    }
   }
 
   // MARK: - Actions
 
   private var actions: some View {
-    let distance = viewModel.distance(to: place)
+    // As the crow flies until the way there is known.
+    let distance = walk?.distance ?? viewModel.distance(to: place)
+    let minutes = walk?.minutes ?? distance.walkingMinutes
 
     return HStack(spacing: 8) {
-      Button(action: openDirections) {
+      Button {
+        onDirections?()
+      } label: {
         HStack(spacing: 10) {
           Image(systemName: "figure.walk")
             .font(.title2)
@@ -92,16 +105,13 @@ struct PlaceDetailView: View {
               .font(.headline)
               .lineLimit(1)
               .minimumScaleFactor(0.85)
-            Text("\(distance.distanceText) · \(distance.walkingMinutes) min", bundle: .module)
+            Text("\(distance.distanceText) · \(minutes) min", bundle: .module)
               .font(.caption.weight(.medium))
               .foregroundStyle(.white.opacity(0.85))
               .lineLimit(1)
               .minimumScaleFactor(0.85)
           }
           Spacer(minLength: 4)
-          Image(systemName: "arrow.up.right")
-            .font(.title3.weight(.semibold))
-            .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .padding(.horizontal, 14)
@@ -139,10 +149,6 @@ struct PlaceDetailView: View {
     }
     .frame(minWidth: 48, minHeight: 44)
     .padding(.horizontal, 6)
-  }
-
-  private func openDirections() {
-    place.mapItem.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
   }
 
   private var secondaryActions: some View {
