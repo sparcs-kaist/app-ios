@@ -205,17 +205,10 @@ private struct RequirementRow: View {
 						.foregroundStyle(.green)
 				}
 
-				HStack(alignment: .firstTextBaseline, spacing: 1) {
-					Text(verbatim: "\(taken)")
-						.font(.headline)
-						.fontDesign(.rounded)
-					if let minimum {
-						Text(verbatim: "/\(minimum)")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
-					}
-				}
-				.monospacedDigit()
+				countText
+					.font(.headline)
+					.fontDesign(.rounded)
+					.monospacedDigit()
 			}
 
 			if let minimum {
@@ -229,6 +222,16 @@ private struct RequirementRow: View {
 		.accessibilityElement(children: .ignore)
 		.accessibilityLabel(title)
 		.accessibilityValue(accessibilityValue)
+	}
+
+	/// "9/12", or just "9" without a minimum.
+	private var countText: Text {
+		guard let minimum else { return Text(verbatim: "\(taken)") }
+		let total = Text(verbatim: "/\(minimum)")
+			.textScale(.secondary)
+			.fontWeight(.regular)
+			.foregroundStyle(.secondary)
+		return Text("\(taken)\(total)")
 	}
 
 	private var accessibilityValue: String {

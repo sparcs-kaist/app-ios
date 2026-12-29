@@ -300,15 +300,10 @@ private struct CreditsWidgetValue: View {
         .font(.subheadline)
         .foregroundStyle(.secondary)
 
-      HStack(alignment: .firstTextBaseline, spacing: 2) {
-        Text(value)
-          .font(.system(size: valueSize, weight: .bold, design: .rounded))
-          .minimumScaleFactor(0.6)
-          .lineLimit(1)
-        Text(verbatim: "/\(total)")
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-      }
+      Text("\(value)\(Text(verbatim: "/\(total)").textScale(.secondary).fontWeight(.regular).foregroundStyle(.secondary))")
+        .font(.system(size: valueSize, weight: .bold, design: .rounded))
+        .minimumScaleFactor(0.6)
+        .lineLimit(1)
     }
     .accessibilityElement(children: .combine)
   }
