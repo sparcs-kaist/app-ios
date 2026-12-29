@@ -52,6 +52,12 @@ extension CampusMapViewModelProtocol {
       .sorted { distance(to: $0) < distance(to: $1) }
   }
 
+  /// Whether a place is open. A cafeteria goes by the meals it serves today, other places by
+  /// their weekly hours; nil when neither is known.
+  func openingStatus(of place: CampusPlace, at date: Date) -> OpeningStatus? {
+    cafeteriaMenu(for: place)?.status(at: date) ?? place.openingHours?.status(at: date)
+  }
+
   /// The building a facility sits in.
   func building(of place: CampusPlace) -> CampusPlace? {
     place.buildingID.flatMap(self.place)

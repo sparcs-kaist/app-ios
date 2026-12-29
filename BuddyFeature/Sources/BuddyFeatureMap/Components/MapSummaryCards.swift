@@ -58,9 +58,11 @@ struct PlaceCarouselCard: View {
         Text(place.displayName)
           .font(.subheadline.weight(.semibold))
           .lineLimit(1)
-        statusLine
-          .font(.caption)
-          .lineLimit(1)
+        TimelineView(.everyMinute) { context in
+          statusLine(at: context.date)
+        }
+        .font(.caption)
+        .lineLimit(1)
       }
 
       Spacer(minLength: 0)
@@ -72,11 +74,11 @@ struct PlaceCarouselCard: View {
   }
 
   @ViewBuilder
-  private var statusLine: some View {
-    if place.category == .olevStop, let next = viewModel.olevTimetable.arrivals(at: place.id, around: .now).next {
+  private func statusLine(at date: Date) -> some View {
+    if place.category == .olevStop, let next = viewModel.olevTimetable.arrivals(at: place.id, around: date).next {
       Text("Next bus \(next.olevCountdownText())", bundle: .module)
         .foregroundStyle(.blue)
-    } else if let status = place.openingHours?.status(at: .now) {
+    } else if let status = viewModel.openingStatus(of: place, at: date) {
       HStack(spacing: 4) {
         Text(status.title)
           .foregroundStyle(status.tint)

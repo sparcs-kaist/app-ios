@@ -30,6 +30,15 @@ public struct CafeteriaMenu: Hashable, Sendable {
   public func meal(_ kind: MealKind) -> CafeteriaMeal? {
     meals.first { $0.kind == kind }
   }
+
+  /// Open while a meal is served and closed in between; a meal with nothing on doesn't count. Nil
+  /// when no meal says its hours.
+  public func status(at date: Date, calendar: Calendar = .current) -> OpeningStatus? {
+    guard meals.contains(where: { $0.serving != nil }) else { return nil }
+    let servings = meals.filter { !$0.courses.isEmpty }.compactMap(\.serving)
+    let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+    return OpeningStatus(at: minute, in: servings) ?? .closed(opens: nil, dayOffset: 0)
+  }
 }
 
 public struct CafeteriaMeal: Identifiable, Hashable, Sendable {

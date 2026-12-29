@@ -65,10 +65,14 @@ struct PlaceRow: View {
           Text(place.category.title)
           Text(verbatim: "·")
           Text(viewModel.distance(to: place).distanceText)
-          if let hours = place.openingHours {
-            Text(verbatim: "·")
-            Text(hours.status(at: .now).title)
-              .foregroundStyle(hours.status(at: .now).tint)
+          TimelineView(.everyMinute) { context in
+            if let status = viewModel.openingStatus(of: place, at: context.date) {
+              HStack(spacing: 4) {
+                Text(verbatim: "·")
+                Text(status.title)
+                  .foregroundStyle(status.tint)
+              }
+            }
           }
         }
         .font(.subheadline)

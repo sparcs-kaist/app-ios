@@ -35,7 +35,9 @@ struct PlaceDetailView: View {
       if place.category == .olevStop {
         olevSection
       } else {
-        glanceStrip
+        TimelineView(.everyMinute) { context in
+          glanceStrip(at: context.date)
+        }
       }
       if let menu = viewModel.cafeteriaMenu(for: place) {
         PlaceDetailSection(title: String(localized: "Today's Menu", bundle: .module)) {
@@ -178,8 +180,8 @@ struct PlaceDetailView: View {
       .padding(.vertical, 6)
   }
 
-  private var glanceStrip: some View {
-    Group(subviews: glanceItems) { items in
+  private func glanceStrip(at date: Date) -> some View {
+    Group(subviews: glanceItems(at: date)) { items in
       if !items.isEmpty {
         HStack(spacing: 0) {
           ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
@@ -196,8 +198,8 @@ struct PlaceDetailView: View {
   }
 
   @ViewBuilder
-  private var glanceItems: some View {
-    if let status = place.openingHours?.status(at: .now) {
+  private func glanceItems(at date: Date) -> some View {
+    if let status = viewModel.openingStatus(of: place, at: date) {
       glanceItem(title: String(localized: "Hours", bundle: .module)) {
         Text(status.title).foregroundStyle(status.tint)
       }

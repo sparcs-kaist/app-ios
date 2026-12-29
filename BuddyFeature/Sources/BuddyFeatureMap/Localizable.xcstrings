@@ -329,7 +329,7 @@
         }
       }
     },
-    "Closes soon" : {
+    "Closing Soon" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -838,6 +838,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "지도 앱에서 열기"
+          }
+        }
+      }
+    },
+    "Opening Soon" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "곧 영업 시작"
           }
         }
       }
