@@ -320,9 +320,9 @@ struct CampusMapLibreView: UIViewRepresentable {
         feature.coordinate = place.coordinate
         feature.attributes = [
           "id": place.id,
-          "name": place.displayName.drawableOnMap,
+          "name": place.displayNameWithCode.drawableOnMap,
           // The P says it all; dozens of car parks share one name.
-          "label": place.category == .parking ? "" : place.displayName.drawableOnMap,
+          "label": place.category == .parking ? "" : place.displayNameWithCode.drawableOnMap,
           "color": place.category.palette.marker.cssColor,
           "labelColor": place.category.palette.label.cssColor,
           "darkLabelColor": place.category.palette.darkLabel.cssColor,

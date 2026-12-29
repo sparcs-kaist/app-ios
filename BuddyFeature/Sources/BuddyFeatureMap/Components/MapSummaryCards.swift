@@ -56,7 +56,7 @@ struct PlaceCarouselCard: View {
 
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 4) {
-          Text(place.displayName)
+          Text(place.displayNameWithCode)
             .font(.subheadline.weight(.semibold))
             .lineLimit(1)
           if viewModel.isPinned(place) {

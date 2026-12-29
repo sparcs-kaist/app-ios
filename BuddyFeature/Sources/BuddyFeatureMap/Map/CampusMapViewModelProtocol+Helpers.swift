@@ -52,7 +52,7 @@ extension CampusMapViewModelProtocol {
     guard !query.isEmpty else { return [] }
     return places
       .filter { place in
-        ([place.name, place.nameKo, place.code ?? ""] + place.keywords)
+        ([place.name, place.nameKo, place.code ?? "", place.displayNameWithCode] + place.keywords)
           .contains { $0.localizedStandardContains(query) }
       }
       .sorted { distance(to: $0) < distance(to: $1) }

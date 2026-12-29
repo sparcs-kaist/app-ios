@@ -50,7 +50,7 @@ struct PlaceRow: View {
 
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 4) {
-          Text(place.displayName)
+          Text(place.displayNameWithCode)
             .font(.body.weight(.semibold))
             .lineLimit(1)
           if showsPin && viewModel.isPinned(place) {

@@ -26,6 +26,15 @@ extension CampusPlace {
     return String(localizedName.dropLast(suffix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
+  /// The name after the building's code, "E9 학술문화관", as people on campus tell buildings apart.
+  /// For the map and lists; a place's own page shows the code separately.
+  var displayNameWithCode: String {
+    switch category {
+    case .building, .academicBuilding, .library: [code, displayName].compactMap { $0 }.joined(separator: " ")
+    default: displayName
+    }
+  }
+
   var displayFloor: String? {
     guard let floor = floor?.trimmingCharacters(in: .whitespacesAndNewlines), !floor.isEmpty else {
       return nil
