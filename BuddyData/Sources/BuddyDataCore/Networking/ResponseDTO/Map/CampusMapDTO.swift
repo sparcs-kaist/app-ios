@@ -33,6 +33,7 @@ struct CampusMapManifestDTO: Codable, Sendable {
 
   static let tiles = "campus.pmtiles"
   static let busRoutes = "bus_routes.geojson"
+  static let roads = "routing/graph.json"
 
   /// West, south, east, north.
   let bounds: [Double]

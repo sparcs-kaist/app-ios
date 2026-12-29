@@ -25,6 +25,8 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
   /// The map and the style previews ask for the same files at once; they share one download.
   private var downloads: [String: _Concurrency.Task<URL, Error>] = [:]
   private var release: _Concurrency.Task<Release, Error>?
+  /// The roads directions are found on, kept once read, and the hash of the file they came from.
+  private var roads: (hash: String, graph: _Concurrency.Task<CampusRoadGraph, Error>)?
   /// Names of the release files handed out since launch.
   private var servedFiles: Set<String> = []
 
@@ -42,6 +44,7 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
 
   public func fetchTiles() async throws -> CampusMapTiles {
     let release = try await currentRelease()
+    if roads?.hash != release.manifest.files[CampusMapManifestDTO.roads]?.sha256 { roads = nil }
     do {
       let tiles = try await tiles(of: release.manifest)
       // Saved only now that its tiles are here, so the saved release always has a map to show.
@@ -91,6 +94,33 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
       logger.error("No line for the shuttle: \(error.localizedDescription, privacy: .public)")
     }
     return route.toModel(line: line, places: Dictionary(places.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }))
+  }
+
+  public func fetchWalks(from start: CampusRoute.Point, to ends: [CampusRoute.Point]) async throws -> [CampusRoute?] {
+    let graph = try await roadGraph()
+    // Off the actor: the search shouldn't hold up the rest of the map.
+    return await _Concurrency.Task.detached { graph.walks(from: start, to: ends) }.value
+  }
+
+  /// The roads of the active release, asked for only until they are read.
+  private func roadGraph() async throws -> CampusRoadGraph {
+    if let roads { return try await roads.graph.value }
+    guard let file = try await currentRelease().manifest.files[CampusMapManifestDTO.roads] else {
+      throw CampusMapRepositoryError.incompleteRelease
+    }
+    // Another request may have started reading them meanwhile.
+    if let roads { return try await roads.graph.value }
+    let graph = _Concurrency.Task { [self] in
+      let url = try await localFile(file)
+      return try await _Concurrency.Task.detached { try CampusRoadGraph(data: Data(contentsOf: url)) }.value
+    }
+    roads = (file.sha256, graph)
+    do {
+      return try await graph.value
+    } catch {
+      if roads?.hash == file.sha256 { roads = nil }
+      throw error
+    }
   }
 
   public func fetchCafeteriaMenus(for places: [CampusPlace]) async throws -> [CafeteriaMenu] {
@@ -211,7 +241,7 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
 }
 
 public enum CampusMapRepositoryError: Error {
-  /// The release has no tiles, or doesn't say what they cover.
+  /// The release lacks a file, or doesn't say what its tiles cover.
   case incompleteRelease
   case corruptedFile
 }

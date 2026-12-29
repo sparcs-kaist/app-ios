@@ -77,6 +77,38 @@ struct CampusMapRepositoryTests {
     await #expect(throws: CampusMapRepositoryError.self) { try await stub.repository.fetchTiles() }
   }
 
+  // MARK: - Directions
+
+  private static let road = #"{"nodes":[127.36,36.37,127.361,36.37],"snap":[3,3],"edges":[0,1,900,7,30]}"#
+
+  @Test func findsWalksOnTheReleasesRoadsAndKeepsThemOffline() async throws {
+    let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles", "routing/graph.json": Self.road])
+    let start = CampusRoute.Point(latitude: 36.37, longitude: 127.36)
+    let end = CampusRoute.Point(latitude: 36.37, longitude: 127.361)
+    _ = try await stub.repository.fetchTiles()
+
+    async let there = stub.repository.fetchWalks(from: start, to: [end])
+    async let back = stub.repository.fetchWalks(from: end, to: [start])
+    let walks = try await [there, back]
+
+    #expect(walks.map { $0.map { $0?.path } } == [[[start, end]], [[end, start]]])
+    // The tiles, and the roads once.
+    #expect(stub.downloadCount == 2)
+
+    stub.respond { _ in (503, "") }
+    #expect(try await stub.makeRepository().fetchWalks(from: start, to: [end]) == walks[0])
+  }
+
+  @Test func asksForTheRoadsAgainAfterFailing() async throws {
+    let stub = try MapAPIStub(files: ["routing/graph.json": Self.road], served: "half")
+    let point = CampusRoute.Point(latitude: 36.37, longitude: 127.36)
+    await #expect(throws: CampusMapRepositoryError.self) { try await stub.repository.fetchWalks(from: point, to: [point]) }
+
+    stub.serve(["routing/graph.json": Self.road])
+
+    #expect(try await stub.repository.fetchWalks(from: point, to: [point]).first??.distance == 0)
+  }
+
   // MARK: - Places
 
   @Test func readsPlaces() async throws {
@@ -283,7 +315,7 @@ private final class MapAPIStub: Sendable {
       return CampusMapRepository(provider: provider, directory: directory) { url in
         let content = state.withLock { state in
           state.downloads += 1
-          return state.served[url.lastPathComponent] ?? ""
+          return state.served[String(url.path.dropFirst())] ?? ""
         }
         let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try Data(content.utf8).write(to: file)
