@@ -205,17 +205,15 @@ struct PlaceDetailView: View {
       }
     }
 
-    if let rating = PlaceRatingSummary(reviews: reviews) {
-      glanceItem(title: String(localized: "\(rating.count) Ratings", bundle: .module)) {
-        HStack(spacing: 3) {
-          Text(rating.average, format: .number.precision(.fractionLength(1)))
-          Image(systemName: "star.fill")
-            .font(.caption)
-            .foregroundStyle(.orange)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(rating.average, format: .number.precision(.fractionLength(1))) out of 5 stars", bundle: .module))
+    let approval = viewModel.approval(of: place)
+    glanceItem(title: String(localized: "\(approval.count) Ratings", bundle: .module)) {
+      HStack(spacing: 3) {
+        Image(systemName: "hand.thumbsup.fill")
+          .font(.caption)
+        Text(Double(approval.percent) / 100, format: .percent)
       }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(Text("\(approval.percent)% positive", bundle: .module))
     }
 
     if let menu = viewModel.cafeteriaMenu(for: place), let prices = menu.meals.flatMap(\.courses).compactMap(\.price).min() {

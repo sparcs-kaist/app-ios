@@ -9,6 +9,12 @@ import Foundation
 import CoreLocation
 import BuddyDomain
 
+/// How many people rated a place, and the percentage who liked it.
+struct PlaceApproval: Equatable {
+  let count: Int
+  let percent: Int
+}
+
 /// Read-only lookups every map variant shares, built on the protocol so preview doubles get them too.
 extension CampusMapViewModelProtocol {
   var currentLocation: CLLocation {
@@ -56,6 +62,13 @@ extension CampusMapViewModelProtocol {
   /// their weekly hours; nil when neither is known.
   func openingStatus(of place: CampusPlace, at date: Date) -> OpeningStatus? {
     cafeteriaMenu(for: place)?.status(at: date) ?? place.openingHours?.status(at: date)
+  }
+
+  // TODO: Mock numbers. Work these out from real ratings once the backend has a ratings API.
+  /// Made up from the place's ID, so a place keeps the same numbers between launches.
+  func approval(of place: CampusPlace) -> PlaceApproval {
+    let seed = place.id.utf8.reduce(UInt64(5381)) { $0 &* 33 &+ UInt64($1) }
+    return PlaceApproval(count: 5 + Int(seed % 240), percent: 62 + Int(seed / 240 % 37))
   }
 
   /// The code of the building a place is, or is in.

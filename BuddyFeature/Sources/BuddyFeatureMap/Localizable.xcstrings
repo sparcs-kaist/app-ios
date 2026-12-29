@@ -118,12 +118,22 @@
         }
       }
     },
+    "%lld%% positive" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "긍정적인 평가 %lld%%"
+          }
+        }
+      }
+    },
     "%lld Ratings" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "평가 %lld개"
+            "value" : "%lld개의 평가"
           }
         }
       }
