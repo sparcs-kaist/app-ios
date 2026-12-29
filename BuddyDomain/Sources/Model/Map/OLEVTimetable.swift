@@ -67,7 +67,7 @@ public struct OLEVTimetable: Hashable, Sendable {
   /// No buses and no stops, until the real timetable is known.
   public static let empty = OLEVTimetable(services: [], stops: [])
 
-  private func departures(on weekday: Int) -> [Int] {
+  func departures(on weekday: Int) -> [Int] {
     services.first { $0.days.contains(weekday) }?.departures ?? []
   }
 

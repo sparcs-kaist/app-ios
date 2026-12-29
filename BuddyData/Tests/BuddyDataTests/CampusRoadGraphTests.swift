@@ -69,3 +69,65 @@ struct CampusRoadGraphTests {
     #expect(throws: CampusMapRepositoryError.self) { try CampusRoadGraph(data: Data(broken.utf8)) }
   }
 }
+
+@Suite("OLEV directions")
+struct OLEVRideTests {
+  private let calendar: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
+    return calendar
+  }()
+
+  /// Three stops ten minutes apart, on weekdays at 9:00 and 10:00.
+  private func timetable(loop: Int? = 30) -> OLEVTimetable {
+    OLEVTimetable(
+      services: [.init(days: [2, 3, 4, 5, 6], departures: [540, 600])],
+      stops: [.init(placeID: "a", offset: 0), .init(placeID: "b", offset: 10), .init(placeID: "c", offset: 20)],
+      loopDuration: loop
+    )
+  }
+
+  /// Wednesday 30 December 2026, unless another day is given.
+  private func time(_ hour: Int, _ minute: Int, day: Int = 30) -> Date {
+    calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+  }
+
+  private func ride(
+    at date: Date, to: [TimeInterval?], from: [TimeInterval?], direct: TimeInterval? = nil, loop: Int? = 30
+  ) -> OLEVRide? {
+    timetable(loop: loop).quickestRide(from: date, walksToStops: to, walksFromStops: from, directWalk: direct, calendar: calendar)
+  }
+
+  @Test func ridesBetweenTheNearestStops() {
+    let ride = ride(at: time(8, 50), to: [120, 900, 1800], from: [1800, 900, 120])
+
+    #expect(ride == OLEVRide(boardingStop: 0, alightingStop: 2, departs: time(9, 0), arrives: time(9, 20)))
+  }
+
+  @Test func takesTheNextBusWhenThisOneCantBeCaught() {
+    // Five minutes' walk, four before the bus.
+    let ride = ride(at: time(8, 56), to: [300, nil, nil], from: [nil, 60, nil])
+
+    #expect(ride?.departs == time(10, 0))
+  }
+
+  @Test func staysOnRoundTheLoop() {
+    #expect(ride(at: time(9, 0), to: [nil, nil, 60], from: [60, nil, nil])
+      == OLEVRide(boardingStop: 2, alightingStop: 0, departs: time(9, 20), arrives: time(9, 30)))
+    // Past the first stop, with the ten o'clock bus.
+    #expect(ride(at: time(9, 0), to: [nil, nil, 60], from: [nil, 60, nil])
+      == OLEVRide(boardingStop: 2, alightingStop: 1, departs: time(9, 20), arrives: time(10, 10)))
+    #expect(ride(at: time(9, 0), to: [nil, nil, 60], from: [60, 60, nil], loop: nil) == nil)
+  }
+
+  @Test func leavesOutRidesThatDontSaveWalking() {
+    // Past stop b to a, only to ride back to b.
+    #expect(ride(at: time(8, 0), to: [480, 240, nil], from: [540, 300, nil], direct: 480) == nil)
+    #expect(ride(at: time(8, 0), to: [100, 240, nil], from: [540, 300, nil], direct: 480) != nil)
+  }
+
+  @Test func findsNothingAfterTheLastBusOrAtTheWeekend() {
+    #expect(ride(at: time(10, 1), to: [60, nil, nil], from: [nil, 60, 60]) == nil)
+    #expect(ride(at: time(8, 0, day: 27), to: [60, 60, 60], from: [60, 60, 60]) == nil)
+  }
+}
