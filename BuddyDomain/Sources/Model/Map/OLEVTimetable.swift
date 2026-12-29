@@ -35,16 +35,40 @@ public struct OLEVTimetable: Hashable, Sendable {
     }
   }
 
-  /// Departures from the first stop, in minutes since midnight.
-  public let departures: [Int]
+  /// The buses of the days that share a timetable.
+  public struct Service: Hashable, Sendable {
+    /// `Calendar` weekdays it runs on.
+    public let days: Set<Int>
+    /// Departures from the first stop, in minutes since midnight.
+    public let departures: [Int]
+
+    public init(days: Set<Int>, departures: [Int]) {
+      self.days = days
+      self.departures = departures.sorted()
+    }
+  }
+
+  public let services: [Service]
+  /// Each stop once, in riding order.
   public let stops: [Stop]
-  /// `Calendar` weekdays the shuttle runs on.
-  public let serviceDays: Set<Int>
+  /// Minutes until the bus is back at the first stop; nil when it ends at the last one.
+  public let loopDuration: Int?
+
+  public init(services: [Service], stops: [Stop], loopDuration: Int? = nil) {
+    self.services = services
+    self.stops = stops
+    self.loopDuration = loopDuration
+  }
 
   public init(departures: [Int], stops: [Stop], serviceDays: Set<Int> = [2, 3, 4, 5, 6]) {
-    self.departures = departures
-    self.stops = stops
-    self.serviceDays = serviceDays
+    self.init(services: [Service(days: serviceDays, departures: departures)], stops: stops)
+  }
+
+  /// No buses and no stops, until the real timetable is known.
+  public static let empty = OLEVTimetable(services: [], stops: [])
+
+  private func departures(on weekday: Int) -> [Int] {
+    services.first { $0.days.contains(weekday) }?.departures ?? []
   }
 
   public func contains(placeID: String) -> Bool {
@@ -52,10 +76,9 @@ public struct OLEVTimetable: Hashable, Sendable {
   }
 
   public func scheduledArrivals(at placeID: String, on date: Date, calendar: Calendar = .current) -> [Date] {
-    guard serviceDays.contains(calendar.component(.weekday, from: date)),
-          let stop = stops.first(where: { $0.placeID == placeID }) else { return [] }
+    guard let stop = stops.first(where: { $0.placeID == placeID }) else { return [] }
     let startOfDay = calendar.startOfDay(for: date)
-    return departures.sorted().compactMap {
+    return departures(on: calendar.component(.weekday, from: date)).compactMap {
       calendar.date(byAdding: .minute, value: $0 + stop.offset, to: startOfDay)
     }
   }
@@ -83,19 +106,24 @@ public struct OLEVTimetable: Hashable, Sendable {
 
   /// Where each running bus is right now, as a fraction between two consecutive stops.
   public func buses(at date: Date, calendar: Calendar = .current) -> [OLEVBusPosition] {
-    guard serviceDays.contains(calendar.component(.weekday, from: date)),
-          let lastOffset = stops.last?.offset else { return [] }
+    guard let end = loopDuration ?? stops.last?.offset else { return [] }
     let minute = Double(calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date))
       + Double(calendar.component(.second, from: date)) / 60
 
-    return departures.compactMap { departure in
+    return departures(on: calendar.component(.weekday, from: date)).compactMap { departure in
       let elapsed = minute - Double(departure)
-      guard elapsed >= 0, elapsed < Double(lastOffset) else { return nil }
-      guard let index = stops.lastIndex(where: { Double($0.offset) <= elapsed }),
-            index + 1 < stops.count else { return nil }
-      let from = stops[index], to = stops[index + 1]
-      let fraction = (elapsed - Double(from.offset)) / Double(to.offset - from.offset)
-      return OLEVBusPosition(departure: departure, fromStopIndex: index, toStopIndex: index + 1, fraction: fraction)
+      guard elapsed >= 0, elapsed < Double(end) else { return nil }
+      guard let index = stops.lastIndex(where: { Double($0.offset) <= elapsed }) else { return nil }
+      // Past the last stop a loop heads back to the first one.
+      let isLast = index == stops.count - 1
+      let from = stops[index].offset, to = isLast ? end : stops[index + 1].offset
+      let fraction = (elapsed - Double(from)) / Double(to - from)
+      return OLEVBusPosition(
+        departure: departure,
+        fromStopIndex: index,
+        toStopIndex: isLast ? 0 : index + 1,
+        fraction: fraction
+      )
     }
   }
 }
