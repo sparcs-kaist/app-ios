@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import MapKit
 import BuddyDomain
 
 /// The Map tab: the campus map fills the screen, with the system's own pieces around it — the
@@ -14,6 +13,7 @@ import BuddyDomain
 /// and a sheet for the place in focus.
 struct CampusExploreView: View {
   let viewModel: CampusMapViewModelProtocol
+  let tiles: CampusMapTiles
 
   @State private var searchText = ""
   /// Search is this screen's own: a toolbar button that opens a field over the map. The system's
@@ -23,11 +23,9 @@ struct CampusExploreView: View {
   @State private var isSearching = false
   @FocusState private var isSearchFocused: Bool
   @State private var filter: CampusPlaceFilter?
-  @State private var selectedPlace: CampusPlace?
-  @State private var position: MapCameraPosition = .kaist
-  @State private var mapStyle: CampusMapStyle = .standard
-
-  @Namespace private var mapScope
+  /// The ID alone: the place itself gains its details while its sheet is open.
+  @State private var selectedPlaceID: String?
+  @State private var camera: CampusMapCamera = .campus
 
   /// How much of the screen a place's sheet takes while the map stays usable behind it.
   private static let cardFraction = CampusPlaceSheet.cardFraction
@@ -40,20 +38,17 @@ struct CampusExploreView: View {
     GeometryReader { proxy in
       CampusMapContent(
         viewModel: viewModel,
+        tiles: tiles,
         places: mapPlaces,
-        position: $position,
+        camera: camera,
         selection: selection,
         showsOLEVRoute: filter == .olev || selectedPlace?.category == .olevStop,
-        style: mapStyle,
-        scope: mapScope
+        showsAllPlaces: filter != nil
       )
       // Tells the map what the sheet covers, so a focused place lands in the part still showing:
       // the leading side on a wide screen, the bottom otherwise. The bars, the chips and the
       // cards it learns from the safe area.
       .safeAreaPadding(sheetInsets(in: proxy))
-      .overlay(alignment: .topTrailing) {
-        mapControls
-      }
       .safeAreaInset(edge: .top, spacing: 0) {
         PlaceFilterChips(selection: $filter)
           .background {
@@ -94,12 +89,7 @@ struct CampusExploreView: View {
     .toolbarTitleDisplayMode(.inlineLarge)
     .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
     .toolbar {
-      ToolbarItemGroup {
-        Button(
-          String(localized: "Map Style", bundle: .module),
-          systemImage: mapStyle == .standard ? "map" : "globe.asia.australia.fill",
-          action: toggleMapStyle
-        )
+      ToolbarItem {
         Button(String(localized: "My Location", bundle: .module), systemImage: "location.fill", action: showMyLocation)
       }
 
@@ -114,21 +104,21 @@ struct CampusExploreView: View {
     }
     // The search field takes the bar's place while it is open.
     .toolbar(isSearching ? .hidden : .visible, for: .navigationBar)
-    .mapScope(mapScope)
     .onChange(of: filter) { _, filter in
-      withAnimation {
-        position = filter.map { .fitting(places(in: $0)) } ?? .kaist
-      }
+      camera = filter.map { .fitting(places(in: $0)) } ?? .campus
+    }
+    .task(id: selectedPlaceID) {
+      if let selectedPlace { await viewModel.loadDetails(for: selectedPlace) }
     }
     .sheet(
-      isPresented: Binding(get: { selectedPlace != nil }, set: { if !$0 { selectedPlace = nil } })
+      isPresented: Binding(get: { selectedPlace != nil }, set: { if !$0 { selectedPlaceID = nil } })
     ) {
       if let place = selectedPlace {
         CampusPlaceSheet(
           place: place,
           viewModel: viewModel,
           onSelectPlace: { show($0) },
-          onClose: { selectedPlace = nil }
+          onClose: { selectedPlaceID = nil }
         )
       }
     }
@@ -136,22 +126,27 @@ struct CampusExploreView: View {
 
   // MARK: - State
 
+  private var selectedPlace: CampusPlace? {
+    selectedPlaceID.flatMap(viewModel.place)
+  }
+
   /// The map's marker selection and the sheet's place are one thing.
   private var selection: Binding<String?> {
     Binding {
-      selectedPlace?.id
+      selectedPlaceID
     } set: { id in
       if let id, let place = viewModel.place(id: id) {
         show(place)
       } else {
-        selectedPlace = nil
+        withAnimation { selectedPlaceID = nil }
       }
     }
   }
 
-  /// Markers follow the chips: a category's places, or the campus landmarks.
+  /// Markers follow the chips: a category's places, or every place, the lesser ones appearing as
+  /// the map is zoomed in.
   private var mapPlaces: [CampusPlace] {
-    var places = filter.map(places(in:)) ?? viewModel.landmarks
+    var places = filter.map(places(in:)) ?? viewModel.places
     if let selectedPlace, !places.contains(selectedPlace) {
       places.append(selectedPlace)
     }
@@ -179,22 +174,15 @@ struct CampusExploreView: View {
   }
 
   private func show(_ place: CampusPlace) {
-    guard place != selectedPlace else { return }
+    guard place.id != selectedPlaceID else { return }
     closeSearch()
     withAnimation {
-      selectedPlace = place
-      position = .focused(on: place)
+      selectedPlaceID = place.id
+      camera = .focused(on: place)
     }
   }
 
   // MARK: - Pieces
-
-  /// The compass, shown once the map is turned. Map style and my-location are in the toolbar.
-  private var mapControls: some View {
-    MapCompass(scope: mapScope)
-      .padding(.top, 10)
-      .padding(.trailing, 12)
-  }
 
   private var carousel: some View {
     ScrollView(.horizontal) {
@@ -207,6 +195,11 @@ struct CampusExploreView: View {
               PlaceCarouselCard(place: place, viewModel: viewModel)
             }
             .buttonStyle(.plain)
+            // A card says whether its place is open, which only the place's details know.
+            .onScrollVisibilityChange(threshold: 0.1) { isVisible in
+              guard isVisible else { return }
+              Task { await viewModel.loadDetails(for: place) }
+            }
             .contextMenu {
               Button(
                 viewModel.isPinned(place) ? String(localized: "Unpin", bundle: .module) : String(localized: "Pin", bundle: .module),
@@ -226,14 +219,8 @@ struct CampusExploreView: View {
     .scrollIndicators(.hidden)
   }
 
-  private func toggleMapStyle() {
-    withAnimation { mapStyle = mapStyle == .standard ? .satellite : .standard }
-  }
-
   private func showMyLocation() {
-    withAnimation {
-      position = .camera(MapCamera(centerCoordinate: viewModel.currentLocation.coordinate, distance: 900))
-    }
+    camera = .location(viewModel.currentLocation.coordinate)
   }
 
   private func closeSearch() {

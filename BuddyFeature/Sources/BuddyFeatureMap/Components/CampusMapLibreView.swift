@@ -1,0 +1,453 @@
+//
+//  CampusMapLibreView.swift
+//  BuddyFeatureMap
+//
+//  Created by Soongyu Kwon on 30/12/2026.
+//
+
+import SwiftUI
+import UIKit
+import os
+import BuddyDomain
+@preconcurrency import MapLibre
+
+private let logger = Logger(subsystem: "org.sparcs.soap", category: "CampusMap")
+
+/// MapLibre's map with campus on it: the base map in the chosen style, and above it the shuttle's
+/// road and buses, the user's location and a marker for each place.
+struct CampusMapLibreView: UIViewRepresentable {
+  let tiles: CampusMapTiles
+  let style: CampusMapStyle
+  let isDark: Bool
+  let camera: CampusMapCamera
+  /// What the bars, the chips and the sheet cover.
+  let insets: UIEdgeInsets
+  let places: [CampusPlace]
+  let selectedPlaceID: String?
+  /// Shows every place at any zoom, even where markers overlap, rather than the ones that fit.
+  let showsAllPlaces: Bool
+  let currentLocation: CLLocationCoordinate2D
+  /// Empty while the shuttle isn't in focus.
+  let route: [CLLocationCoordinate2D]
+  /// Where the buses are at a moment.
+  let buses: (Date) -> [CLLocationCoordinate2D]
+  /// The tapped place, or nil for a tap on the map itself.
+  let onSelect: (String?) -> Void
+
+  func makeCoordinator() -> Coordinator {
+    Coordinator(self)
+  }
+
+  func makeUIView(context: Context) -> MLNMapView {
+    // Given a style from the start; without one, MapLibre downloads its own demo map first.
+    let map = MLNMapView(frame: .zero, styleURL: context.coordinator.nextStyleURL())
+    map.delegate = context.coordinator
+    map.automaticallyAdjustsContentInset = false
+    map.logoView.isHidden = true
+    map.minimumZoomLevel = 11
+    map.maximumZoomLevel = 20
+    map.maximumPitch = 60
+    map.compassViewPosition = .topRight
+    map.attributionButtonPosition = .bottomLeft
+    map.tintColor = .secondaryLabel
+    map.setCenter(CampusMapCamera.mainCampus, zoomLevel: 14.3, animated: false)
+
+    // Single taps pick places, once MapLibre's double tap to zoom has let them go.
+    let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.didTap(_:)))
+    for case let recognizer as UITapGestureRecognizer in map.gestureRecognizers ?? [] where recognizer.numberOfTapsRequired == 2 {
+      tap.require(toFail: recognizer)
+    }
+    map.addGestureRecognizer(tap)
+    return map
+  }
+
+  func updateUIView(_ map: MLNMapView, context: Context) {
+    context.coordinator.update(to: self, on: map)
+  }
+
+  static func dismantleUIView(_ map: MLNMapView, coordinator: Coordinator) {
+    coordinator.stop()
+  }
+
+  @MainActor
+  final class Coordinator: NSObject, @preconcurrency MLNMapViewDelegate {
+    private enum ID {
+      static let places = "buddy-places"
+      static let placeDots = "buddy-place-dots"
+      static let selectedPlace = "buddy-selected-place"
+      static let location = "buddy-location"
+      static let locationHalo = "buddy-location-halo"
+      static let route = "buddy-route"
+      static let routeCasing = "buddy-route-casing"
+      static let buses = "buddy-buses"
+    }
+
+    /// From here on every place has its marker, whatever its priority. A whole number, because
+    /// MapLibre lays symbols out once per zoom level.
+    private static let everyPlaceZoom = 17
+    /// From here on a place without room for its marker is a dot. Further out they'd be confetti.
+    private static let dotZoom: Float = 15
+
+    private struct StyleRequest: Equatable {
+      let style: CampusMapStyle
+      let isDark: Bool
+      let tiles: CampusMapTiles
+    }
+
+    private var content: CampusMapLibreView
+    private var styleRequest: StyleRequest?
+    private var bounds: CampusMapTiles.Bounds?
+    private var camera: CampusMapCamera?
+    private var busUpdates: Task<Void, Never>?
+
+    init(_ content: CampusMapLibreView) {
+      self.content = content
+    }
+
+    func stop() {
+      busUpdates?.cancel()
+    }
+
+    // MARK: - Updates
+
+    func update(to content: CampusMapLibreView, on map: MLNMapView) {
+      let previous = self.content
+      self.content = content
+
+      layOutOrnaments(on: map)
+      if bounds != content.tiles.bounds {
+        bounds = content.tiles.bounds
+        map.maximumScreenBounds = MLNCoordinateBounds(
+          sw: CLLocationCoordinate2D(latitude: content.tiles.bounds.south, longitude: content.tiles.bounds.west),
+          ne: CLLocationCoordinate2D(latitude: content.tiles.bounds.north, longitude: content.tiles.bounds.east)
+        )
+      }
+      if let url = nextStyleURL() { map.styleURL = url }
+
+      // A style that is still loading gets everything in `didFinishLoading`.
+      if let style = map.style, style.source(withIdentifier: ID.places) != nil {
+        if previous.places != content.places { showPlaces(in: style) }
+        if previous.selectedPlaceID != content.selectedPlaceID || previous.showsAllPlaces != content.showsAllPlaces {
+          showSelection(in: style)
+        }
+        if previous.currentLocation.latitude != content.currentLocation.latitude
+          || previous.currentLocation.longitude != content.currentLocation.longitude {
+          showLocation(in: style)
+        }
+        if !previous.route.elementsEqual(content.route, by: { $0.latitude == $1.latitude && $0.longitude == $1.longitude }) {
+          showRoute(in: style)
+        }
+      }
+
+      followCamera(on: map)
+    }
+
+    private func followCamera(on map: MLNMapView) {
+      // Nothing fits a view without a size; by the time the style has loaded it has one.
+      guard camera != content.camera, !map.bounds.isEmpty else { return }
+      // The first one opens on campus; there is nowhere to travel from.
+      move(map, to: content.camera.target, animated: camera != nil)
+      camera = content.camera
+    }
+
+    /// The file of the style to show, or nil while it is the one already showing.
+    func nextStyleURL() -> URL? {
+      let next = StyleRequest(style: content.style, isDark: content.isDark, tiles: content.tiles)
+      guard next != styleRequest else { return nil }
+      do {
+        let url = try next.style.fileURL(isDark: next.isDark, tiles: next.tiles)
+        styleRequest = next
+        return url
+      } catch {
+        logger.error("Map style unavailable: \(error.localizedDescription, privacy: .public)")
+        return nil
+      }
+    }
+
+    private func layOutOrnaments(on map: MLNMapView) {
+      // MapLibre starts from the view's own safe area, which knows the bars but not the chips,
+      // the cards or the sheet.
+      let top = max(content.insets.top - map.safeAreaInsets.top, 0) + 8
+      let bottom = max(content.insets.bottom - map.safeAreaInsets.bottom, 0) + 4
+      let leading = max(content.insets.left - map.safeAreaInsets.left, 0) + 12
+      map.compassViewMargins = CGPoint(x: 12, y: top)
+      map.attributionButtonMargins = CGPoint(x: leading, y: bottom)
+    }
+
+    private func move(_ map: MLNMapView, to target: CampusMapCamera.Target, animated: Bool) {
+      let camera: MLNMapCamera
+      switch target {
+      case .campus:
+        camera = fitting(Self.mainCampus, on: map)
+      case .fitting(let coordinates):
+        let latitudes = coordinates.map(\.latitude), longitudes = coordinates.map(\.longitude)
+        camera = fitting(
+          MLNCoordinateBounds(
+            sw: CLLocationCoordinate2D(latitude: latitudes.min() ?? 0, longitude: longitudes.min() ?? 0),
+            ne: CLLocationCoordinate2D(latitude: latitudes.max() ?? 0, longitude: longitudes.max() ?? 0)
+          ),
+          margin: 36,
+          on: map
+        )
+      case .point(let coordinate, let zoom):
+        camera = MLNMapCamera(
+          lookingAtCenter: coordinate,
+          // Never back out from a closer look, which would take markers away.
+          altitude: MLNAltitudeForZoomLevel(max(zoom, map.zoomLevel), 0, coordinate.latitude, map.bounds.size),
+          pitch: 0,
+          heading: 0
+        )
+        map.setCamera(
+          camera,
+          withDuration: animated ? 0.6 : 0,
+          animationTimingFunction: CAMediaTimingFunction(name: .easeInEaseOut),
+          edgePadding: content.insets
+        )
+        return
+      }
+      // A camera that fits something has already made room for the insets.
+      map.setCamera(
+        camera,
+        withDuration: animated ? 0.6 : 0,
+        animationTimingFunction: CAMediaTimingFunction(name: .easeInEaseOut)
+      )
+    }
+
+    private static let mainCampus = MLNCoordinateBounds(
+      sw: CLLocationCoordinate2D(latitude: 36.3648, longitude: 127.3558),
+      ne: CLLocationCoordinate2D(latitude: 36.3758, longitude: 127.3678)
+    )
+
+    private func fitting(_ bounds: MLNCoordinateBounds, margin: CGFloat = 0, on map: MLNMapView) -> MLNMapCamera {
+      let level = MLNMapCamera(lookingAtCenter: map.centerCoordinate, altitude: map.camera.altitude, pitch: 0, heading: 0)
+      var padding = content.insets
+      padding.top += margin
+      padding.bottom += margin
+      padding.left += margin
+      padding.right += margin
+      return map.camera(level, fitting: bounds, edgePadding: padding)
+    }
+
+    // MARK: - Layers
+
+    /// A style starts without any of this, so it is added again each time one loads.
+    func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+      for category in CampusPlaceCategory.allCases {
+        style.setImage(PlaceMarkerImage.disc(for: category, isDark: content.isDark), forName: PlaceMarkerImage.name(for: category))
+        style.setImage(PlaceMarkerImage.balloon(for: category, isDark: content.isDark), forName: PlaceMarkerImage.name(for: category, isSelected: true))
+      }
+      addRouteLayers(to: style)
+      addPlaceLayers(to: style)
+      addLocationLayers(to: style)
+      showPlaces(in: style)
+      showSelection(in: style)
+      showLocation(in: style)
+      showRoute(in: style)
+      followCamera(on: mapView)
+    }
+
+    func mapViewDidFailLoadingMap(_ mapView: MLNMapView, withError error: any Error) {
+      logger.error("Map failed to load: \(error.localizedDescription, privacy: .public)")
+    }
+
+    private func addPlaceLayers(to style: MLNStyle) {
+      let source = MLNShapeSource(identifier: ID.places, shape: nil)
+      style.addSource(source)
+
+      let halo = content.isDark ? UIColor(red: 0.11, green: 0.13, blue: 0.17, alpha: 0.95) : UIColor.white
+
+      // Under the markers, so it shows only the places whose marker found no room.
+      let dots = MLNCircleStyleLayer(identifier: ID.placeDots, source: source)
+      dots.minimumZoomLevel = Self.dotZoom
+      dots.circleRadius = NSExpression(forConstantValue: 2.5)
+      dots.circleColor = NSExpression(mglJSONObject: ["to-color", ["get", "color"]])
+      dots.circleStrokeColor = NSExpression(forConstantValue: halo)
+      dots.circleStrokeWidth = NSExpression(forConstantValue: 0.75)
+      style.addLayer(dots)
+
+      func layer(_ identifier: String) -> MLNSymbolStyleLayer {
+        let layer = MLNSymbolStyleLayer(identifier: identifier, source: source)
+        layer.textFontNames = NSExpression(forConstantValue: [content.style.labelFontName])
+        layer.textColor = NSExpression(mglJSONObject: ["to-color", ["get", content.isDark ? "darkLabelColor" : "labelColor"]])
+        layer.textHaloColor = NSExpression(forConstantValue: halo)
+        layer.textHaloWidth = NSExpression(forConstantValue: 1.3)
+        layer.maximumTextWidth = NSExpression(forConstantValue: 8)
+        return layer
+      }
+
+      let places = layer(ID.places)
+      places.iconImageName = NSExpression(forKeyPath: "icon")
+      places.text = NSExpression(forKeyPath: "label")
+      places.textFontSize = NSExpression(forConstantValue: 12)
+      // Beside the marker where there is room, else under or over it.
+      places.textVariableAnchor = NSExpression(forConstantValue: ["left", "right", "top", "bottom"])
+      places.textRadialOffset = NSExpression(forConstantValue: 1.05)
+      places.textJustification = NSExpression(forConstantValue: "auto")
+      // A marker stays where its name doesn't fit.
+      places.textOptional = NSExpression(forConstantValue: true)
+      places.symbolSortKey = NSExpression(forKeyPath: "priority")
+      style.addLayer(places)
+
+      let selected = layer(ID.selectedPlace)
+      selected.iconImageName = NSExpression(forKeyPath: "selectedIcon")
+      selected.text = NSExpression(forKeyPath: "name")
+      selected.textAnchor = NSExpression(forConstantValue: "top")
+      // Plain black or white, which sets it apart from the names around it.
+      selected.textColor = NSExpression(forConstantValue: content.isDark ? UIColor.white : UIColor(white: 0.12, alpha: 1))
+      selected.textHaloColor = NSExpression(forConstantValue: content.isDark ? UIColor.black : UIColor.white)
+      selected.iconAnchor = NSExpression(forConstantValue: "bottom")
+      selected.iconOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: PlaceMarkerImage.balloonBottomMargin)))
+      selected.iconAllowsOverlap = NSExpression(forConstantValue: true)
+      selected.iconIgnoresPlacement = NSExpression(forConstantValue: true)
+      selected.textAllowsOverlap = NSExpression(forConstantValue: true)
+      selected.textFontSize = NSExpression(forConstantValue: 13)
+      selected.textOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: 0.55)))
+      style.addLayer(selected)
+    }
+
+    private func showPlaces(in style: MLNStyle) {
+      let features = content.places.map { place in
+        let feature = MLNPointFeature()
+        feature.coordinate = place.coordinate
+        feature.attributes = [
+          "id": place.id,
+          "name": place.displayName.drawableOnMap,
+          // The P says it all; dozens of car parks share one name.
+          "label": place.category == .parking ? "" : place.displayName.drawableOnMap,
+          "color": place.category.palette.marker.cssColor,
+          "labelColor": place.category.palette.label.cssColor,
+          "darkLabelColor": place.category.palette.darkLabel.cssColor,
+          "icon": PlaceMarkerImage.name(for: place.category),
+          "selectedIcon": PlaceMarkerImage.name(for: place.category, isSelected: true),
+          "priority": place.priority
+        ]
+        return feature
+      }
+      (style.source(withIdentifier: ID.places) as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: features)
+    }
+
+    private func showSelection(in style: MLNStyle) {
+      let id = content.selectedPlaceID ?? ""
+      if let places = style.layer(withIdentifier: ID.places) as? MLNSymbolStyleLayer {
+        places.predicate = NSPredicate(format: "id != %@", id)
+        // Zoomed out, the more important places win the room there is. Close up nothing is left
+        // out, not even the restaurants a few metres apart in one building.
+        places.iconAllowsOverlap = content.showsAllPlaces
+          ? NSExpression(forConstantValue: true)
+          : NSExpression(mglJSONObject: ["step", ["zoom"], false, Self.everyPlaceZoom, true])
+      }
+      (style.layer(withIdentifier: ID.placeDots) as? MLNCircleStyleLayer)?.predicate = NSPredicate(format: "id != %@", id)
+      (style.layer(withIdentifier: ID.selectedPlace) as? MLNSymbolStyleLayer)?.predicate = NSPredicate(format: "id == %@", id)
+    }
+
+    /// The blue dot, drawn by hand because the mock location isn't the device's.
+    private func addLocationLayers(to style: MLNStyle) {
+      let source = MLNShapeSource(identifier: ID.location, shape: nil)
+      style.addSource(source)
+
+      let halo = MLNCircleStyleLayer(identifier: ID.locationHalo, source: source)
+      halo.circleRadius = NSExpression(forConstantValue: 22)
+      halo.circleColor = NSExpression(forConstantValue: UIColor.systemBlue.withAlphaComponent(0.18))
+      style.addLayer(halo)
+
+      let dot = MLNCircleStyleLayer(identifier: ID.location, source: source)
+      dot.circleRadius = NSExpression(forConstantValue: 7)
+      dot.circleColor = NSExpression(forConstantValue: UIColor.systemBlue)
+      dot.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
+      dot.circleStrokeWidth = NSExpression(forConstantValue: 3)
+      style.addLayer(dot)
+    }
+
+    private func showLocation(in style: MLNStyle) {
+      let point = MLNPointFeature()
+      point.coordinate = content.currentLocation
+      (style.source(withIdentifier: ID.location) as? MLNShapeSource)?.shape = point
+    }
+
+    private func addRouteLayers(to style: MLNStyle) {
+      let source = MLNShapeSource(identifier: ID.route, shape: nil)
+      style.addSource(source)
+      // A white casing under the line, as Apple Maps draws transit lines, so it holds up over roads.
+      for (identifier, color, width) in [(ID.routeCasing, UIColor.white, 8), (ID.route, UIColor.systemBlue, 5)] {
+        let line = MLNLineStyleLayer(identifier: identifier, source: source)
+        line.lineColor = NSExpression(forConstantValue: color)
+        line.lineWidth = NSExpression(forConstantValue: width)
+        line.lineCap = NSExpression(forConstantValue: "round")
+        line.lineJoin = NSExpression(forConstantValue: "round")
+        style.addLayer(line)
+      }
+
+      let buses = MLNShapeSource(identifier: ID.buses, shape: nil)
+      style.addSource(buses)
+      let layer = MLNSymbolStyleLayer(identifier: ID.buses, source: buses)
+      layer.iconImageName = NSExpression(forConstantValue: PlaceMarkerImage.name(for: .olevStop))
+      layer.iconAllowsOverlap = NSExpression(forConstantValue: true)
+      layer.iconIgnoresPlacement = NSExpression(forConstantValue: true)
+      style.addLayer(layer)
+    }
+
+    private func showRoute(in style: MLNStyle) {
+      var coordinates = content.route
+      (style.source(withIdentifier: ID.route) as? MLNShapeSource)?.shape = coordinates.isEmpty
+        ? nil
+        : MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
+
+      busUpdates?.cancel()
+      guard let buses = style.source(withIdentifier: ID.buses) as? MLNShapeSource else { return }
+      guard !coordinates.isEmpty else {
+        buses.shape = nil
+        return
+      }
+      busUpdates = Task { [weak self, weak buses] in
+        while !Task.isCancelled, let self, let buses {
+          buses.shape = MLNShapeCollectionFeature(shapes: self.content.buses(.now).map { coordinate in
+            let bus = MLNPointFeature()
+            bus.coordinate = coordinate
+            return bus
+          })
+          try? await Task.sleep(for: .seconds(1))
+        }
+      }
+    }
+
+    // MARK: - Taps
+
+    /// Picks the place nearest the tap, within a finger's width.
+    @objc func didTap(_ tap: UITapGestureRecognizer) {
+      guard tap.state == .ended, let map = tap.view as? MLNMapView else { return }
+      let point = tap.location(in: map)
+      let area = CGRect(x: point.x - 22, y: point.y - 22, width: 44, height: 44)
+      let nearest = map.visibleFeatures(in: area, styleLayerIdentifiers: [ID.places, ID.placeDots, ID.selectedPlace])
+        .min { distance(from: point, to: $0, on: map) < distance(from: point, to: $1, on: map) }
+      content.onSelect(nearest?.attribute(forKey: "id") as? String)
+    }
+
+    private func distance(from point: CGPoint, to feature: any MLNFeature, on map: MLNMapView) -> CGFloat {
+      let position = map.convert(feature.coordinate, toPointTo: map)
+      return hypot(position.x - point.x, position.y - point.y)
+    }
+  }
+}
+
+private extension UIColor {
+  /// As a style expression reads a colour.
+  var cssColor: String {
+    var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+    getRed(&red, green: &green, blue: &blue, alpha: nil)
+    return "rgb(\(Int((red * 255).rounded())), \(Int((green * 255).rounded())), \(Int((blue * 255).rounded())))"
+  }
+}
+
+private extension String {
+  /// Without the characters the map has no glyphs for: one of them would keep every name near it
+  /// from being drawn. Latin letters and punctuation are bundled with the styles, and Hangul,
+  /// kana and Chinese characters come from the system font.
+  var drawableOnMap: String {
+    String(String.UnicodeScalarView(unicodeScalars.filter { scalar in
+      switch scalar.value {
+      case ..<0x200, 0x2000..<0x2100, 0x3000..<0xA000, 0xAC00..<0xD7A4: true
+      default: false
+      }
+    }))
+  }
+}

@@ -10,6 +10,7 @@ import BuddyDomain
 
 public struct CampusMapView: View {
   @State private var viewModel: CampusMapViewModelProtocol
+  @Environment(\.scenePhase) private var scenePhase
 
   public init(_ viewModel: CampusMapViewModelProtocol = CampusMapViewModel()) {
     self._viewModel = State(initialValue: viewModel)
@@ -22,30 +23,41 @@ public struct CampusMapView: View {
         ProgressView()
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       case .loaded:
-        CampusExploreView(viewModel: viewModel)
+        if let tiles = viewModel.tiles {
+          CampusExploreView(viewModel: viewModel, tiles: tiles)
+        }
       case .error(let message):
-        ContentUnavailableView(
-          String(localized: "Map Unavailable", bundle: .module),
-          systemImage: "map",
-          description: Text(message)
-        )
+        ContentUnavailableView {
+          Label(String(localized: "Map Unavailable", bundle: .module), systemImage: "map")
+        } description: {
+          Text(message)
+        } actions: {
+          Button(String(localized: "Try Again", bundle: .module)) {
+            Task { await viewModel.fetchPlaces() }
+          }
+        }
       }
     }
     .scrollEdgeEffectStyle(.soft, for: .top)
     .task {
-      guard viewModel.state == .loading else { return }
-      await viewModel.fetchPlaces()
+      if viewModel.state == .loading {
+        await viewModel.fetchPlaces()
+      } else {
+        await viewModel.refreshIfNeeded()
+      }
+      // Today's menus change at midnight, even with the map left open.
+      for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged).map({ _ in () }) {
+        await viewModel.refreshIfNeeded()
+      }
+    }
+    .onChange(of: scenePhase) { _, phase in
+      guard phase == .active else { return }
+      Task { await viewModel.refreshIfNeeded() }
     }
   }
 }
 
 // MARK: - Previews
-
-#Preview("Map") {
-  NavigationStack {
-    CampusMapView()
-  }
-}
 
 #Preview("Place Card") {
   let viewModel = CampusMapViewModel()

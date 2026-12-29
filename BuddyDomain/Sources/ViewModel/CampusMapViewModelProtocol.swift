@@ -10,6 +10,8 @@ import SwiftUI
 @MainActor
 public protocol CampusMapViewModelProtocol: Observable {
   var state: CampusMapViewState { get }
+  /// Set once `state` is `.loaded`.
+  var tiles: CampusMapTiles? { get }
   var places: [CampusPlace] { get }
   var olevTimetable: OLEVTimetable { get }
   /// Pinned place IDs, in the order they were pinned.
@@ -17,7 +19,12 @@ public protocol CampusMapViewModelProtocol: Observable {
   var currentLatitude: Double { get }
   var currentLongitude: Double { get }
 
+  /// Loads the map and everything on it.
   func fetchPlaces() async
+  /// Loads it again behind the map on screen, if it has been a while or the day has changed.
+  func refreshIfNeeded() async
+  /// Fills in what only a place's own page says, such as its opening hours. Asks once per place.
+  func loadDetails(for place: CampusPlace) async
   func togglePin(_ place: CampusPlace)
   func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu?
   func restaurantMenu(for place: CampusPlace) -> RestaurantMenu?

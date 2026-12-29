@@ -79,12 +79,6 @@ extension CampusMapViewModelProtocol {
       }
   }
 
-  /// What the map shows before any filter or search: everything except the shops and restaurants
-  /// inside buildings, which the building's own marker stands for until the user narrows down.
-  var landmarks: [CampusPlace] {
-    places.filter { $0.buildingCode == nil }
-  }
-
   var olevStops: [CampusPlace] {
     olevTimetable.stops.compactMap { place(id: $0.placeID) }
   }

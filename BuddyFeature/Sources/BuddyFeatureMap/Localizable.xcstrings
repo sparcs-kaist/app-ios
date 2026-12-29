@@ -1249,6 +1249,16 @@
         }
       }
     },
+    "Try Again" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 시도"
+          }
+        }
+      }
+    },
     "Unpin" : {
       "localizations" : {
         "ko" : {

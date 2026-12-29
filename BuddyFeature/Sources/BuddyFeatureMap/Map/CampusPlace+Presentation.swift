@@ -39,10 +39,6 @@ extension CampusPlace {
     return floor
   }
 
-  var marker: some MapContent {
-    Marker(displayName, systemImage: category.symbolName, coordinate: coordinate)
-  }
-
   /// What the share sheet sends: the name and an Apple Maps link to the spot.
   var shareText: String {
     "\(displayName) — https://maps.apple.com/?ll=\(latitude),\(longitude)&q=\(name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")"

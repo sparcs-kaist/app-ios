@@ -25,6 +25,8 @@
 	<array>
 		<string>instagram-stories</string>
 	</array>
+	<key>MLNIdeographicFontFamilyName</key>
+	<string>AppleSDGothicNeo-SemiBold</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Buddy uses Bluetooth to find friends next to you while Add Friends is open.</string>
 	<key>TaxiBaseURL</key>

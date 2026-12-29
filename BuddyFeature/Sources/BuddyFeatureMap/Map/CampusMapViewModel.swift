@@ -8,29 +8,129 @@
 import Foundation
 import Observation
 import BuddyDomain
+import Factory
+import os
 
-/// Serves the map from mock data until the locations API lands; nothing here talks to a server.
+private let logger = Logger(subsystem: "org.sparcs.soap", category: "CampusMap")
+
+/// The map, its places, the shuttle and the menus come from Buddy's backend. Two things don't yet:
+/// reviews, which last until the app quits until there is an API for them, and the user's location.
 @MainActor
 @Observable
 public final class CampusMapViewModel: CampusMapViewModelProtocol {
   // MARK: - Properties
   public var state: CampusMapViewState = .loading
+  public var tiles: CampusMapTiles?
   public var places: [CampusPlace] = []
-  public var olevTimetable: OLEVTimetable = .mock
-  public var pinnedPlaceIDs: [String] = ["N11", "OV3", "wellchai", "tom-n-toms"]
+  public var olevTimetable: OLEVTimetable = .empty
+  public var pinnedPlaceIDs: [String] = UserDefaults.standard.stringArray(forKey: pinnedPlacesKey) ?? [] {
+    didSet { UserDefaults.standard.set(pinnedPlaceIDs, forKey: Self.pinnedPlacesKey) }
+  }
   public let currentLatitude: Double = CampusPlace.mockCurrentLatitude
   public let currentLongitude: Double = CampusPlace.mockCurrentLongitude
 
-  @ObservationIgnored private let cafeteriaMenus = CafeteriaMenu.mockList
-  @ObservationIgnored private let restaurantMenus = RestaurantMenu.mockList
-  private var reviewsByPlaceID = Dictionary(grouping: PlaceReview.mockList, by: \.placeID)
+  private var cafeteriaMenus: [CafeteriaMenu] = []
+  private var restaurantMenus: [RestaurantMenu] = []
+  private var reviewsByPlaceID: [String: [PlaceReview]] = [:]
+
+  private static let pinnedPlacesKey = "map.pinnedPlaces"
+  /// Places whose details are here or on their way.
+  @ObservationIgnored private var detailedPlaceIDs: Set<String> = []
+  /// The details seen so far, which a refreshed list of places comes without.
+  @ObservationIgnored private var details: [String: CampusPlaceDetails] = [:]
+  @ObservationIgnored private var isFetching = false
+  /// When everything last arrived, or nil if something didn't.
+  @ObservationIgnored private var lastFetch: Date?
+  private static let refreshInterval: TimeInterval = 30 * 60
+
+  @ObservationIgnored @Injected(\.campusMapRepository) private var campusMapRepository: CampusMapRepositoryProtocol?
 
   public init() {}
 
   // MARK: - Functions
   public func fetchPlaces() async {
-    places = CampusPlace.mockList
-    state = .loaded
+    guard !isFetching else { return }
+    state = .loading
+    do {
+      try await load()
+      state = .loaded
+    } catch {
+      // Left before it loaded: still to be loaded, rather than failed.
+      guard !Task.isCancelled else { return }
+      logger.error("Map unavailable: \(error.localizedDescription, privacy: .public)")
+      state = .error(message: error.localizedDescription)
+      return
+    }
+    await loadExtras()
+  }
+
+  public func refreshIfNeeded() async {
+    guard state == .loaded, !isFetching else { return }
+    if let lastFetch, Calendar.current.isDateInToday(lastFetch), -lastFetch.timeIntervalSinceNow < Self.refreshInterval { return }
+    do {
+      try await load()
+    } catch {
+      // What is on screen is still worth showing.
+      logger.error("Map not refreshed: \(error.localizedDescription, privacy: .public)")
+      return
+    }
+    await loadExtras()
+  }
+
+  /// What the map can't do without.
+  private func load() async throws {
+    guard let campusMapRepository else { throw CocoaError(.featureUnsupported) }
+    isFetching = true
+    defer { isFetching = false }
+    async let tiles = campusMapRepository.fetchTiles()
+    async let places = campusMapRepository.fetchPlaces()
+    let (newTiles, newPlaces) = try await (tiles, places)
+    if self.tiles != newTiles { self.tiles = newTiles }
+    // The place on screen keeps its details; any place opened from now on is asked for again.
+    self.places = newPlaces.map { place in details[place.id].map(place.adding) ?? place }
+    detailedPlaceIDs = []
+  }
+
+  /// The map is worth showing without these.
+  private func loadExtras() async {
+    guard let campusMapRepository else { return }
+    isFetching = true
+    defer { isFetching = false }
+    async let timetable = campusMapRepository.fetchOLEVTimetable(places: places)
+    async let menus = campusMapRepository.fetchCafeteriaMenus(for: places)
+    var isComplete = true
+    do {
+      olevTimetable = try await timetable ?? .empty
+    } catch {
+      isComplete = false
+      logger.error("Shuttle timetable unavailable: \(error.localizedDescription, privacy: .public)")
+    }
+    do {
+      cafeteriaMenus = try await menus
+    } catch {
+      isComplete = false
+      logger.error("Cafeteria menus unavailable: \(error.localizedDescription, privacy: .public)")
+    }
+    // With something missing, such as offline, the next return to the map tries again.
+    lastFetch = isComplete ? .now : nil
+  }
+
+  public func loadDetails(for place: CampusPlace) async {
+    guard let campusMapRepository, detailedPlaceIDs.insert(place.id).inserted else { return }
+    do {
+      let details = try await campusMapRepository.fetchPlaceDetails(id: place.id)
+      self.details[place.id] = details
+      guard let index = places.firstIndex(where: { $0.id == place.id }) else { return }
+      places[index] = places[index].adding(details)
+      if let menu = details.menu {
+        restaurantMenus.removeAll { $0.placeID == place.id }
+        restaurantMenus.append(menu)
+      }
+    } catch {
+      // Asked again the next time the place is shown.
+      detailedPlaceIDs.remove(place.id)
+      logger.error("Place details unavailable: \(error.localizedDescription, privacy: .public)")
+    }
   }
 
   public func togglePin(_ place: CampusPlace) {
@@ -42,7 +142,8 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   }
 
   public func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu? {
-    cafeteriaMenus.first { $0.placeID == place.id }
+    // A menu is for its day only; yesterday's is worse than none.
+    cafeteriaMenus.first { $0.placeID == place.id && Calendar.current.isDateInToday($0.date) }
   }
 
   public func restaurantMenu(for place: CampusPlace) -> RestaurantMenu? {

@@ -5,118 +5,49 @@
 //  Created by Soongyu Kwon on 30/10/2026.
 //
 
+import CoreLocation
 import SwiftUI
-import MapKit
+import UIKit
 import BuddyDomain
-
-extension MapCameraPosition {
-  /// The whole main campus, Main Gate to the north dorms.
-  static var kaist: MapCameraPosition {
-    .region(
-      MKCoordinateRegion(
-        center: CLLocationCoordinate2D(latitude: 36.3701, longitude: 127.3618),
-        span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)
-      )
-    )
-  }
-
-  static func focused(on place: CampusPlace, distance: CLLocationDistance = 700) -> MapCameraPosition {
-    .camera(MapCamera(centerCoordinate: place.coordinate, distance: distance))
-  }
-
-  /// Frames every one of `places`, with room around the outermost markers.
-  static func fitting(_ places: [CampusPlace]) -> MapCameraPosition {
-    guard let first = places.first else { return .kaist }
-    let rect = places.reduce(MKMapRect.null) { rect, place in
-      rect.union(MKMapRect(origin: MKMapPoint(place.coordinate), size: MKMapSize(width: 0, height: 0)))
-    }
-    let margin = MKMapPointsPerMeterAtLatitude(first.latitude) * 150
-    return .rect(rect.insetBy(dx: -margin, dy: -margin))
-  }
-}
-
-enum CampusMapStyle {
-  case standard
-  case satellite
-
-  var mapStyle: MapStyle {
-    switch self {
-    case .standard: .standard(elevation: .realistic, pointsOfInterest: .excludingAll)
-    case .satellite: .hybrid(elevation: .realistic, pointsOfInterest: .excludingAll)
-    }
-  }
-}
-
-extension MapCameraBounds {
-  /// Keeps the camera on campus: there is nothing to show beyond it.
-  static var kaist: MapCameraBounds {
-    MapCameraBounds(
-      centerCoordinateBounds: MKCoordinateRegion(
-        center: CLLocationCoordinate2D(latitude: 36.3701, longitude: 127.3618),
-        span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
-      ),
-      maximumDistance: 5000
-    )
-  }
-}
 
 /// The campus map: a marker per place, the OLEV route with its buses when OLEV is in focus, and a
 /// stand-in for the user's location.
 struct CampusMapContent: View {
   let viewModel: CampusMapViewModelProtocol
+  let tiles: CampusMapTiles
   let places: [CampusPlace]
-  @Binding var position: MapCameraPosition
+  let camera: CampusMapCamera
   @Binding var selection: String?
   /// Draws the OLEV route and its buses; only while OLEV is in focus, so it doesn't clutter the map.
   var showsOLEVRoute: Bool = false
-  var interactionModes: MapInteractionModes = .all
-  var style: CampusMapStyle = .standard
-  /// Set when the host places the compass itself, beside its own controls.
-  var scope: Namespace.ID?
+  /// Shows every one of `places`, even where markers overlap.
+  var showsAllPlaces: Bool = false
+
+  @AppStorage(CampusMapStyle.storageKey) private var style: CampusMapStyle = .standard
+  @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
-    TimelineView(.periodic(from: .now, by: 10)) { context in
-      Map(position: $position, bounds: .kaist, interactionModes: interactionModes, selection: $selection, scope: scope) {
-        if showsOLEVRoute {
-          let route = routeCoordinates
-          // A white casing under the line, as Apple Maps draws transit lines, so it holds up over roads.
-          MapPolyline(coordinates: route)
-            .stroke(.white, style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
-          MapPolyline(coordinates: route)
-            .stroke(Color.blue, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-
-          ForEach(viewModel.olevTimetable.buses(at: context.date)) { bus in
-            Annotation(String(localized: "OLEV", bundle: .module), coordinate: coordinate(of: bus), anchor: .center) {
-              Image(systemName: "bus.fill")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 24, height: 24)
-                .background(Color.blue.gradient, in: .circle)
-                .overlay(Circle().stroke(.white, lineWidth: 2))
-                .shadow(radius: 2, y: 1)
-            }
-            .annotationTitles(.hidden)
-          }
-        }
-
-        Annotation(String(localized: "My Location", bundle: .module), coordinate: viewModel.currentLocation.coordinate, anchor: .center) {
-          CurrentLocationDot()
-        }
-        .annotationTitles(.hidden)
-
-        ForEach(places) { place in
-          place.marker
-            .tint(place.category.tint)
-            .tag(place.id)
-        }
-      }
-      .mapStyle(style.mapStyle)
-      .mapControls {
-        if scope == nil {
-          MapCompass()
-        }
-        MapScaleView()
-      }
+    GeometryReader { proxy in
+      CampusMapLibreView(
+        tiles: tiles,
+        style: style,
+        isDark: colorScheme == .dark,
+        camera: camera,
+        insets: UIEdgeInsets(
+          top: proxy.safeAreaInsets.top,
+          left: proxy.safeAreaInsets.leading,
+          bottom: proxy.safeAreaInsets.bottom,
+          right: proxy.safeAreaInsets.trailing
+        ),
+        places: places,
+        selectedPlaceID: selection,
+        showsAllPlaces: showsAllPlaces,
+        currentLocation: viewModel.currentLocation.coordinate,
+        route: showsOLEVRoute ? routeCoordinates : [],
+        buses: { date in viewModel.olevTimetable.buses(at: date).map(coordinate) },
+        onSelect: { selection = $0 }
+      )
+      .ignoresSafeArea()
     }
   }
 
@@ -199,17 +130,5 @@ private extension Array where Element == CLLocationCoordinate2D {
       }
     }
     return rounded + rounded.prefix(1)
-  }
-}
-
-/// The blue dot, drawn by hand because the mock location isn't the device's.
-struct CurrentLocationDot: View {
-  var body: some View {
-    Circle()
-      .fill(Color.blue)
-      .frame(width: 16, height: 16)
-      .overlay(Circle().stroke(.white, lineWidth: 3))
-      .background(Circle().fill(Color.blue.opacity(0.18)).frame(width: 44, height: 44))
-      .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
   }
 }
