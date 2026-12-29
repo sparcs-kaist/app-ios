@@ -4,6 +4,38 @@
     "" : {
 
     },
+    "%@ Board at %@" : {
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ Board at %2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@에서 승차"
+          }
+        }
+      }
+    },
+    "%@ Get off at %@" : {
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ Get off at %2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@에서 하차"
+          }
+        }
+      }
+    },
     "· then %@" : {
       "localizations" : {
         "ko" : {
@@ -195,6 +227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "화면 모드"
+          }
+        }
+      }
+    },
+    "Arrive at %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 도착"
           }
         }
       }
@@ -439,6 +481,16 @@
         }
       }
     },
+    "Destination" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도착"
+          }
+        }
+      }
+    },
     "Details" : {
       "localizations" : {
         "ko" : {
@@ -475,6 +527,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "길찾기"
+          }
+        }
+      }
+    },
+    "Directions Unavailable" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "길찾기를 사용할 수 없음"
           }
         }
       }
@@ -617,6 +679,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "방금 출발"
+          }
+        }
+      }
+    },
+    "Leave by %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@까지 출발"
           }
         }
       }
@@ -792,12 +864,32 @@
         }
       }
     },
+    "No OLEV for this trip" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 경로에 탈 수 있는 OLEV가 없음"
+          }
+        }
+      }
+    },
     "No ratings yet. Be the first to share what you think." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "아직 평가가 없습니다. 첫 번째 평가를 남겨 보세요."
+          }
+        }
+      }
+    },
+    "No route found" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "경로를 찾을 수 없음"
           }
         }
       }
@@ -1209,6 +1301,16 @@
         }
       }
     },
+    "Start" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출발"
+          }
+        }
+      }
+    },
     "Stops" : {
       "localizations" : {
         "ko" : {
@@ -1245,6 +1347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "학습"
+          }
+        }
+      }
+    },
+    "Swap Start and Destination" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출발과 도착 바꾸기"
           }
         }
       }
@@ -1299,6 +1411,16 @@
         }
       }
     },
+    "Travel Mode" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이동 수단"
+          }
+        }
+      }
+    },
     "Try Again" : {
       "localizations" : {
         "ko" : {
@@ -1325,6 +1447,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "추천"
+          }
+        }
+      }
+    },
+    "Walk" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도보"
+          }
+        }
+      }
+    },
+    "Walk %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도보 %@"
           }
         }
       }
