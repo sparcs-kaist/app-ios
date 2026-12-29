@@ -213,6 +213,11 @@ public struct SettingsView: View {
       } label: {
         SettingsLabel(String(localized: "Acknowledgements", bundle: .module), systemImage: "heart.fill", color: .pink)
       }
+      NavigationLink {
+        LicencesView()
+      } label: {
+        SettingsLabel(String(localized: "Open-Source Licences", bundle: .module), systemImage: "chevron.left.forwardslash.chevron.right", color: .indigo)
+      }
     }
     .foregroundStyle(.primary)
   }

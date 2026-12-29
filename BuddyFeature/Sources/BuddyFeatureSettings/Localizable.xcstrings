@@ -76,6 +76,16 @@
         }
       }
     },
+    "Libraries" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라이브러리"
+          }
+        }
+      }
+    },
     "Map" : {
       "localizations" : {
         "ko" : {
@@ -92,6 +102,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "지도 스타일"
+          }
+        }
+      }
+    },
+    "Map Styles and Fonts" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지도 스타일 및 글꼴"
           }
         }
       }
@@ -140,6 +160,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "알림이 꺼져 있음"
+          }
+        }
+      }
+    },
+    "Open-Source Licences" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오픈소스 라이선스"
           }
         }
       }

@@ -99,6 +99,10 @@ let package = Package(
 							name: "ChannelIOSDK",
 							package: "channel-talk-ios-framework"
 						),
+          ],
+          resources: [
+            // Copied, not processed: the licences screen lists the folder.
+            .copy("Licences")
           ]
         ),
         .target(
