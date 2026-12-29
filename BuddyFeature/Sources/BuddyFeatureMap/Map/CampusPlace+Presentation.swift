@@ -69,9 +69,11 @@ extension CampusPlace {
     return components.url
   }
 
-  /// "Cafeteria · N11" — the category, then where it is.
+  /// The category. A shuttle stop adds its code ("OLEV · O1"), which other places show further down
+  /// their page.
   var subtitle: String {
-    [category.title, code ?? buildingCode].compactMap { $0 }.joined(separator: " · ")
+    guard category == .olevStop, let code else { return category.title }
+    return "\(category.title) · \(code)"
   }
 }
 

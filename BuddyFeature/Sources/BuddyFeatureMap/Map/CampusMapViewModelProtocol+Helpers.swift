@@ -58,6 +58,11 @@ extension CampusMapViewModelProtocol {
     cafeteriaMenu(for: place)?.status(at: date) ?? place.openingHours?.status(at: date)
   }
 
+  /// The code of the building a place is, or is in.
+  func buildingCode(of place: CampusPlace) -> String? {
+    place.code ?? place.buildingCode ?? building(of: place)?.code
+  }
+
   /// The building a facility sits in.
   func building(of place: CampusPlace) -> CampusPlace? {
     place.buildingID.flatMap(self.place)

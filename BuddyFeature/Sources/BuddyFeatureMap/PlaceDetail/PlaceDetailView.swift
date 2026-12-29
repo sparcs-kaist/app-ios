@@ -184,14 +184,8 @@ struct PlaceDetailView: View {
     Group(subviews: glanceItems(at: date)) { items in
       if !items.isEmpty {
         HStack(spacing: 0) {
-          ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-            if index > 0 {
-              Rectangle().fill(.separator).frame(width: 1)
-            }
-            item
-          }
+          items
         }
-        .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, 4)
       }
     }
@@ -202,6 +196,12 @@ struct PlaceDetailView: View {
     if let status = viewModel.openingStatus(of: place, at: date) {
       glanceItem(title: String(localized: "Hours", bundle: .module)) {
         Text(status.title).foregroundStyle(status.tint)
+      }
+    }
+
+    if let code = viewModel.buildingCode(of: place) {
+      glanceItem(title: String(localized: "Code", bundle: .module)) {
+        Text(code)
       }
     }
 
@@ -226,10 +226,6 @@ struct PlaceDetailView: View {
       glanceItem(title: String(localized: "From", bundle: .module)) {
         Text(price.wonText)
       }
-    } else if let code = place.code {
-      glanceItem(title: String(localized: "Code", bundle: .module)) {
-        Text(code)
-      }
     }
   }
 
@@ -242,6 +238,7 @@ struct PlaceDetailView: View {
       value()
         .font(.subheadline.weight(.semibold))
         .lineLimit(1)
+        .minimumScaleFactor(0.75)
     }
     .frame(maxWidth: .infinity)
     .padding(.horizontal, 6)
