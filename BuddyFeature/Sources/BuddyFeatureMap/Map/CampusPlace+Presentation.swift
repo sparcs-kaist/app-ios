@@ -98,6 +98,7 @@ extension CampusPlaceCategory {
     case .theater: String(localized: "Hall", bundle: .module)
     case .postOffice: String(localized: "Post Office", bundle: .module)
     case .printShop: String(localized: "Print Shop", bundle: .module)
+    case .other: String(localized: "Place", bundle: .module)
     }
   }
 
@@ -119,13 +120,14 @@ extension CampusPlaceCategory {
     case .theater: "theatermasks.fill"
     case .postOffice: "envelope.fill"
     case .printShop: "printer.fill"
+    case .other: "mappin"
     }
   }
 
   /// Follows Apple Maps' palette: orange for food, brown for coffee, blue for transit.
   var tint: Color {
     switch self {
-    case .building, .gate: .gray
+    case .building, .gate, .other: .gray
     case .academicBuilding: .indigo
     case .parking: .blue
     case .cafe: .brown

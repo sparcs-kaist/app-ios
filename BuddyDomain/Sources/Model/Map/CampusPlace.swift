@@ -22,6 +22,12 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
   public let longitude: Double
   /// Code of the building a facility sits in, e.g. `N11` for the restaurants in the cafeteria.
   public let buildingCode: String?
+  /// ID of that building.
+  public let buildingID: String?
+  /// The backend's name for the cafeteria this place is, whose daily menus belong to it.
+  public let cafeteriaID: String?
+  /// Which marker gives way when two don't fit: the lower number stays.
+  public let priority: Int
   public let keywords: [String]
   public let summary: String?
   public let openingHours: OpeningHours?
@@ -37,7 +43,10 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
     category: CampusPlaceCategory,
     latitude: Double,
     longitude: Double,
+    buildingID: String? = nil,
     buildingCode: String? = nil,
+    cafeteriaID: String? = nil,
+    priority: Int = 0,
     keywords: [String] = [],
     summary: String? = nil,
     openingHours: OpeningHours? = nil,
@@ -52,7 +61,11 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
     self.category = category
     self.latitude = latitude
     self.longitude = longitude
+    // The mock places are named by their codes.
+    self.buildingID = buildingID ?? buildingCode
     self.buildingCode = buildingCode
+    self.cafeteriaID = cafeteriaID
+    self.priority = priority
     self.keywords = keywords
     self.summary = summary
     self.openingHours = openingHours
@@ -79,4 +92,5 @@ public enum CampusPlaceCategory: String, CaseIterable, Hashable, Sendable {
   case theater
   case postOffice
   case printShop
+  case other
 }

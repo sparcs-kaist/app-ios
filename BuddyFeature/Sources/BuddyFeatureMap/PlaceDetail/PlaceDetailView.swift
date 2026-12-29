@@ -347,7 +347,7 @@ struct PlaceDetailView: View {
               Button {
                 onSelectPlace?(building)
               } label: {
-                Text("\(building.displayName) (\(building.code ?? ""))", bundle: .module)
+                Text(verbatim: [building.displayName, building.code.map { "(\($0))" }].compactMap { $0 }.joined(separator: " "))
               }
               .disabled(onSelectPlace == nil)
             }

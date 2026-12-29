@@ -54,14 +54,12 @@ extension CampusMapViewModelProtocol {
 
   /// The building a facility sits in.
   func building(of place: CampusPlace) -> CampusPlace? {
-    guard let code = place.buildingCode else { return nil }
-    return places.first { $0.code == code }
+    place.buildingID.flatMap(self.place)
   }
 
   /// Facilities inside a building, such as the restaurants in N11.
   func facilities(in place: CampusPlace) -> [CampusPlace] {
-    guard let code = place.code else { return [] }
-    return places.filter { $0.buildingCode == code }
+    places.filter { $0.buildingID == place.id }
   }
 
   /// The OLEV stop nearest to `place`, or to the user when `place` is nil.

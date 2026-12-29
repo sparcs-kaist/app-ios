@@ -100,7 +100,7 @@ public extension PlaceReview {
         (5, "Recently renovated and warm in winter. The lounge is a nice place to study."),
         (2, "Hot water runs out in the morning rush.")
       ]
-    case .store, .postOffice, .printShop, .hospital:
+    case .store, .postOffice, .printShop, .other, .hospital:
       [
         (4, "Quick and helpful. Usually no wait in the afternoon."),
         (5, "Staff went out of their way to help. Saved me a trip off campus."),
