@@ -152,6 +152,10 @@ let package = Package(
             "BuddyDomain",
             "BuddyFeatureShared",
             .product(name: "MapLibre", package: "maplibre-gl-native-distribution"),
+          ],
+          resources: [
+            // Copied, not processed: the styles name fonts and sprites by path.
+            .copy("MapAssets")
           ]
         ),
         .target(
