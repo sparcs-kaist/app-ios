@@ -47,15 +47,14 @@ extension CampusMapViewModelProtocol {
   }
 
   /// Matches names in either language, codes and keywords, so "카마", "N11" and "Kaimaru" all work.
+  /// The best matches come first, and the nearest of those equally good.
   func search(_ query: String) -> [CampusPlace] {
     let query = query.trimmingCharacters(in: .whitespaces)
     guard !query.isEmpty else { return [] }
     return places
-      .filter { place in
-        ([place.name, place.nameKo, place.code ?? "", place.displayNameWithCode] + place.keywords)
-          .contains { $0.localizedStandardContains(query) }
-      }
-      .sorted { distance(to: $0) < distance(to: $1) }
+      .compactMap { place in place.match(for: query).map { (place: place, match: $0, distance: distance(to: place)) } }
+      .sorted { ($0.match, $0.distance) < ($1.match, $1.distance) }
+      .map(\.place)
   }
 
   /// Whether a place is open. A cafeteria goes by the meals it serves today, other places by
@@ -99,5 +98,37 @@ extension CampusMapViewModelProtocol {
 
   var olevStops: [CampusPlace] {
     olevTimetable.stops.compactMap { place(id: $0.placeID) }
+  }
+}
+
+/// How well a place answers a search, the best first.
+private enum SearchMatch: Int, Comparable {
+  /// All of its code or name: "N1" for N1.
+  case whole
+  /// The start, up to the end of a word: "E6" for E6-1.
+  case leadingWords
+  /// The start: "N1" for N10.
+  case prefix
+  /// Somewhere inside, or a keyword.
+  case partial
+
+  static func < (lhs: Self, rhs: Self) -> Bool {
+    lhs.rawValue < rhs.rawValue
+  }
+}
+
+private extension CampusPlace {
+  func match(for query: String) -> SearchMatch? {
+    let titles = [code, name, nameKo, displayNameWithCode].compactMap { $0 }
+    let best = titles.compactMap { title -> SearchMatch? in
+      let options: String.CompareOptions = [.anchored, .caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+      guard let start = title.range(of: query, options: options, locale: .current) else {
+        return title.localizedStandardContains(query) ? .partial : nil
+      }
+      guard start.upperBound < title.endIndex else { return .whole }
+      let next = title[start.upperBound]
+      return next.isLetter || next.isNumber ? .prefix : .leadingWords
+    }.min()
+    return best ?? (keywords.contains { $0.localizedStandardContains(query) } ? .partial : nil)
   }
 }
