@@ -36,6 +36,10 @@ let package = Package(
 				url: "https://github.com/channel-io/channel-talk-ios-framework",
 				.upToNextMajor(from: "13.1.1")
 			),
+      .package(
+        url: "https://github.com/maplibre/maplibre-gl-native-distribution",
+        .upToNextMajor(from: "7.1.0")
+      ),
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
@@ -147,6 +151,7 @@ let package = Package(
           dependencies: [
             "BuddyDomain",
             "BuddyFeatureShared",
+            .product(name: "MapLibre", package: "maplibre-gl-native-distribution"),
           ]
         ),
         .target(
