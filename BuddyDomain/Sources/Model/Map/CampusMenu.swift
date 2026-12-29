@@ -35,30 +35,43 @@ public struct CafeteriaMenu: Hashable, Sendable {
 public struct CafeteriaMeal: Identifiable, Hashable, Sendable {
   public var id: MealKind { kind }
   public let kind: MealKind
-  public let serving: OpeningHours.Interval
+  public let serving: OpeningHours.Interval?
   public let courses: [CafeteriaCourse]
+  /// What the cafeteria says about the meal, such as a change of hours.
+  public let notes: [String]
 
-  public init(kind: MealKind, serving: OpeningHours.Interval, courses: [CafeteriaCourse]) {
+  public init(kind: MealKind, serving: OpeningHours.Interval?, courses: [CafeteriaCourse], notes: [String] = []) {
     self.kind = kind
     self.serving = serving
     self.courses = courses
+    self.notes = notes
   }
 }
 
 public struct CafeteriaCourse: Identifiable, Hashable, Sendable {
   public let id: String
-  public let name: String
+  /// The corner serving it; nil when the cafeteria has only one.
+  public let name: String?
   public let dishes: [String]
   /// Price in won.
-  public let price: Int
+  public let price: Int?
   public let calories: Int?
+  public let isSoldOut: Bool
 
-  public init(id: String, name: String, dishes: [String], price: Int, calories: Int? = nil) {
+  public init(
+    id: String,
+    name: String?,
+    dishes: [String],
+    price: Int?,
+    calories: Int? = nil,
+    isSoldOut: Bool = false
+  ) {
     self.id = id
     self.name = name
     self.dishes = dishes
     self.price = price
     self.calories = calories
+    self.isSoldOut = isSoldOut
   }
 }
 

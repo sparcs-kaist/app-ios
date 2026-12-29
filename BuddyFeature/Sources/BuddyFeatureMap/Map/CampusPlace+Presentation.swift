@@ -228,15 +228,6 @@ extension MealKind {
     case .dinner: "moon.stars.fill"
     }
   }
-
-  /// The meal worth showing first at this time of day.
-  static func current(at date: Date = .now, calendar: Calendar = .current) -> MealKind {
-    switch calendar.component(.hour, from: date) {
-    case ..<10: .breakfast
-    case ..<15: .lunch
-    default: .dinner
-    }
-  }
 }
 
 // MARK: - Formatting

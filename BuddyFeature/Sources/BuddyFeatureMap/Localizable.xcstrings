@@ -651,16 +651,6 @@
         }
       }
     },
-    "Meal" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "식사"
-          }
-        }
-      }
-    },
     "Menu" : {
       "localizations" : {
         "ko" : {
@@ -1089,6 +1079,16 @@
         }
       }
     },
+    "Serving Now" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "운영 중"
+          }
+        }
+      }
+    },
     "Share" : {
       "localizations" : {
         "ko" : {
@@ -1125,6 +1125,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "모든 리뷰 보기"
+          }
+        }
+      }
+    },
+    "Sold Out" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "품절"
           }
         }
       }

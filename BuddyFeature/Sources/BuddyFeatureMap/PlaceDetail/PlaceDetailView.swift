@@ -216,7 +216,7 @@ struct PlaceDetailView: View {
       }
     }
 
-    if let menu = viewModel.cafeteriaMenu(for: place), let prices = menu.meals.flatMap(\.courses).map(\.price).min() {
+    if let menu = viewModel.cafeteriaMenu(for: place), let prices = menu.meals.flatMap(\.courses).compactMap(\.price).min() {
       glanceItem(title: String(localized: "From", bundle: .module)) {
         Text(prices.wonText)
       }
