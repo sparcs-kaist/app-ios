@@ -15,32 +15,38 @@ struct RestaurantMenuView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      ForEach(isExpanded ? menu.sections : [popularSection]) { section in
+      ForEach(isExpanded ? menu.sections : [collapsedSection]) { section in
         VStack(alignment: .leading, spacing: 8) {
-          Text(section.title)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .textCase(.uppercase)
+          if !section.title.isEmpty {
+            Text(section.title)
+              .font(.footnote.weight(.semibold))
+              .foregroundStyle(.secondary)
+              .textCase(.uppercase)
+          }
           ForEach(section.items) { item in
             RestaurantMenuItemRow(item: item, showsBadge: isExpanded)
           }
         }
       }
 
-      Button {
-        withAnimation(.snappy) { isExpanded.toggle() }
-      } label: {
-        Text(isExpanded ? String(localized: "Show Less", bundle: .module) : String(localized: "Full Menu", bundle: .module))
-          .font(.subheadline.weight(.semibold))
+      if collapsedSection.items.count < menu.sections.flatMap(\.items).count {
+        Button {
+          withAnimation(.snappy) { isExpanded.toggle() }
+        } label: {
+          Text(isExpanded ? String(localized: "Show Less", bundle: .module) : String(localized: "Full Menu", bundle: .module))
+            .font(.subheadline.weight(.semibold))
+        }
       }
     }
   }
 
-  private var popularSection: RestaurantMenuSection {
-    RestaurantMenuSection(
+  /// The popular dishes, or the first few where the menu doesn't say which those are.
+  private var collapsedSection: RestaurantMenuSection {
+    let popular = menu.popularItems
+    return RestaurantMenuSection(
       id: "popular",
-      title: String(localized: "Popular", bundle: .module),
-      items: menu.popularItems.isEmpty ? Array(menu.sections.flatMap(\.items).prefix(3)) : menu.popularItems
+      title: popular.isEmpty ? "" : String(localized: "Popular", bundle: .module),
+      items: popular.isEmpty ? Array(menu.sections.flatMap(\.items).prefix(3)) : popular
     )
   }
 }
