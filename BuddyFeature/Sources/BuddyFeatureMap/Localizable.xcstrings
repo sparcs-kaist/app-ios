@@ -179,6 +179,16 @@
         }
       }
     },
+    "Appearance" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면 모드"
+          }
+        }
+      }
+    },
     "Breakfast" : {
       "localizations" : {
         "ko" : {
@@ -365,6 +375,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "위치 복사"
+          }
+        }
+      }
+    },
+    "Dark" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다크"
           }
         }
       }
@@ -597,6 +617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "도서관"
+          }
+        }
+      }
+    },
+    "Light" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라이트"
           }
         }
       }
@@ -1205,6 +1235,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "학습"
+          }
+        }
+      }
+    },
+    "System" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템"
           }
         }
       }

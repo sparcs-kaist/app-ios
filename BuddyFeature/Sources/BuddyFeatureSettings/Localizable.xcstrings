@@ -76,6 +76,26 @@
         }
       }
     },
+    "Map" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지도"
+          }
+        }
+      }
+    },
+    "Map Style" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지도 스타일"
+          }
+        }
+      }
+    },
     "My Reviews" : {
       "localizations" : {
         "en" : {

@@ -82,6 +82,7 @@ let package = Package(
             "Haptica",
             "BuddyFeatureShared",
             "BuddyFeaturePost",
+            "BuddyFeatureMap",
             "BuddyFeatureTimetable",
             "BuddyPreviewSupport",
             .product(
