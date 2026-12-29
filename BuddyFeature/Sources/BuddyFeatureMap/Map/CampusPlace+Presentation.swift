@@ -111,7 +111,7 @@ extension CampusPlaceCategory {
     case .cafeteria: "fork.knife"
     case .restaurant: "takeoutbag.and.cup.and.straw.fill"
     case .dormitory: "bed.double.fill"
-    case .library: "books.vertical.fill"
+    case .library: "book.fill"
     case .sportsField: "figure.run"
     case .hospital: "cross.fill"
     case .olevStop: "bus.fill"
@@ -124,24 +124,8 @@ extension CampusPlaceCategory {
     }
   }
 
-  /// Follows Apple Maps' palette: orange for food, brown for coffee, blue for transit.
   var tint: Color {
-    switch self {
-    case .building, .gate, .other: .gray
-    case .academicBuilding: .indigo
-    case .parking: .blue
-    case .cafe: .brown
-    case .cafeteria, .restaurant: .orange
-    case .dormitory: .purple
-    case .library: .cyan
-    case .sportsField: .green
-    case .hospital: .red
-    case .olevStop: .blue
-    case .store: .yellow
-    case .theater: .pink
-    case .postOffice: .red
-    case .printShop: .teal
-    }
+    Color(palette.marker)
   }
 }
 
@@ -179,23 +163,22 @@ enum CampusPlaceFilter: String, CaseIterable, Identifiable {
     case .cafes: "cup.and.saucer.fill"
     case .olev: "bus.fill"
     case .stores: "basket.fill"
-    case .study: "books.vertical.fill"
+    case .study: "book.fill"
     case .housing: "bed.double.fill"
     case .health: "figure.run"
     }
   }
 
   var tint: Color {
-    switch self {
-    case .nearby: .blue
-    case .dining: .orange
-    case .cafes: .brown
-    case .olev: .blue
-    case .stores: .yellow
-    case .study: .cyan
-    case .housing: .purple
-    case .health: .green
+    let palette: PlacePalette = switch self {
+    case .nearby, .olev: .transit
+    case .dining, .cafes: .food
+    case .stores: .shop
+    case .study: .education
+    case .housing: .lodging
+    case .health: .outdoors
     }
+    return Color(palette.marker)
   }
 
   var categories: Set<CampusPlaceCategory> {
