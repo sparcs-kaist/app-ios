@@ -20,6 +20,8 @@ struct CampusMapContent: View {
   @Binding var selection: String?
   /// Draws the OLEV route and its buses; only while OLEV is in focus, so it doesn't clutter the map.
   var showsOLEVRoute: Bool = false
+  /// The way to draw from one place to another.
+  var directions: [CampusDirectionsLine] = []
   /// Shows every one of `places`, even where markers overlap.
   var showsAllPlaces: Bool = false
 
@@ -44,6 +46,7 @@ struct CampusMapContent: View {
         showsAllPlaces: showsAllPlaces,
         currentLocation: viewModel.currentLocation.coordinate,
         route: showsOLEVRoute ? routeCoordinates : [],
+        directions: directions,
         buses: { date in viewModel.olevTimetable.buses(at: date).map(coordinate) },
         onSelect: { selection = $0 }
       )
@@ -53,7 +56,7 @@ struct CampusMapContent: View {
 
   /// The whole loop along the roads, with its corners rounded.
   private var routeCoordinates: [CLLocationCoordinate2D] {
-    let points = viewModel.olevTimetable.stops.indices.flatMap(leg)
+    let points = viewModel.olevTimetable.stops.indices.flatMap(viewModel.olevRoad)
     // Legs meet at each stop, so drop the repeated point where one ends and the next begins.
     let path = points.reduce(into: [CLLocationCoordinate2D]()) { path, point in
       if let last = path.last, last.distance(to: point) < 1 { return }
@@ -62,21 +65,12 @@ struct CampusMapContent: View {
     return path.roundingCorners(radius: 15)
   }
 
-  /// The road from stop `index` to the next, or a straight line where the timetable has no path.
-  private func leg(_ index: Int) -> [CLLocationCoordinate2D] {
-    let stops = viewModel.olevTimetable.stops
-    let path = stops[index].path.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-    if path.count > 1 { return path }
-
-    return [stops[index], stops[(index + 1) % stops.count]].compactMap { viewModel.place(id: $0.placeID)?.coordinate }
-  }
-
   /// Places a bus the right distance along the road between its two stops.
   private func coordinate(of bus: OLEVBusPosition) -> CLLocationCoordinate2D {
     guard viewModel.olevTimetable.stops.indices.contains(bus.fromStopIndex) else {
       return viewModel.currentLocation.coordinate
     }
-    let points = leg(bus.fromStopIndex)
+    let points = viewModel.olevRoad(from: bus.fromStopIndex)
     guard let first = points.first else { return viewModel.currentLocation.coordinate }
 
     let lengths = zip(points, points.dropFirst()).map { $0.distance(to: $1) }

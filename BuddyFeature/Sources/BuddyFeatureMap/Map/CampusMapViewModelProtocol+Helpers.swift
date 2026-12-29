@@ -96,6 +96,15 @@ extension CampusMapViewModelProtocol {
       }
   }
 
+  /// The shuttle's road from stop `index` to the next, or a straight line where the timetable has none.
+  func olevRoad(from index: Int) -> [CLLocationCoordinate2D] {
+    let stops = olevTimetable.stops
+    let path = stops[index].path.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+    if path.count > 1 { return path }
+
+    return [stops[index], stops[(index + 1) % stops.count]].compactMap { place(id: $0.placeID)?.coordinate }
+  }
+
   var olevStops: [CampusPlace] {
     olevTimetable.stops.compactMap { place(id: $0.placeID) }
   }

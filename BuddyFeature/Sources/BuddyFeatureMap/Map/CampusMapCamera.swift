@@ -52,6 +52,11 @@ struct CampusMapCamera: Equatable {
     }
   }
 
+  /// The whole of a way, wherever it goes.
+  static func fitting(_ lines: [CampusDirectionsLine]) -> Self {
+    Self(target: .fitting(lines.flatMap(\.points).map(\.coordinate)))
+  }
+
   /// Close enough for every place around to show.
   private static let placeZoom = 17.1
 

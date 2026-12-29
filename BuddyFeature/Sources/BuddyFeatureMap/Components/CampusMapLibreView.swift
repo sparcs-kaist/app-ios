@@ -29,6 +29,8 @@ struct CampusMapLibreView: UIViewRepresentable {
   let currentLocation: CLLocationCoordinate2D
   /// Empty while the shuttle isn't in focus.
   let route: [CLLocationCoordinate2D]
+  /// The way the user asked for, from start to end; empty when none.
+  let directions: [CampusDirectionsLine]
   /// Where the buses are at a moment.
   let buses: (Date) -> [CLLocationCoordinate2D]
   /// The tapped place, or nil for a tap on the map itself.
@@ -81,6 +83,7 @@ struct CampusMapLibreView: UIViewRepresentable {
       static let route = "buddy-route"
       static let routeCasing = "buddy-route-casing"
       static let buses = "buddy-buses"
+      static let directions = "buddy-directions"
     }
 
     /// From here on every place has its marker, whatever its priority. A whole number, because
@@ -135,6 +138,7 @@ struct CampusMapLibreView: UIViewRepresentable {
         if !previous.route.elementsEqual(content.route, by: { $0.latitude == $1.latitude && $0.longitude == $1.longitude }) {
           showRoute(in: style)
         }
+        if previous.directions != content.directions { showDirections(in: style) }
       }
 
       followCamera(on: map)
@@ -195,19 +199,13 @@ struct CampusMapLibreView: UIViewRepresentable {
           pitch: 0,
           heading: 0
         )
-        map.setCamera(
-          camera,
-          withDuration: animated ? 0.6 : 0,
-          animationTimingFunction: CAMediaTimingFunction(name: .easeInEaseOut),
-          edgePadding: content.insets
-        )
-        return
       }
-      // A camera that fits something has already made room for the insets.
+      // The insets again: a camera that fits something is only zoomed for them, not moved.
       map.setCamera(
         camera,
         withDuration: animated ? 0.6 : 0,
-        animationTimingFunction: CAMediaTimingFunction(name: .easeInEaseOut)
+        animationTimingFunction: CAMediaTimingFunction(name: .easeInEaseOut),
+        edgePadding: content.insets
       )
     }
 
@@ -246,12 +244,14 @@ struct CampusMapLibreView: UIViewRepresentable {
         style.setImage(PlaceMarkerImage.balloon(for: category, isDark: content.isDark), forName: PlaceMarkerImage.name(for: category, isSelected: true))
       }
       addRouteLayers(to: style)
+      addDirectionsLayers(to: style)
       addPlaceLayers(to: style)
       addLocationLayers(to: style)
       showPlaces(in: style)
       showSelection(in: style)
       showLocation(in: style)
       showRoute(in: style)
+      showDirections(in: style)
       followCamera(on: mapView)
     }
 
@@ -417,6 +417,77 @@ struct CampusMapLibreView: UIViewRepresentable {
           try? await Task.sleep(for: .seconds(1))
         }
       }
+    }
+
+    /// Dots for the parts on foot, as Apple Maps draws them, and a line for the ride.
+    private func addDirectionsLayers(to style: MLNStyle) {
+      let source = MLNShapeSource(identifier: ID.directions, shape: nil)
+      style.addSource(source)
+
+      func addLine(_ name: String, _ kind: String, color: UIColor, width: Double) {
+        let line = MLNLineStyleLayer(identifier: "\(ID.directions)-\(name)", source: source)
+        line.predicate = NSPredicate(format: "kind == %@", kind)
+        line.lineColor = NSExpression(forConstantValue: color)
+        line.lineWidth = NSExpression(forConstantValue: width)
+        line.lineCap = NSExpression(forConstantValue: "round")
+        line.lineJoin = NSExpression(forConstantValue: "round")
+        style.addLayer(line)
+      }
+      // Images along the line: MapLibre stretches a line's own dashes between zoom levels.
+      func addDots(_ kind: String, color: UIColor, size: CGFloat) {
+        let name = "\(ID.directions)-\(kind)"
+        let circle = UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { context in
+          color.setFill()
+          context.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: size, height: size))
+        }
+        style.setImage(circle, forName: name)
+        let dots = MLNSymbolStyleLayer(identifier: name, source: source)
+        dots.predicate = NSPredicate(format: "kind == %@", kind)
+        dots.symbolPlacement = NSExpression(forConstantValue: "line")
+        dots.symbolSpacing = NSExpression(forConstantValue: 9)
+        dots.iconImageName = NSExpression(forConstantValue: name)
+        dots.iconPadding = NSExpression(forConstantValue: 0)
+        dots.iconAllowsOverlap = NSExpression(forConstantValue: true)
+        dots.iconIgnoresPlacement = NSExpression(forConstantValue: true)
+        style.addLayer(dots)
+      }
+
+      typealias Kind = CampusDirectionsLine.Kind
+      addLine("ride-casing", Kind.ride.rawValue, color: .white, width: 9)
+      addLine("ride-line", Kind.ride.rawValue, color: .systemBlue, width: 6)
+      // Under the dots, so they hold up over any road.
+      addLine("walk-casing", Kind.walk.rawValue, color: .white, width: 9)
+      addDots(Kind.walk.rawValue, color: .systemBlue, size: 6)
+      addDots(Kind.approach.rawValue, color: .systemGray, size: 5)
+
+      let ends = MLNCircleStyleLayer(identifier: "\(ID.directions)-ends", source: source)
+      ends.predicate = NSPredicate(format: "kind == %@", "end")
+      ends.circleRadius = NSExpression(forConstantValue: 5)
+      ends.circleColor = NSExpression(forConstantValue: UIColor.white)
+      ends.circleStrokeColor = NSExpression(forConstantValue: UIColor.systemBlue)
+      ends.circleStrokeWidth = NSExpression(forConstantValue: 3)
+      style.addLayer(ends)
+    }
+
+    private func showDirections(in style: MLNStyle) {
+      guard let source = style.source(withIdentifier: ID.directions) as? MLNShapeSource else { return }
+      let lines = content.directions.map { line in
+        var coordinates = line.points.map(\.coordinate)
+        let feature = MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
+        feature.attributes = ["kind": line.kind.rawValue]
+        return feature
+      }
+      // Where it starts and ends, and where the user gets on and off.
+      let rides = content.directions.filter { $0.kind == .ride }.flatMap { [$0.points.first, $0.points.last] }
+      let ends = ([content.directions.first?.points.first, content.directions.last?.points.last] + rides).compactMap { point in
+        point.map { point in
+          let end = MLNPointFeature()
+          end.coordinate = point.coordinate
+          end.attributes = ["kind": "end"]
+          return end
+        }
+      }
+      source.shape = MLNShapeCollectionFeature(shapes: lines + ends)
     }
 
     // MARK: - Taps
