@@ -155,6 +155,57 @@ struct CampusMapRepositoryTests {
     #expect(try await stub.makeRepository().fetchPlaces() == online)
   }
 
+  // MARK: - Saved map
+
+  @Test func opensTheSavedMapWithoutAskingTheServer() async throws {
+    let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles"])
+    let manifest = stub.manifest
+    stub.respond { target in
+      target.path == "/map/manifest" ? (200, manifest) : (200, #"""
+        {"type":"FeatureCollection","features":[
+          {"type":"Feature","geometry":{"type":"Point","coordinates":[127.3593,36.3737]},"properties":
+            {"id":"a","building_id":null,"code":"N11","name_ko":"카이마루","name_en":"Kaimaru","type":"BUILDING","category":"CAFETERIA","priority":1,"cafeteria_id":"kaimaru"}}
+        ]}
+        """#)
+    }
+    #expect(await stub.repository.savedMap()?.tiles == nil)
+    let tiles = try await stub.repository.fetchTiles()
+    // Tiles without places aren't a map yet.
+    #expect(await stub.makeRepository().savedMap()?.tiles == nil)
+    let places = try await stub.repository.fetchPlaces()
+    let requests = stub.paths.count
+
+    let saved = try #require(await stub.makeRepository().savedMap())
+
+    #expect(saved.tiles == tiles)
+    #expect(saved.places == places)
+    #expect(stub.paths.count == requests)
+    #expect(stub.downloadCount == 1)
+
+    // The system may clear the cache; the map is then fetched, not shown broken.
+    try FileManager.default.removeItem(at: tiles.fileURL)
+    #expect(await stub.makeRepository().savedMap()?.tiles == nil)
+  }
+
+  @Test func keepsTheSavedMapsTilesWhileANewReleaseReplacesThem() async throws {
+    let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles"])
+    let manifest = stub.manifest
+    stub.respond { target in
+      target.path == "/map/manifest" ? (200, manifest) : (200, #"{"type":"FeatureCollection","features":[]}"#)
+    }
+    _ = try await stub.repository.fetchTiles()
+    _ = try await stub.repository.fetchPlaces()
+
+    let relaunched = stub.makeRepository()
+    let saved = try #require(await relaunched.savedMap())
+    let next = MapAPIStub.manifest(files: ["campus.pmtiles": "new tiles"])
+    stub.respond { _ in (200, next) }
+    stub.serve(["campus.pmtiles": "new tiles"])
+
+    #expect(try await relaunched.fetchTiles() != saved.tiles)
+    #expect(FileManager.default.fileExists(atPath: saved.tiles.fileURL.path))
+  }
+
   @Test func readsPlaceDetails() async throws {
     let stub = try MapAPIStub(files: [:])
     stub.respond { _ in (200, #"""

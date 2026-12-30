@@ -8,6 +8,8 @@
 import Foundation
 
 public protocol CampusMapRepositoryProtocol: Sendable {
+  /// The map as last seen, from this device alone. Nil unless all of it is here.
+  func savedMap() async -> (tiles: CampusMapTiles, places: [CampusPlace])?
   /// The active release's tiles, downloaded once and kept. Without a connection, the last ones.
   func fetchTiles() async throws -> CampusMapTiles
   func fetchPlaces() async throws -> [CampusPlace]

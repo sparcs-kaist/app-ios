@@ -40,6 +40,20 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
     self.download = download
   }
 
+  // MARK: - Saved map
+
+  public func savedMap() -> (tiles: CampusMapTiles, places: [CampusPlace])? {
+    guard let manifest = savedManifest(),
+          let file = manifest.files[CampusMapManifestDTO.tiles],
+          let places = savedPlaces() else { return nil }
+    let name = fileName(of: file)
+    let url = directory.appending(path: name)
+    guard FileManager.default.fileExists(atPath: url.path),
+          let tiles = try? tiles(of: manifest, at: url) else { return nil }
+    servedFiles.insert(name)
+    return (tiles, places)
+  }
+
   // MARK: - Requests
 
   public func fetchTiles() async throws -> CampusMapTiles {
@@ -68,10 +82,9 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
       save(response.data, as: Self.placesFile)
       return places
     } catch {
-      guard let data = saved(Self.placesFile),
-            let places = try? JSONDecoder().decode(CampusPlacesDTO.self, from: data) else { throw error }
+      guard let places = savedPlaces() else { throw error }
       logger.notice("Using the saved places: \(error.localizedDescription, privacy: .public)")
-      return places.toModel()
+      return places
     }
   }
 
@@ -160,11 +173,16 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
   }
 
   private func tiles(of manifest: CampusMapManifestDTO) async throws -> CampusMapTiles {
-    guard manifest.bounds.count == 4, let file = manifest.files[CampusMapManifestDTO.tiles] else {
+    guard let file = manifest.files[CampusMapManifestDTO.tiles] else {
       throw CampusMapRepositoryError.incompleteRelease
     }
+    return try tiles(of: manifest, at: try await localFile(file))
+  }
+
+  private func tiles(of manifest: CampusMapManifestDTO, at url: URL) throws -> CampusMapTiles {
+    guard manifest.bounds.count == 4 else { throw CampusMapRepositoryError.incompleteRelease }
     return CampusMapTiles(
-      fileURL: try await localFile(file),
+      fileURL: url,
       bounds: CampusMapTiles.Bounds(
         west: manifest.bounds[0], south: manifest.bounds[1], east: manifest.bounds[2], north: manifest.bounds[3]
       )
@@ -178,6 +196,10 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
 
   private func savedManifest() -> CampusMapManifestDTO? {
     saved(Self.manifestFile).flatMap { try? JSONDecoder().decode(CampusMapManifestDTO.self, from: $0) }
+  }
+
+  private func savedPlaces() -> [CampusPlace]? {
+    saved(Self.placesFile).flatMap { try? JSONDecoder().decode(CampusPlacesDTO.self, from: $0) }?.toModel()
   }
 
   private func saved(_ name: String) -> Data? {
