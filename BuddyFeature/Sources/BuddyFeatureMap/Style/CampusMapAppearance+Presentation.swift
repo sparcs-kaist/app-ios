@@ -25,4 +25,9 @@ extension CampusMapAppearance {
     case .dark: .dark
     }
   }
+
+  /// The colour scheme of the map in `style`, some of which have only one; nil for the system's.
+  func colorScheme(in style: CampusMapStyle) -> ColorScheme? {
+    style.isAlwaysDark ? .dark : colorScheme
+  }
 }

@@ -38,6 +38,7 @@ struct CampusExploreView: View {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.colorScheme) private var systemColorScheme
   @AppStorage(CampusMapAppearance.storageKey) private var appearance: CampusMapAppearance = .standard
+  @AppStorage(CampusMapStyle.storageKey) private var style: CampusMapStyle = .standard
 
   var body: some View {
     GeometryReader { proxy in
@@ -77,8 +78,8 @@ struct CampusExploreView: View {
     }
     // What lies on the map is light or dark with it. The tab bar adapts to it by itself, and keeps
     // its tint only when left to.
-    .environment(\.colorScheme, appearance.colorScheme ?? systemColorScheme)
-    .toolbarColorScheme(appearance.colorScheme, for: .navigationBar)
+    .environment(\.colorScheme, appearance.colorScheme(in: style) ?? systemColorScheme)
+    .toolbarColorScheme(appearance.colorScheme(in: style), for: .navigationBar)
     .toolbar(.hidden, for: .navigationBar)
     .onChange(of: filter) { _, filter in
       camera = filter.map { .fitting(places(in: $0)) } ?? .campus
@@ -96,7 +97,7 @@ struct CampusExploreView: View {
           onClose: closeDirections
         )
         .campusSheet()
-        .preferredColorScheme(appearance.colorScheme)
+        .preferredColorScheme(appearance.colorScheme(in: style))
       } else if let place = selectedPlace {
         CampusPlaceSheet(
           place: place,
@@ -105,7 +106,7 @@ struct CampusExploreView: View {
           onDirections: { showDirections(to: place) },
           onClose: closeSheet
         )
-        .preferredColorScheme(appearance.colorScheme)
+        .preferredColorScheme(appearance.colorScheme(in: style))
       }
     }
   }

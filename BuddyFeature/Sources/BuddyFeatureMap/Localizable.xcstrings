@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "%@ is always dark." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 스타일은 항상 어둡게 표시됩니다."
+          }
+        }
+      }
+    },
     "" : {
 
     },

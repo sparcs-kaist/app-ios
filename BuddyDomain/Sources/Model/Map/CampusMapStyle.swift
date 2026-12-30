@@ -13,6 +13,7 @@ public enum CampusMapStyle: String, CaseIterable, Identifiable, Sendable {
   case mountainView = "mountain-view"
   case austin
   case leonida
+  case losSantos = "los-santos"
   case simple
 
   /// The `UserDefaults.standard` key, shared by the setting and the map's `@AppStorage`.
@@ -22,6 +23,9 @@ public enum CampusMapStyle: String, CaseIterable, Identifiable, Sendable {
 
   public var id: Self { self }
 
+  /// Los Santos is the map of a game, which has no light one.
+  public var isAlwaysDark: Bool { self == .losSantos }
+
   /// A name, the same in every language.
   public var title: String {
     switch self {
@@ -29,6 +33,7 @@ public enum CampusMapStyle: String, CaseIterable, Identifiable, Sendable {
     case .mountainView: "Mountain View"
     case .austin: "Austin"
     case .leonida: "Leonida"
+    case .losSantos: "Los Santos"
     case .simple: "Simple"
     }
   }

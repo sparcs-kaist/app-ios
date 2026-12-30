@@ -38,6 +38,12 @@ public struct CampusMapStyleSettingsView: View {
             }
           }
           .pickerStyle(.segmented)
+          .disabled(selection.isAlwaysDark)
+          if selection.isAlwaysDark {
+            Text("\(selection.title) is always dark.", bundle: .module)
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+          }
         }
 
         Text(verbatim: "© MapTiler © OpenMapTiles © OpenStreetMap contributors")

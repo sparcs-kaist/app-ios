@@ -18,18 +18,18 @@ enum PlaceMarkerImage {
   }
 
   /// White on colour inside a hairline ring; on a dark map the glyph and the ring are dark.
-  static func disc(for category: CampusPlaceCategory, text: String? = nil, isDark: Bool) -> UIImage {
+  static func disc(for category: CampusPlaceCategory, text: String? = nil, isDark: Bool, isMonochrome: Bool = false) -> UIImage {
     let size = CGSize(width: 26, height: 26)
     return UIGraphicsImageRenderer(size: size).image { renderer in
       let ring = CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2)
       renderer.cgContext.setShadow(offset: CGSize(width: 0, height: 0.5), blur: 1.5, color: UIColor.black.withAlphaComponent(0.3).cgColor)
-      (isDark ? darkInk : .white).setFill()
+      (isMonochrome ? gameInk : isDark ? darkInk : .white).setFill()
       UIBezierPath(ovalIn: ring).fill()
       renderer.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
-      let color = category.palette.marker
-      fill(UIBezierPath(ovalIn: ring.insetBy(dx: 1, dy: 1)), from: color.mix(with: .white, by: 0.22), to: color, in: renderer.cgContext)
+      let color = isMonochrome ? gameInk : category.palette.marker
+      fill(UIBezierPath(ovalIn: ring.insetBy(dx: 1, dy: 1)), from: isMonochrome ? color : color.mix(with: .white, by: 0.22), to: color, in: renderer.cgContext)
       let center = CGPoint(x: ring.midX, y: ring.midY)
-      let ink = isDark ? darkInk : .white
+      let ink = isDark && !isMonochrome ? darkInk : .white
       if let text {
         draw(text, pointSize: 10, color: ink, at: center, width: 16)
       } else if category.isPlainOnMap {
@@ -46,15 +46,15 @@ enum PlaceMarkerImage {
 
   /// The place in focus, to Apple Maps' measurements: a large disc in a thick border that runs
   /// down into a short tail, over a dot on the very spot.
-  static func balloon(for category: CampusPlaceCategory, text: String? = nil, isDark: Bool) -> UIImage {
+  static func balloon(for category: CampusPlaceCategory, text: String? = nil, isDark: Bool, isMonochrome: Bool = false) -> UIImage {
     let size = CGSize(width: 92, height: 107)
     return UIGraphicsImageRenderer(size: size).image { renderer in
       let context = renderer.cgContext
       let spot = CGPoint(x: size.width / 2, y: size.height - balloonBottomMargin)
       let center = CGPoint(x: spot.x, y: spot.y - 49)
-      let border = isDark ? UIColor(red: 0.14, green: 0.18, blue: 0.24, alpha: 1) : .white
+      let border = isMonochrome ? gameInk : isDark ? UIColor(red: 0.14, green: 0.18, blue: 0.24, alpha: 1) : .white
       let color = category.palette.marker
-      let colors = isDark
+      let colors = isMonochrome ? (.white, .white) : isDark
         ? (color.scaled(saturation: 0.68, brightness: 0.96, warmth: 0.012), color.scaled(saturation: 0.96, brightness: 0.84, warmth: -0.016))
         : (color.scaled(saturation: 0.84, brightness: 1.06, warmth: 0.022), color.scaled(saturation: 1.1, brightness: 1.01, warmth: -0.006))
 
@@ -68,7 +68,7 @@ enum PlaceMarkerImage {
       fill(circle(at: center, radius: 30), from: colors.0, to: colors.1, in: context)
       colors.1.setFill()
       circle(at: spot, radius: 3).fill()
-      let ink = isDark ? color.scaled(saturation: 0.75, brightness: 0.22) : .white
+      let ink = isMonochrome ? gameInk : isDark ? color.scaled(saturation: 0.75, brightness: 0.22) : .white
       if let text {
         draw(text, pointSize: 28, color: ink, at: center, width: 46)
       } else {
@@ -94,6 +94,9 @@ enum PlaceMarkerImage {
     path.close()
     return path
   }
+
+  /// The black under a game map's white icons.
+  private static let gameInk = UIColor(white: 0.05, alpha: 1)
 
   private static let darkInk = UIColor(red: 0.11, green: 0.13, blue: 0.17, alpha: 1)
 

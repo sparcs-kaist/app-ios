@@ -17,6 +17,7 @@ struct CampusDirectionsSheet: View {
 
   @State private var editedEnd: CampusDirections.End?
   @AppStorage(CampusMapAppearance.storageKey) private var appearance: CampusMapAppearance = .standard
+  @AppStorage(CampusMapStyle.storageKey) private var style: CampusMapStyle = .standard
 
   var body: some View {
     ScrollView {
@@ -40,7 +41,7 @@ struct CampusDirectionsSheet: View {
       DirectionsStopPicker(end: end, viewModel: viewModel) { stop in
         directions.set(stop, as: end)
       }
-      .preferredColorScheme(appearance.colorScheme)
+      .preferredColorScheme(appearance.colorScheme(in: style))
     }
   }
 
