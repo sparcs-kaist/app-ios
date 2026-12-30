@@ -18,23 +18,32 @@ enum PlaceMarkerImage {
   }
 
   /// White on colour inside a hairline ring; on a dark map the glyph and the ring are dark.
-  static func disc(for category: CampusPlaceCategory, text: String? = nil, isDark: Bool, theme: CampusMapGameTheme? = nil) -> UIImage {
+  static func disc(for category: CampusPlaceCategory, text: String? = nil, isDark: Bool, theme: CampusMapTheme? = nil) -> UIImage {
+    let palette = theme?.palette(category) ?? category.palette
+    if let theme, theme.markerShape == .bare {
+      return bareSymbol(of: category, text: text, color: isDark ? palette.darkLabel : palette.marker, edge: theme.markerOutline)
+    }
+    if let theme, theme.markerShape == .drop {
+      return smallDrop(for: category, text: text, theme: theme)
+    }
     let size = CGSize(width: 26, height: 26)
     return UIGraphicsImageRenderer(size: size).image { renderer in
       let ring = CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2)
+      let ringWidth: CGFloat = theme?.markerShape == .pin ? 1.75 : 1
       renderer.cgContext.setShadow(offset: CGSize(width: 0, height: 0.5), blur: 1.5, color: UIColor.black.withAlphaComponent(0.3).cgColor)
       (theme?.markerOutline ?? (isDark ? darkInk : .white)).setFill()
       outline(in: ring, shape: theme?.markerShape).fill()
       renderer.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
-      let color = theme?.markerFill ?? category.palette.marker
+      let color = theme?.markerFill ?? palette.marker
       fill(
-        outline(in: ring.insetBy(dx: 1, dy: 1), shape: theme?.markerShape),
-        from: theme?.markerFill ?? color.mix(with: .white, by: 0.22),
+        // A pin's tail belongs to its ring alone.
+        outline(in: ring.insetBy(dx: ringWidth, dy: ringWidth), shape: theme?.markerShape == .pin ? .round : theme?.markerShape),
+        from: theme == nil ? color.mix(with: .white, by: 0.22) : color,
         to: color,
         in: renderer.cgContext
       )
       let center = CGPoint(x: ring.midX, y: ring.midY)
-      let ink = theme?.markerIcon ?? (isDark ? darkInk : .white)
+      let ink = palette.icon ?? theme?.markerIcon ?? (isDark ? darkInk : .white)
       if let text {
         draw(text, pointSize: 10, color: ink, at: center, width: 16)
       } else if category.isPlainOnMap {
@@ -46,21 +55,65 @@ enum PlaceMarkerImage {
     }
   }
 
+  private static func smallDrop(for category: CampusPlaceCategory, text: String?, theme: CampusMapTheme) -> UIImage {
+    UIGraphicsImageRenderer(size: CGSize(width: 26, height: 32)).image { renderer in
+      let center = CGPoint(x: 13, y: 12)
+      renderer.cgContext.setShadow(offset: CGSize(width: 0, height: 0.5), blur: 1.5, color: UIColor.black.withAlphaComponent(0.3).cgColor)
+      theme.markerOutline.setFill()
+      drop(center: center, radius: 10.75, length: 18.5).fill()
+      renderer.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+      (theme.markerFill ?? theme.palette(category).marker).setFill()
+      drop(center: center, radius: 10, length: 16.5).fill()
+      if let text {
+        draw(text, pointSize: 9.5, color: theme.markerIcon, at: center, width: 15)
+      } else if category.isPlainOnMap {
+        theme.markerIcon.setFill()
+        circle(at: center, radius: 3).fill()
+      } else {
+        drawGlyph(of: category, pointSize: 9, color: theme.markerIcon, at: center, fitting: CGSize(width: 13, height: 13))
+      }
+    }
+  }
+
+  private static func bareSymbol(of category: CampusPlaceCategory, text: String?, color: UIColor, edge: UIColor) -> UIImage {
+    UIGraphicsImageRenderer(size: CGSize(width: 26, height: 26)).image { _ in
+      @MainActor func draw(_ color: UIColor, at center: CGPoint) {
+        if let text {
+          self.draw(text, pointSize: 12, color: color, at: center, width: 22)
+        } else if category.isPlainOnMap {
+          color.setFill()
+          circle(at: center, radius: 3).fill()
+        } else {
+          drawGlyph(of: category, pointSize: 13, color: color, at: center, fitting: CGSize(width: 18, height: 18))
+        }
+      }
+      let center = CGPoint(x: 13, y: 13)
+      for step in 0..<12 {
+        let angle = CGFloat(step) * .pi / 6
+        draw(edge, at: CGPoint(x: center.x + cos(angle) * 1.5, y: center.y + sin(angle) * 1.5))
+      }
+      draw(color, at: center)
+    }
+  }
+
   /// How far the place itself is above the bottom of the balloon's picture.
   static let balloonBottomMargin: CGFloat = 12
 
   /// The place in focus, to Apple Maps' measurements: a large disc in a thick border that runs
   /// down into a short tail, over a dot on the very spot.
-  static func balloon(for category: CampusPlaceCategory, text: String? = nil, isDark: Bool, theme: CampusMapGameTheme? = nil) -> UIImage {
+  static func balloon(for category: CampusPlaceCategory, text: String? = nil, isDark: Bool, theme: CampusMapTheme? = nil) -> UIImage {
+    if let theme, theme.markerShape == .pin || theme.markerShape == .drop {
+      return largeDrop(for: category, text: text, theme: theme)
+    }
     let size = CGSize(width: 92, height: 107)
     return UIGraphicsImageRenderer(size: size).image { renderer in
       let context = renderer.cgContext
       let spot = CGPoint(x: size.width / 2, y: size.height - balloonBottomMargin)
       let center = CGPoint(x: spot.x, y: spot.y - 49)
-      let border = theme?.markerFill ?? (isDark ? UIColor(red: 0.14, green: 0.18, blue: 0.24, alpha: 1) : .white)
-      let color = category.palette.marker
+      let border = theme?.markerFill ?? theme?.markerOutline ?? (isDark ? UIColor(red: 0.14, green: 0.18, blue: 0.24, alpha: 1) : .white)
+      let color = (theme?.palette(category) ?? category.palette).marker
       let colors = if let theme {
-        (theme.selectedFill, theme.selectedFill)
+        (theme.selectedFill ?? color, theme.selectedFill ?? color)
       } else if isDark {
         (color.scaled(saturation: 0.68, brightness: 0.96, warmth: 0.012), color.scaled(saturation: 0.96, brightness: 0.84, warmth: -0.016))
       } else {
@@ -87,11 +140,57 @@ enum PlaceMarkerImage {
     }
   }
 
+  /// The place in focus as a drop, its point on the very spot.
+  private static func largeDrop(for category: CampusPlaceCategory, text: String?, theme: CampusMapTheme) -> UIImage {
+    let size = CGSize(width: 92, height: 107)
+    return UIGraphicsImageRenderer(size: size).image { renderer in
+      let context = renderer.cgContext
+      let center = CGPoint(x: size.width / 2, y: size.height - balloonBottomMargin - 46)
+      context.setShadow(offset: CGSize(width: 0, height: 2), blur: 6, color: UIColor.black.withAlphaComponent(0.35).cgColor)
+      (theme.selectedFill ?? theme.palette(category).marker).setFill()
+      drop(center: center, radius: 28, length: 46).fill()
+      context.setShadow(offset: .zero, blur: 0, color: nil)
+      if let text {
+        draw(text, pointSize: 25, color: theme.selectedIcon, at: center, width: 42)
+      } else {
+        drawGlyph(of: category, pointSize: 26, weight: .medium, color: theme.selectedIcon, at: center, fitting: CGSize(width: 32, height: 32))
+      }
+    }
+  }
+
+  /// A circle drawn down to a point `length` below its centre.
+  private static func drop(center: CGPoint, radius: CGFloat, length: CGFloat) -> UIBezierPath {
+    let angle = CGFloat.pi * 0.17
+    let path = UIBezierPath(arcCenter: center, radius: radius, startAngle: .pi - angle, endAngle: angle, clockwise: true)
+    let tip = CGPoint(x: center.x, y: center.y + length)
+    let side = CGPoint(x: cos(angle) * radius, y: sin(angle) * radius)
+    // Leaves the circle along its edge and bends in to the point.
+    let bend = CGPoint(x: side.x - sin(angle) * radius * 0.5, y: side.y + cos(angle) * radius * 0.5)
+    path.addCurve(to: tip, controlPoint1: CGPoint(x: center.x + bend.x, y: center.y + bend.y), controlPoint2: CGPoint(x: tip.x + radius * 0.12, y: tip.y - radius * 0.3))
+    path.addCurve(to: CGPoint(x: center.x - side.x, y: center.y + side.y), controlPoint1: CGPoint(x: tip.x - radius * 0.12, y: tip.y - radius * 0.3), controlPoint2: CGPoint(x: center.x - bend.x, y: center.y + bend.y))
+    path.close()
+    return path
+  }
+
   private static func circle(at center: CGPoint, radius: CGFloat) -> UIBezierPath {
     UIBezierPath(arcCenter: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: true)
   }
 
-  private static func outline(in rect: CGRect, shape: CampusMapGameTheme.MarkerShape?) -> UIBezierPath {
+  private static func outline(in rect: CGRect, shape: CampusMapTheme.MarkerShape?) -> UIBezierPath {
+    if shape == .banner {
+      let bar = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height * 0.16)
+      let path = UIBezierPath(rect: bar)
+      path.append(UIBezierPath(rect: rect.insetBy(dx: rect.width * 0.08, dy: 0)))
+      return path
+    }
+    if shape == .pin {
+      let path = UIBezierPath(ovalIn: rect)
+      path.move(to: CGPoint(x: rect.midX - 4.5, y: rect.maxY - 1.5))
+      path.addLine(to: CGPoint(x: rect.midX + 4.5, y: rect.maxY - 1.5))
+      path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY + 2))
+      path.close()
+      return path
+    }
     guard shape == .cut else { return UIBezierPath(ovalIn: rect) }
     let cut = rect.width * 0.26
     let path = UIBezierPath()
@@ -106,13 +205,18 @@ enum PlaceMarkerImage {
   }
 
   /// The border's outer edge: a circle that curves into its tail instead of meeting it at a corner.
-  private static func balloonOutline(center: CGPoint, shape: CampusMapGameTheme.MarkerShape?) -> UIBezierPath {
+  private static func balloonOutline(center: CGPoint, shape: CampusMapTheme.MarkerShape?) -> UIBezierPath {
     if shape == .cut {
       let path = outline(in: CGRect(x: center.x - 33, y: center.y - 33, width: 66, height: 66), shape: shape)
       path.move(to: CGPoint(x: center.x - 8, y: center.y + 32))
       path.addLine(to: CGPoint(x: center.x + 8, y: center.y + 32))
       path.addLine(to: CGPoint(x: center.x, y: center.y + 41))
       path.close()
+      return path
+    }
+    if shape == .banner {
+      let path = outline(in: CGRect(x: center.x - 33, y: center.y - 33, width: 66, height: 66), shape: shape)
+      path.append(UIBezierPath(rect: CGRect(x: center.x - 2.5, y: center.y + 32, width: 5, height: 14)))
       return path
     }
     func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {

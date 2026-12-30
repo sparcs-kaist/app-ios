@@ -15,6 +15,7 @@ public enum CampusMapStyle: String, CaseIterable, Identifiable, Sendable {
   case leonida
   case losSantos = "los-santos"
   case nightCity = "night-city"
+  case overworld
   case simple
 
   /// The `UserDefaults.standard` key, shared by the setting and the map's `@AppStorage`.
@@ -36,6 +37,7 @@ public enum CampusMapStyle: String, CaseIterable, Identifiable, Sendable {
     case .leonida: "Leonida"
     case .losSantos: "Los Santos"
     case .nightCity: "Night City"
+    case .overworld: "Overworld"
     case .simple: "Simple"
     }
   }

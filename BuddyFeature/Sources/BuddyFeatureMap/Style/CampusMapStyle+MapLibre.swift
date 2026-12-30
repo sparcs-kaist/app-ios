@@ -31,7 +31,7 @@ extension CampusMapStyle {
   /// The font of the place names, one the style's own labels use.
   var labelFontName: String {
     switch self {
-    case .cupertino, .austin, .leonida, .losSantos, .nightCity: "Inter-SemiBold"
+    case .cupertino, .austin, .leonida, .losSantos, .nightCity, .overworld: "Inter-SemiBold"
     case .mountainView: "Roboto-Medium"
     case .simple: "NotoSansMedium"
     }
