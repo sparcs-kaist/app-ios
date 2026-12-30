@@ -26,13 +26,16 @@ struct CampusMapLibreView: UIViewRepresentable {
   let selectedPlaceID: String?
   /// Shows every place at any zoom, even where markers overlap, rather than the ones that fit.
   let showsAllPlaces: Bool
-  let currentLocation: CLLocationCoordinate2D
+  /// Nil to leave the user off the map.
+  let currentLocation: CLLocationCoordinate2D?
   /// Empty while the shuttle isn't in focus.
   let route: [CLLocationCoordinate2D]
   /// The way the user asked for, from start to end; empty when none.
   let directions: [CampusDirectionsLine]
   /// Where the buses are at a moment.
   let buses: (Date) -> [CLLocationCoordinate2D]
+  /// Whether the map can be moved and its places tapped.
+  var isInteractive = true
   /// The tapped place, or nil for a tap on the map itself.
   let onSelect: (String?) -> Void
 
@@ -42,7 +45,11 @@ struct CampusMapLibreView: UIViewRepresentable {
 
   func makeUIView(context: Context) -> MLNMapView {
     // Given a style from the start; without one, MapLibre downloads its own demo map first.
-    let map = MLNMapView(frame: .zero, styleURL: context.coordinator.nextStyleURL())
+    let map = MapView(frame: .zero, styleURL: context.coordinator.nextStyleURL())
+    map.onLayout = { [weak map, weak coordinator = context.coordinator] in
+      guard let map else { return }
+      coordinator?.followCamera(on: map)
+    }
     map.delegate = context.coordinator
     map.automaticallyAdjustsContentInset = false
     map.logoView.isHidden = true
@@ -54,6 +61,14 @@ struct CampusMapLibreView: UIViewRepresentable {
     map.attributionButtonPosition = .bottomLeft
     map.tintColor = .secondaryLabel
     map.setCenter(CampusMapCamera.mainCampus, zoomLevel: 14.3, animated: false)
+
+    guard isInteractive else {
+      map.isScrollEnabled = false
+      map.isZoomEnabled = false
+      map.isRotateEnabled = false
+      map.isPitchEnabled = false
+      return map
+    }
 
     // Single taps pick places, once MapLibre's double tap to zoom has let them go.
     let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.didTap(_:)))
@@ -70,6 +85,16 @@ struct CampusMapLibreView: UIViewRepresentable {
 
   static func dismantleUIView(_ map: MLNMapView, coordinator: Coordinator) {
     coordinator.stop()
+  }
+
+  /// Tells when it has a size, which can be after its style has loaded.
+  private final class MapView: MLNMapView {
+    var onLayout: (() -> Void)?
+
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      onLayout?()
+    }
   }
 
   @MainActor
@@ -131,8 +156,8 @@ struct CampusMapLibreView: UIViewRepresentable {
         if previous.selectedPlaceID != content.selectedPlaceID || previous.showsAllPlaces != content.showsAllPlaces {
           showSelection(in: style)
         }
-        if previous.currentLocation.latitude != content.currentLocation.latitude
-          || previous.currentLocation.longitude != content.currentLocation.longitude {
+        if previous.currentLocation?.latitude != content.currentLocation?.latitude
+          || previous.currentLocation?.longitude != content.currentLocation?.longitude {
           showLocation(in: style)
         }
         if !previous.route.elementsEqual(content.route, by: { $0.latitude == $1.latitude && $0.longitude == $1.longitude }) {
@@ -144,12 +169,14 @@ struct CampusMapLibreView: UIViewRepresentable {
       followCamera(on: map)
     }
 
-    private func followCamera(on map: MLNMapView) {
-      // Nothing fits a view without a size; by the time the style has loaded it has one.
+    func followCamera(on map: MLNMapView) {
+      // Nothing fits a view without a size; it is asked again once it has one.
       guard camera != content.camera, !map.bounds.isEmpty else { return }
       // The first one opens on campus; there is nowhere to travel from.
-      move(map, to: content.camera.target, animated: camera != nil)
+      let isFirst = camera == nil
+      // Noted first, as moving can lay the map out again.
       camera = content.camera
+      move(map, to: content.camera.target, animated: !isFirst)
     }
 
     /// The file of the style to show, or nil while it is the one already showing.
@@ -390,8 +417,11 @@ struct CampusMapLibreView: UIViewRepresentable {
     }
 
     private func showLocation(in style: MLNStyle) {
-      let point = MLNPointFeature()
-      point.coordinate = content.currentLocation
+      let point = content.currentLocation.map { coordinate in
+        let point = MLNPointFeature()
+        point.coordinate = coordinate
+        return point
+      }
       (style.source(withIdentifier: ID.location) as? MLNShapeSource)?.shape = point
     }
 

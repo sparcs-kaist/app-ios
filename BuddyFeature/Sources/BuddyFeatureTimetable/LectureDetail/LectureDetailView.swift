@@ -76,56 +76,61 @@ struct LectureDetailView: View {
   @State private var hasWaitedForFriends = false
 
   var body: some View {
-    ScrollView {
-      LazyVStack(spacing: 20) {
-        // Not for an overlapping lecture, whose Add button first asks to replace what it overlaps,
-        // nor in the inspector, whose Add button is in a bar of its own.
-        if onAdd != nil && !isAdded && !isOverlapping && !isInInspector {
-          TipView(AddFromDetailTip(timetableName: timetableName))
-        }
-
-        // Lecture Summary
-        LectureSummary(lecture: lecture)
-
-        if onAdd != nil && !isAdded && isOverlapping {
-          conflictWarning
-        }
-
-        // Lecture Information
-        LectureInformationSection(
-          lecture: lecture,
-          lectureClass: lectureClass,
-          onOpenSyllabus: syllabusURL == nil ? nil : { presentSyllabus() }
-        )
-
-        if showsFriendsAndReviews {
-          if let friends = viewModel.friends, !friends.isEmpty {
-            LectureFriendsSection(friends: friends)
+    ScrollViewReader { proxy in
+      ScrollView {
+        LazyVStack(spacing: 20) {
+          // Not for an overlapping lecture, whose Add button first asks to replace what it overlaps,
+          // nor in the inspector, whose Add button is in a bar of its own.
+          if onAdd != nil && !isAdded && !isOverlapping && !isInInspector {
+            TipView(AddFromDetailTip(timetableName: timetableName))
           }
 
-          // Lecture Reviews
-          LectureReviewsSection(
-            gradeLetter: lecture.gradeLetter,
-            loadLetter: lecture.loadLetter,
-            speechLetter: lecture.speechLetter,
-            state: viewModel.state,
-            reviews: $viewModel.reviews,
-            reviewDigest: viewModel.reviewDigest,
-            reviewSummaries: viewModel.reviewSummaries,
-            sectionSubtitles: viewModel.course?.sectionSubtitles ?? [:],
-            ownReview: viewModel.ownReview(of: lecture),
-            writtenReviewIDs: viewModel.writtenReviewIDs,
-            canWriteReview: viewModel.canWriteReview(of: lecture),
-            onWriteReview: { presentReviewCompose() },
-            onEditReview: { presentReviewCompose(editing: $0) }
-          )
-        } else {
-          ProgressView()
-            .frame(maxWidth: .infinity, minHeight: 120)
+          // Lecture Summary
+          LectureSummary(lecture: lecture)
+
+          if onAdd != nil && !isAdded && isOverlapping {
+            conflictWarning
+          }
+
+          // Lecture Information
+          LectureInformationSection(
+            lecture: lecture,
+            lectureClass: lectureClass,
+            onOpenSyllabus: syllabusURL == nil ? nil : { presentSyllabus() },
+            building: viewModel.building
+          ) { row in
+            withAnimation(.snappy) { proxy.scrollTo(row) }
+          }
+
+          if showsFriendsAndReviews {
+            if let friends = viewModel.friends, !friends.isEmpty {
+              LectureFriendsSection(friends: friends)
+            }
+
+            // Lecture Reviews
+            LectureReviewsSection(
+              gradeLetter: lecture.gradeLetter,
+              loadLetter: lecture.loadLetter,
+              speechLetter: lecture.speechLetter,
+              state: viewModel.state,
+              reviews: $viewModel.reviews,
+              reviewDigest: viewModel.reviewDigest,
+              reviewSummaries: viewModel.reviewSummaries,
+              sectionSubtitles: viewModel.course?.sectionSubtitles ?? [:],
+              ownReview: viewModel.ownReview(of: lecture),
+              writtenReviewIDs: viewModel.writtenReviewIDs,
+              canWriteReview: viewModel.canWriteReview(of: lecture),
+              onWriteReview: { presentReviewCompose() },
+              onEditReview: { presentReviewCompose(editing: $0) }
+            )
+          } else {
+            ProgressView()
+              .frame(maxWidth: .infinity, minHeight: 120)
+          }
         }
+        .padding([.horizontal, .bottom])
+        .contentWidth()
       }
-      .padding([.horizontal, .bottom])
-      .contentWidth()
     }
     // Content fades under the navigation bar, and in lecture search under the timetable preview.
     .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
@@ -134,10 +139,12 @@ struct LectureDetailView: View {
       async let courseFetch = viewModel.fetchCourse(courseID: lecture.courseID)
       async let reviewsFetch = viewModel.fetchReviews(lecture: lecture)
       async let friendsFetch = viewModel.fetchFriends(lectureID: lecture.id)
+      async let buildingFetch: Void = viewModel.fetchBuilding(of: lectureClass)
 
       await courseFetch
       await reviewsFetch
       await friendsFetch
+      await buildingFetch
     }
     .task {
       try? await Task.sleep(for: .seconds(3))

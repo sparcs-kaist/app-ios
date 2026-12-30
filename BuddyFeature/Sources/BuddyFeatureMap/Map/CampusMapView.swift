@@ -10,10 +10,16 @@ import BuddyDomain
 
 public struct CampusMapView: View {
   @State private var viewModel: CampusMapViewModelProtocol
+  /// The ID of a place to open, cleared once it is.
+  @Binding private var placeToShow: String?
   @Environment(\.scenePhase) private var scenePhase
 
-  public init(_ viewModel: CampusMapViewModelProtocol = CampusMapViewModel()) {
+  public init(
+    _ viewModel: CampusMapViewModelProtocol = CampusMapViewModel(),
+    placeToShow: Binding<String?> = .constant(nil)
+  ) {
     self._viewModel = State(initialValue: viewModel)
+    self._placeToShow = placeToShow
   }
 
   public var body: some View {
@@ -24,7 +30,7 @@ public struct CampusMapView: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       case .loaded:
         if let tiles = viewModel.tiles {
-          CampusExploreView(viewModel: viewModel, tiles: tiles)
+          CampusExploreView(viewModel: viewModel, tiles: tiles, placeToShow: $placeToShow)
         }
       case .error(let message):
         ContentUnavailableView {

@@ -14,6 +14,8 @@ import BuddyDomain
 struct CampusExploreView: View {
   let viewModel: CampusMapViewModelProtocol
   let tiles: CampusMapTiles
+  /// The ID of a place asked for elsewhere in the app, cleared once it shows.
+  @Binding var placeToShow: String?
 
   @State private var searchText = ""
   /// Search is this screen's own: a bar that opens a field over the map. The system's
@@ -83,6 +85,13 @@ struct CampusExploreView: View {
     .toolbar(.hidden, for: .navigationBar)
     .onChange(of: filter) { _, filter in
       camera = filter.map { .fitting(places(in: $0)) } ?? .campus
+    }
+    // One the saved map lacks shows once the current places are here.
+    .onChange(of: placeToShow.flatMap(viewModel.place)?.id, initial: true) { _, id in
+      guard let id, let place = viewModel.place(id: id) else { return }
+      placeToShow = nil
+      directions = nil
+      show(place)
     }
     .task(id: selectedPlaceID) {
       if let selectedPlace { await viewModel.loadDetails(for: selectedPlace) }

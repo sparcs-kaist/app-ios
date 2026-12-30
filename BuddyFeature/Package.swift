@@ -50,6 +50,7 @@ let package = Package(
               "BuddyDomain",
               "Haptica",
               "BuddyFeatureShared",
+              "BuddyFeatureMap",
               .product(
                 name: "TimetableUI",
                 package: "BuddyUI"

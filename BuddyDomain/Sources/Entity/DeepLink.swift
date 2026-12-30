@@ -39,6 +39,8 @@ public enum DeepLink {
   /// A Feed post, at one of its comments when opened from a comment notification.
   case feedPost(id: String, commentID: String? = nil)
   case timetable
+  /// A place on the campus map, such as the building a class is in.
+  case campusPlace(id: String)
 
   public init?(url: URL) {
     let taxiBaseURL = Bundle.main.object(forInfoDictionaryKey: "TaxiBaseURL") as? String ?? "taxi.sparcs.org"

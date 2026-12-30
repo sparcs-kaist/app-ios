@@ -33,6 +33,8 @@ struct MainView: View {
   @State private var taxiPath = NavigationPath()
   @State private var searchPath = NavigationPath()
   @State private var mapPath = NavigationPath()
+  /// A place for the Map tab to open.
+  @State private var mapPlaceID: String?
 
   @Namespace private var namespace
 
@@ -150,7 +152,7 @@ struct MainView: View {
 
   private var mapStack: some View {
     NavigationStack(path: $mapPath) {
-      CampusMapView()
+      CampusMapView(placeToShow: $mapPlaceID)
     }
   }
 
@@ -194,6 +196,11 @@ struct MainView: View {
       openedFeedPostID = id
     case .timetable:
       selectedTab = .timetable
+    case .campusPlace(let id):
+      // The Map tab opens it once its places are here, as if its marker had been tapped.
+      selectedTab = .map
+      mapPath = NavigationPath()
+      mapPlaceID = id
     }
   }
 

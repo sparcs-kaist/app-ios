@@ -14,6 +14,14 @@ struct LectureInformationSection: View {
   let lectureClass: LectureClass?
   /// Shows a row for the syllabus when set.
   let onOpenSyllabus: (() -> Void)?
+  /// Where the class is, once found on the campus map.
+  let building: CampusPlace?
+  /// Scrolls to one of this section's rows.
+  let onReveal: (RowID) -> Void
+
+  enum RowID: Hashable {
+    case classroom
+  }
 
   @Environment(\.openCourse) private var openCourse
 
@@ -55,13 +63,7 @@ struct LectureInformationSection: View {
         description: lecture.professors.isEmpty ? String(localized: "Unknown", bundle: .module) : lecture.professors.map { $0.name }.joined(separator: "\n")
       )
       if let lectureClass {
-        LectureDetailRow(
-          title: String(localized: "Classroom", bundle: .module),
-          // Blank until the class is given a room.
-          description: lectureClass.location.trimmingCharacters(in: .whitespaces).isEmpty
-            ? String(localized: "Unknown", bundle: .module)
-            : lectureClass.location
-        )
+        LectureClassroomRow(lectureClass: lectureClass, building: building) { onReveal(.classroom) }
       }
       LectureDetailRow(title: String(localized: "Capacity", bundle: .module), description: String(lecture.capacity))
       LectureDetailRow(

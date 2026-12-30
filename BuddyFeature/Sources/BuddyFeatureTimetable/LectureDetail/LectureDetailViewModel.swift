@@ -27,6 +27,8 @@ class LectureDetailViewModel {
   var friends: LectureFriends? = nil
   /// Whether it is known if any friends share it, or that they couldn't be loaded.
   private(set) var hasFetchedFriends = false
+  /// The building the class is in; `nil` until found, or when it isn't on the campus map.
+  var building: CampusPlace? = nil
   /// The on-device summary of `reviews`.
   let reviewDigest = ReviewDigestModel(source: "LectureDetailView")
   /// On-device summaries of single reviews.
@@ -48,6 +50,10 @@ class LectureDetailViewModel {
   @ObservationIgnored @Injected(
     \.analyticsService
   ) private var analyticsService: AnalyticsServiceProtocol?
+
+  @ObservationIgnored @Injected(
+    \.campusMapRepository
+  ) private var campusMapRepository: CampusMapRepositoryProtocol?
 
   // MARK: - Own review
 
@@ -97,6 +103,21 @@ class LectureDetailViewModel {
     guard let friendUseCase else { return }
     do {
       friends = try await friendUseCase.fetchLectureFriends(lectureID: lectureID)
+    } catch {
+      crashlyticsService?.recordException(error: error)
+    }
+  }
+
+  /// Not worth an error on screen: without it the classroom is only its name.
+  func fetchBuilding(of lectureClass: LectureClass?) async {
+    guard let campusMapRepository, let lectureClass, lectureClass.campusCode != nil else { return }
+    // Buildings hardly change, so the places as last seen will do when the building is among them.
+    if let saved = await campusMapRepository.savedMap(), let building = lectureClass.building(in: saved.places) {
+      self.building = building
+      return
+    }
+    do {
+      building = lectureClass.building(in: try await campusMapRepository.fetchPlaces())
     } catch {
       crashlyticsService?.recordException(error: error)
     }

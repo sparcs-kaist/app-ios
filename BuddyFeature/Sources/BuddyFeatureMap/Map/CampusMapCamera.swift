@@ -33,6 +33,11 @@ struct CampusMapCamera: Equatable {
     Self(target: .point(place.coordinate, zoom: placeZoom))
   }
 
+  /// Far enough out for landmarks around the place, such as the pond, to tell where on campus it is.
+  static func surroundings(of place: CampusPlace) -> Self {
+    Self(target: .point(place.coordinate, zoom: 14.3))
+  }
+
   static func location(_ coordinate: CLLocationCoordinate2D) -> Self {
     Self(target: .point(coordinate, zoom: 16.3))
   }
