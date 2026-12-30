@@ -23,6 +23,8 @@ struct CampusMapLibreView: UIViewRepresentable {
   /// What the bars, the chips and the sheet cover.
   let insets: UIEdgeInsets
   let places: [CampusPlace]
+  /// Buildings and sculptures to show in 3D.
+  var landmarks: [CampusLandmark] = []
   let selectedPlaceID: String?
   /// Shows every place at any zoom, even where markers overlap, rather than the ones that fit.
   let showsAllPlaces: Bool
@@ -111,6 +113,7 @@ struct CampusMapLibreView: UIViewRepresentable {
       static let routeCasing = "buddy-route-casing"
       static let buses = "buddy-buses"
       static let directions = "buddy-directions"
+      static let landmarks = "buddy-landmarks"
     }
 
     /// From here on every place has its marker, whatever its priority. A whole number, because
@@ -130,6 +133,10 @@ struct CampusMapLibreView: UIViewRepresentable {
     private var bounds: CampusMapTiles.Bounds?
     private var camera: CampusMapCamera?
     private var busUpdates: Task<Void, Never>?
+    private var landmarkLoading: Task<Void, Never>?
+    /// Kept from style to style, by file.
+    private var landmarkModels: [URL: CampusLandmarkModel] = [:]
+    private weak var landmarkLayer: CampusLandmarkLayer?
 
     init(_ content: CampusMapLibreView) {
       self.content = content
@@ -137,6 +144,7 @@ struct CampusMapLibreView: UIViewRepresentable {
 
     func stop() {
       busUpdates?.cancel()
+      landmarkLoading?.cancel()
     }
 
     // MARK: - Updates
@@ -166,6 +174,7 @@ struct CampusMapLibreView: UIViewRepresentable {
           showRoute(in: style)
         }
         if previous.directions != content.directions { showDirections(in: style) }
+        if previous.landmarks != content.landmarks { showLandmarks(on: map) }
       }
 
       followCamera(on: map)
@@ -285,6 +294,7 @@ struct CampusMapLibreView: UIViewRepresentable {
         style.setImage(PlaceMarkerImage.disc(for: category, isDark: content.isDark, theme: theme), forName: PlaceMarkerImage.name(for: category))
         style.setImage(PlaceMarkerImage.balloon(for: category, isDark: content.isDark, theme: theme), forName: PlaceMarkerImage.name(for: category, isSelected: true))
       }
+      addLandmarkLayer(to: style)
       addRouteLayers(to: style)
       addDirectionsLayers(to: style)
       addPlaceLayers(to: style)
@@ -294,11 +304,46 @@ struct CampusMapLibreView: UIViewRepresentable {
       showLocation(in: style)
       showRoute(in: style)
       showDirections(in: style)
+      showLandmarks(on: mapView)
       followCamera(on: mapView)
     }
 
     func mapViewDidFailLoadingMap(_ mapView: MLNMapView, withError error: any Error) {
       logger.error("Map failed to load: \(error.localizedDescription, privacy: .public)")
+    }
+
+    /// Over the style's own 3D buildings and under every name. A style that draws buildings flat
+    /// keeps the landmarks flat too.
+    private func addLandmarkLayer(to style: MLNStyle) {
+      guard let buildings = style.layers.last(where: { $0 is MLNFillExtrusionStyleLayer }) else { return }
+      let layer = CampusLandmarkLayer(
+        identifier: ID.landmarks,
+        tint: .init(style: content.style, isDark: content.isDark),
+        minimumZoom: Double(buildings.minimumZoomLevel)
+      )
+      style.insertLayer(layer, above: buildings)
+      landmarkLayer = layer
+    }
+
+    /// Reads the models that aren't in memory yet, away from the main thread, then draws them all.
+    private func showLandmarks(on map: MLNMapView) {
+      landmarkLoading?.cancel()
+      guard let layer = landmarkLayer, let device = map.backendResource().device else { return }
+      let landmarks = content.landmarks
+      let missing = landmarks.map(\.modelURL).filter { landmarkModels[$0] == nil }
+      landmarkLoading = Task { [weak self, weak map, weak layer] in
+        let read = await Task.detached {
+          missing.reduce(into: [URL: CampusLandmarkModel]()) { models, url in
+            // Reading one takes several times what it leaves behind.
+            autoreleasepool { models[url] = CampusLandmarkModel(contentsOf: url, device: device) }
+          }
+        }.value
+        guard let self, !Task.isCancelled else { return }
+        let models = landmarkModels.merging(read) { _, new in new }
+        landmarkModels = models.filter { url, _ in landmarks.contains { $0.modelURL == url } }
+        layer?.models = landmarks.compactMap { landmark in landmarkModels[landmark.modelURL].map { (landmark, $0) } }
+        map?.triggerRepaint()
+      }
     }
 
     /// The outline around names.

@@ -46,6 +46,7 @@ struct CampusMapContent: View {
           right: proxy.safeAreaInsets.trailing
         ),
         places: places,
+        landmarks: viewModel.landmarks,
         selectedPlaceID: selection,
         showsAllPlaces: showsAllPlaces,
         lectures: lectures.mapValues { lectures in

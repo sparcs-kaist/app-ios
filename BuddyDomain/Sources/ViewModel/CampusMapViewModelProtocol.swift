@@ -13,6 +13,8 @@ public protocol CampusMapViewModelProtocol: Observable {
   /// Set once `state` is `.loaded`.
   var tiles: CampusMapTiles? { get }
   var places: [CampusPlace] { get }
+  /// The buildings and sculptures shown in 3D; empty until they are here.
+  var landmarks: [CampusLandmark] { get }
   var olevTimetable: OLEVTimetable { get }
   /// Pinned place IDs, in the user's order; a new one goes last.
   var pinnedPlaceIDs: [String] { get }

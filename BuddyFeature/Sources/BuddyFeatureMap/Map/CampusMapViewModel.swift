@@ -22,6 +22,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   public var state: CampusMapViewState = .loading
   public var tiles: CampusMapTiles?
   public var places: [CampusPlace] = []
+  public var landmarks: [CampusLandmark] = []
   public var olevTimetable: OLEVTimetable = .empty
   public var pinnedPlaceIDs: [String] = UserDefaults.standard.stringArray(forKey: pinnedPlacesKey) ?? [] {
     didSet { UserDefaults.standard.set(pinnedPlaceIDs, forKey: Self.pinnedPlacesKey) }
@@ -39,6 +40,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   /// The details seen so far, which a refreshed list of places comes without.
   @ObservationIgnored private var details: [String: CampusPlaceDetails] = [:]
   @ObservationIgnored private var isFetching = false
+  @ObservationIgnored private var isFetchingLandmarks = false
   /// When everything last arrived, or nil if something didn't.
   @ObservationIgnored private var lastFetch: Date?
   private static let refreshInterval: TimeInterval = 30 * 60
@@ -69,6 +71,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
       return
     }
     await loadExtras()
+    await loadLandmarks()
   }
 
   public func refreshIfNeeded() async {
@@ -82,6 +85,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
       return
     }
     await loadExtras()
+    await loadLandmarks()
   }
 
   /// Shows the map as last seen, if it was, until `load()` brings what has changed.
@@ -130,6 +134,19 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     }
     // With something missing, such as offline, the next return to the map tries again.
     lastFetch = isComplete ? .now : nil
+  }
+
+  /// Over a hundred megabytes the first time, so nothing else waits for them.
+  private func loadLandmarks() async {
+    guard let campusMapRepository, !isFetchingLandmarks else { return }
+    isFetchingLandmarks = true
+    defer { isFetchingLandmarks = false }
+    do {
+      let landmarks = try await campusMapRepository.fetchLandmarks()
+      if self.landmarks != landmarks { self.landmarks = landmarks }
+    } catch {
+      logger.error("Landmarks unavailable: \(error.localizedDescription, privacy: .public)")
+    }
   }
 
   public func loadDetails(for place: CampusPlace) async {
