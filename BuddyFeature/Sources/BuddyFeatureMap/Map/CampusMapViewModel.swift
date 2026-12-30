@@ -51,10 +51,17 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   public func fetchPlaces() async {
     guard !isFetching else { return }
     state = .loading
+    // A slow connection shouldn't keep a map that is already here from showing.
+    await showSavedMap()
     do {
       try await load()
       state = .loaded
     } catch {
+      guard state != .loaded else {
+        // What is on screen is still worth showing.
+        logger.error("Map not refreshed: \(error.localizedDescription, privacy: .public)")
+        return
+      }
       // Left before it loaded: still to be loaded, rather than failed.
       guard !Task.isCancelled else { return }
       logger.error("Map unavailable: \(error.localizedDescription, privacy: .public)")
@@ -75,6 +82,16 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
       return
     }
     await loadExtras()
+  }
+
+  /// Shows the map as last seen, if it was, until `load()` brings what has changed.
+  private func showSavedMap() async {
+    isFetching = true
+    defer { isFetching = false }
+    guard let saved = await campusMapRepository?.savedMap() else { return }
+    tiles = saved.tiles
+    places = saved.places
+    state = .loaded
   }
 
   /// What the map can't do without.
