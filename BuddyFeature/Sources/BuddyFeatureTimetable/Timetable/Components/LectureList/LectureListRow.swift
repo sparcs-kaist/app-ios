@@ -84,15 +84,10 @@ struct LectureListRow: View {
 	}
 	
 	private func creditLabel(credits: Int, label: String) -> some View {
-		HStack(alignment: .bottom, spacing: 2) {
-			Text("\(credits)")
-				.fontDesign(.rounded)
-				.font(.title3)
-			
-			Text(label)
-				.font(.caption)
-				.offset(y: -1)
-		}
+		Text("\(credits) \(Text(label).textScale(.secondary))")
+			.font(.title3)
+			.fontDesign(.rounded)
+			.lineLimit(1)
 	}
 }
 

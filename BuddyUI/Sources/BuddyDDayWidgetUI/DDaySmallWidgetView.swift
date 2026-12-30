@@ -25,20 +25,7 @@ public struct DDaySmallWidgetView: View {
 					.foregroundStyle(.indigo)
 					.textCase(.uppercase)
 				
-				HStack(alignment: .bottom, spacing: 4) {
-					Text(String(daysLeft))
-						.font(.system(size: 48))
-						.fontDesign(.rounded)
-						.frame(height: 48, alignment: .center)
-						.offset(x: -2)
-					
-					Text("days", bundle: .module)
-						.font(.callout)
-						.fontDesign(.rounded)
-						.padding(.bottom, 2)
-					
-					Spacer(minLength: 0)
-				}
+				dayCount(daysLeft)
 				
 				Spacer()
 				
@@ -59,20 +46,7 @@ public struct DDaySmallWidgetView: View {
 					.foregroundStyle(.indigo)
 					.textCase(.uppercase)
 				
-				HStack(alignment: .bottom, spacing: 4) {
-					Text(String(daysUntil))
-						.font(.system(size: 48))
-						.fontDesign(.rounded)
-						.frame(height: 48, alignment: .center)
-						.offset(x: -2)
-					
-					Text("days", bundle: .module)
-						.font(.callout)
-						.fontDesign(.rounded)
-						.padding(.bottom, 2)
-					
-					Spacer(minLength: 0)
-				}
+				dayCount(daysUntil)
 				
 				Spacer()
 				
@@ -113,6 +87,19 @@ public struct DDaySmallWidgetView: View {
 		case .error:
 			signInRequiredView
 		}
+	}
+	
+	private func dayCount(_ days: Int) -> some View {
+		Text("\(days) \(Text("days", bundle: .module).textScale(.secondary))")
+			.font(.system(size: 48))
+			.fontDesign(.rounded)
+			// Three-digit counts are wider than the widget at full size.
+			.lineLimit(1)
+			.minimumScaleFactor(0.5)
+			// Without this the 48pt height, shorter than the line, would shrink every count.
+			.fixedSize(horizontal: false, vertical: true)
+			.frame(height: 48)
+			.offset(x: -2)
 	}
 	
 	private var signInRequiredView: some View {

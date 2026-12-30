@@ -15,8 +15,8 @@ public struct PostList: View {
   var onRefresh: (() async -> Void)? = nil
   var onLoadMore: (() -> Void)? = nil
   /// Called when a post is tapped, in place of pushing it as a navigation value. Use it where
-  /// the list itself was pushed with `navigationDestination(item:)`: value-based pushes go
-  /// beneath item-based ones in the stack, so the post would open behind the list.
+  /// the list itself was pushed with `navigationDestination(item:)` or a `destination:` link:
+  /// value-based pushes go beneath those in the stack, so the post would open behind the list.
   var onSelect: ((AraPost) -> Void)? = nil
 
   public init(

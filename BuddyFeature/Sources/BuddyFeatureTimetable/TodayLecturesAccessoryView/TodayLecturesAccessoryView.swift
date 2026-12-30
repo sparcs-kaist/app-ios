@@ -56,22 +56,12 @@ public struct TodayLecturesAccessoryView: View {
 
       Spacer()
 
-      HStack(alignment: .bottom, spacing: 4) {
-        Text("\(timetable.credits)")
-          .font(.callout)
-        Text(placement == .expanded ? "Credits" : "CR")
-          .textCase(.uppercase)
-          .font(.caption2)
-
-        Spacer()
-          .frame(width: placement == .expanded ? 4 : 0)
-
-        Text("\(timetable.creditAUs)")
-          .font(.callout)
-        Text("AU")
-          .textCase(.uppercase)
-          .font(.caption2)
+      HStack(alignment: .firstTextBaseline, spacing: placement == .expanded ? 12 : 8) {
+        Text("\(timetable.credits) \(Text(placement == .expanded ? "Credits" : "CR").textScale(.secondary))")
+        Text("\(timetable.creditAUs) \(Text("AU").textScale(.secondary))")
       }
+      .textCase(.uppercase)
+      .font(.callout)
       .fontDesign(.rounded)
     }
   }

@@ -426,15 +426,10 @@ private struct SummaryValue: View {
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 
-			HStack(alignment: .firstTextBaseline, spacing: 2) {
-				Text(value)
-					.font(.title2)
-					.fontWeight(.bold)
-					.fontDesign(.rounded)
-				Text(verbatim: "/\(total)")
-					.font(.subheadline)
-					.foregroundStyle(.secondary)
-			}
+			Text("\(value)\(Text(verbatim: "/\(total)").textScale(.secondary).fontWeight(.regular).foregroundStyle(.secondary))")
+				.font(.title2)
+				.fontWeight(.bold)
+				.fontDesign(.rounded)
 		}
 		.accessibilityElement(children: .combine)
 	}

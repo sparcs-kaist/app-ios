@@ -30,6 +30,16 @@ struct AraMyPostView: View {
         bookmarkedPostView
       }
     }
+    .navigationDestination(item: $selectedPost) { post in
+      PostView(post: post)
+        .addKeyboardVisibilityToEnvironment()
+        .onAppear {
+          vm.markRead(postID: post.id)
+        }
+        .onDisappear {
+          vm.refreshItem(postID: post.id)
+        }
+    }
     .analyticsScreen(name: "Ara My Post", class: String(describing: Self.self))
   }
   
@@ -90,19 +100,12 @@ struct AraMyPostView: View {
       },
       onLoadMore: {
         Task { await vm.loadNextPage() }
-      }
+      },
+      // This list is itself pushed with a `destination:` link (from Ara settings), so a post
+      // pushed as a value would open beneath it.
+      onSelect: { selectedPost = $0 }
     )
     // Capped like PostListView, so on a wide screen posts read as one column.
     .scrollContentWidth()
-    .navigationDestination(for: AraPost.self) { post in
-      PostView(post: post)
-        .addKeyboardVisibilityToEnvironment()
-        .onAppear {
-          vm.markRead(postID: post.id)
-        }
-        .onDisappear {
-          vm.refreshItem(postID: post.id)
-        }
-    }
   }
 }
