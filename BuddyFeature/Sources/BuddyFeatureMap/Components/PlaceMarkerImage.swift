@@ -9,16 +9,16 @@ import SwiftUI
 import UIKit
 import BuddyDomain
 
-/// The pictures MapLibre stamps on the map for places: the category's glyph on its colour, as a
-/// small disc, or as a balloon for the place in focus.
+/// The pictures MapLibre stamps on the map for places: the category's glyph on its colour, or a
+/// shuttle stop's number, as a small disc, or as a balloon for the place in focus.
 @MainActor
 enum PlaceMarkerImage {
-  static func name(for category: CampusPlaceCategory, isSelected: Bool = false) -> String {
-    "place-\(category.rawValue)\(isSelected ? "-selected" : "")"
+  static func name(for category: CampusPlaceCategory, text: String? = nil, isSelected: Bool = false) -> String {
+    "place-\(category.rawValue)\(text.map { "-\($0)" } ?? "")\(isSelected ? "-selected" : "")"
   }
 
   /// White on colour inside a hairline ring; on a dark map the glyph and the ring are dark.
-  static func disc(for category: CampusPlaceCategory, isDark: Bool) -> UIImage {
+  static func disc(for category: CampusPlaceCategory, text: String? = nil, isDark: Bool) -> UIImage {
     let size = CGSize(width: 26, height: 26)
     return UIGraphicsImageRenderer(size: size).image { renderer in
       let ring = CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2)
@@ -30,7 +30,9 @@ enum PlaceMarkerImage {
       fill(UIBezierPath(ovalIn: ring.insetBy(dx: 1, dy: 1)), from: color.mix(with: .white, by: 0.22), to: color, in: renderer.cgContext)
       let center = CGPoint(x: ring.midX, y: ring.midY)
       let ink = isDark ? darkInk : .white
-      if category.isPlainOnMap {
+      if let text {
+        draw(text, pointSize: 10, color: ink, at: center, width: 16)
+      } else if category.isPlainOnMap {
         ink.setFill()
         UIBezierPath(ovalIn: CGRect(x: center.x - 3, y: center.y - 3, width: 6, height: 6)).fill()
       } else {
@@ -44,7 +46,7 @@ enum PlaceMarkerImage {
 
   /// The place in focus, to Apple Maps' measurements: a large disc in a thick border that runs
   /// down into a short tail, over a dot on the very spot.
-  static func balloon(for category: CampusPlaceCategory, isDark: Bool) -> UIImage {
+  static func balloon(for category: CampusPlaceCategory, text: String? = nil, isDark: Bool) -> UIImage {
     let size = CGSize(width: 92, height: 107)
     return UIGraphicsImageRenderer(size: size).image { renderer in
       let context = renderer.cgContext
@@ -66,14 +68,12 @@ enum PlaceMarkerImage {
       fill(circle(at: center, radius: 30), from: colors.0, to: colors.1, in: context)
       colors.1.setFill()
       circle(at: spot, radius: 3).fill()
-      drawGlyph(
-        of: category,
-        pointSize: 30,
-        weight: .medium,
-        color: isDark ? color.scaled(saturation: 0.75, brightness: 0.22) : .white,
-        at: center,
-        fitting: CGSize(width: 36, height: 36)
-      )
+      let ink = isDark ? color.scaled(saturation: 0.75, brightness: 0.22) : .white
+      if let text {
+        draw(text, pointSize: 28, color: ink, at: center, width: 46)
+      } else {
+        drawGlyph(of: category, pointSize: 30, weight: .medium, color: ink, at: center, fitting: CGSize(width: 36, height: 36))
+      }
     }
   }
 
@@ -110,6 +110,19 @@ enum PlaceMarkerImage {
       options: []
     )
     context.restoreGState()
+  }
+
+  /// Shrunk to fit `width`, so "O11" keeps clear of the edge.
+  private static func draw(_ text: String, pointSize: CGFloat, color: UIColor, at center: CGPoint, width: CGFloat) {
+    func string(_ pointSize: CGFloat) -> NSAttributedString {
+      let system = UIFont.systemFont(ofSize: pointSize, weight: .bold)
+      let font = system.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: pointSize) } ?? system
+      return NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color])
+    }
+    let full = string(pointSize)
+    let fitted = string(pointSize * min(1, width / full.size().width))
+    let size = fitted.size()
+    fitted.draw(at: CGPoint(x: center.x - size.width / 2, y: center.y - size.height / 2))
   }
 
   /// Shrunk to fit `limit` where a wide symbol would crowd its disc.

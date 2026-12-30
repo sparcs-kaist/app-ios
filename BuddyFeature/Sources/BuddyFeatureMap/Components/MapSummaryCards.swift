@@ -52,7 +52,7 @@ struct PlaceCarouselCard: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      PlaceIcon(category: place.category, size: 40)
+      PlaceIcon(place: place, size: 40)
 
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 4) {

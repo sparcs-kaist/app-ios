@@ -35,6 +35,11 @@ extension CampusPlace {
     }
   }
 
+  /// What stands in for the category's symbol: a shuttle stop's "O1", numbered the way the bus goes.
+  var iconText: String? {
+    category == .olevStop ? code : nil
+  }
+
   var displayFloor: String? {
     guard let floor = floor?.trimmingCharacters(in: .whitespacesAndNewlines), !floor.isEmpty else {
       return nil

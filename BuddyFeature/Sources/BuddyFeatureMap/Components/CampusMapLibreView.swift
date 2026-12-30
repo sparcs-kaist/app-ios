@@ -315,6 +315,7 @@ struct CampusMapLibreView: UIViewRepresentable {
     }
 
     private func showPlaces(in style: MLNStyle) {
+      addNumberedMarkers(to: style)
       let features = content.places.map { place in
         let feature = MLNPointFeature()
         feature.coordinate = place.coordinate
@@ -326,13 +327,27 @@ struct CampusMapLibreView: UIViewRepresentable {
           "color": place.category.palette.marker.cssColor,
           "labelColor": place.category.palette.label.cssColor,
           "darkLabelColor": place.category.palette.darkLabel.cssColor,
-          "icon": PlaceMarkerImage.name(for: place.category),
-          "selectedIcon": PlaceMarkerImage.name(for: place.category, isSelected: true),
+          "icon": PlaceMarkerImage.name(for: place.category, text: place.iconText),
+          "selectedIcon": PlaceMarkerImage.name(for: place.category, text: place.iconText, isSelected: true),
           "priority": place.priority
         ]
         return feature
       }
       (style.source(withIdentifier: ID.places) as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: features)
+    }
+
+    /// Shuttle stops have markers of their own, known only once the places are.
+    private func addNumberedMarkers(to style: MLNStyle) {
+      for place in content.places {
+        guard let text = place.iconText else { continue }
+        let name = PlaceMarkerImage.name(for: place.category, text: text)
+        guard style.image(forName: name) == nil else { continue }
+        style.setImage(PlaceMarkerImage.disc(for: place.category, text: text, isDark: content.isDark), forName: name)
+        style.setImage(
+          PlaceMarkerImage.balloon(for: place.category, text: text, isDark: content.isDark),
+          forName: PlaceMarkerImage.name(for: place.category, text: text, isSelected: true)
+        )
+      }
     }
 
     private func showSelection(in style: MLNStyle) {

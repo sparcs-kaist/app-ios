@@ -10,16 +10,29 @@ import BuddyDomain
 
 /// The round, tinted category glyph Apple Maps puts beside every place.
 struct PlaceIcon: View {
-  let category: CampusPlaceCategory
+  let place: CampusPlace
   var size: CGFloat = 36
 
   var body: some View {
-    Image(systemName: category.symbolName)
-      .font(.system(size: size * 0.44, weight: .semibold))
+    symbol
       .foregroundStyle(.white)
       .frame(width: size, height: size)
-      .background(category.tint.gradient, in: .circle)
+      .background(place.category.tint.gradient, in: .circle)
       .accessibilityHidden(true)
+  }
+
+  @ViewBuilder
+  private var symbol: some View {
+    if let text = place.iconText {
+      Text(verbatim: text)
+        .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .padding(.horizontal, size * 0.1)
+    } else {
+      Image(systemName: place.category.symbolName)
+        .font(.system(size: size * 0.44, weight: .semibold))
+    }
   }
 }
 
@@ -46,7 +59,7 @@ struct PlaceRow: View {
 
   var body: some View {
     HStack(spacing: 12) {
-      PlaceIcon(category: place.category, size: 40)
+      PlaceIcon(place: place, size: 40)
 
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 4) {
