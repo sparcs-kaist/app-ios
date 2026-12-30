@@ -120,7 +120,7 @@ struct CampusExploreView: View {
     .task(id: selectedPlaceID) {
       if let selectedPlace { await viewModel.loadDetails(for: selectedPlace) }
     }
-    .task(id: directions) { await followDirections() }
+    .task(id: directionsRequest) { await followDirections() }
     .sheet(isPresented: Binding(get: { isSheetPresented }, set: { if !$0 { closeSheet() } })) {
       if let directions {
         CampusDirectionsSheet(
@@ -222,6 +222,19 @@ struct CampusExploreView: View {
   }
 
   // MARK: - Directions
+
+  private struct DirectionsRequest: Equatable {
+    let directions: CampusDirections?
+    let hasTimetable: Bool
+  }
+
+  /// A ride asked for before the timetable arrived is looked for again once it has.
+  private var directionsRequest: DirectionsRequest {
+    DirectionsRequest(
+      directions: directions,
+      hasTimetable: directions?.mode == .olev && !viewModel.olevTimetable.stops.isEmpty
+    )
+  }
 
   private func showDirections(to place: CampusPlace) {
     itineraryState = .finding
