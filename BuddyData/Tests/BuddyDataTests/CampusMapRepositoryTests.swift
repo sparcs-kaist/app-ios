@@ -109,6 +109,47 @@ struct CampusMapRepositoryTests {
     #expect(try await stub.repository.fetchWalks(from: point, to: [point]).first??.distance == 0)
   }
 
+  // MARK: - Landmarks
+
+  private static let landmarks = """
+    [{"id":"E14","lat":36.37,"lon":127.36,"bearing":327.9,"scale":1.0,"model":"landmarks/e14.usdz"},
+     {"id":"GATE","lat":36.36,"lon":127.36,"bearing":0,"scale":1.0,"model":"landmarks/gate.usdz"},
+     {"id":"OLD","lat":36.36,"lon":127.36,"bearing":0,"scale":1.0}]
+    """
+
+  @Test func downloadsTheLandmarksOnceAndKeepsThemOffline() async throws {
+    let stub = try MapAPIStub(files: [
+      "campus.pmtiles": "tiles", "landmarks/landmarks.json": Self.landmarks,
+      "landmarks/e14.usdz": "e14", "landmarks/gate.usdz": "gate"
+    ])
+    _ = try await stub.repository.fetchTiles()
+
+    let landmarks = try await stub.repository.fetchLandmarks()
+
+    // The last one has no model to draw.
+    #expect(landmarks.map(\.id) == ["E14", "GATE"])
+    #expect(landmarks.first?.bearing == 327.9)
+    #expect(try landmarks.map { try String(contentsOf: $0.modelURL, encoding: .utf8) } == ["e14", "gate"])
+    #expect(stub.downloadCount == 4)
+
+    stub.respond { _ in (503, "") }
+    #expect(try await stub.makeRepository().fetchLandmarks() == landmarks)
+    #expect(stub.downloadCount == 4)
+  }
+
+  @Test func aLandmarkThatCantBeDownloadedLeavesTheOthers() async throws {
+    let files = ["landmarks/landmarks.json": Self.landmarks, "landmarks/e14.usdz": "e14", "landmarks/gate.usdz": "gate"]
+    let stub = try MapAPIStub(files: files)
+    stub.serve(files.filter { $0.key != "landmarks/e14.usdz" })
+
+    #expect(try await stub.repository.fetchLandmarks().map(\.id) == ["GATE"])
+  }
+
+  @Test func aReleaseWithoutLandmarksHasNone() async throws {
+    let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles"])
+    #expect(try await stub.repository.fetchLandmarks().isEmpty)
+  }
+
   // MARK: - Places
 
   @Test func readsPlaces() async throws {

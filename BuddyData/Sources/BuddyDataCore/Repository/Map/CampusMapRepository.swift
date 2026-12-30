@@ -88,6 +88,31 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
     }
   }
 
+  public func fetchLandmarks() async throws -> [CampusLandmark] {
+    let files = try await currentRelease().manifest.files
+    // Not every release has them.
+    guard let list = files[CampusMapManifestDTO.landmarks] else { return [] }
+    let landmarks = try JSONDecoder().decode([CampusLandmarkDTO].self, from: Data(contentsOf: try await localFile(list)))
+    return await withTaskGroup(of: (Int, CampusLandmark)?.self) { group in
+      for (index, landmark) in landmarks.enumerated() {
+        guard let file = landmark.model.flatMap({ files[$0] }) else { continue }
+        group.addTask {
+          do {
+            return (index, landmark.toModel(modelURL: try await self.localFile(file)))
+          } catch {
+            logger.error("No landmark \(landmark.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            return nil
+          }
+        }
+      }
+      var loaded: [(Int, CampusLandmark)] = []
+      for await landmark in group {
+        if let landmark { loaded.append(landmark) }
+      }
+      return loaded.sorted { $0.0 < $1.0 }.map { $0.1 }
+    }
+  }
+
   public func fetchPlaceDetails(id: String) async throws -> CampusPlaceDetails {
     try await provider.request(.place(id: id)).map(CampusPlaceDetailsDTO.self).toModel()
   }

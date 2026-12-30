@@ -13,6 +13,8 @@ public protocol CampusMapRepositoryProtocol: Sendable {
   /// The active release's tiles, downloaded once and kept. Without a connection, the last ones.
   func fetchTiles() async throws -> CampusMapTiles
   func fetchPlaces() async throws -> [CampusPlace]
+  /// The active release's 3D landmarks, downloaded once and kept. Those that can't be are left out.
+  func fetchLandmarks() async throws -> [CampusLandmark]
   func fetchPlaceDetails(id: String) async throws -> CampusPlaceDetails
   /// The shuttle's timetable and its road between the stops among `places`. Nil when no OLEV route is running.
   func fetchOLEVTimetable(places: [CampusPlace]) async throws -> OLEVTimetable?

@@ -34,10 +34,25 @@ struct CampusMapManifestDTO: Codable, Sendable {
   static let tiles = "campus.pmtiles"
   static let busRoutes = "bus_routes.geojson"
   static let roads = "routing/graph.json"
+  static let landmarks = "landmarks/landmarks.json"
 
   /// West, south, east, north.
   let bounds: [Double]
   let files: [String: File]
+}
+
+struct CampusLandmarkDTO: Decodable, Sendable {
+  let id: String
+  let lat: Double
+  let lon: Double
+  let bearing: Double
+  let scale: Double
+  /// The USDZ by its name in the release.
+  let model: String?
+
+  func toModel(modelURL: URL) -> CampusLandmark {
+    CampusLandmark(id: id, latitude: lat, longitude: lon, bearing: bearing, scale: scale, modelURL: modelURL)
+  }
 }
 
 // MARK: - Places
