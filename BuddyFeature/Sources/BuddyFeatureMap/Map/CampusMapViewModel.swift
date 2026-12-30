@@ -193,6 +193,11 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     }
   }
 
+  public func reorderPins(_ ids: [String]) {
+    // A pin the map has no place for right now isn't on screen to be put in order, but is kept.
+    pinnedPlaceIDs = ids + pinnedPlaceIDs.filter { !ids.contains($0) }
+  }
+
   public func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu? {
     // A menu is for its day only; yesterday's is worse than none.
     cafeteriaMenus.first { $0.placeID == place.id && Calendar.current.isDateInToday($0.date) }

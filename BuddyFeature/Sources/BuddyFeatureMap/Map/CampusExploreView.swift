@@ -27,6 +27,8 @@ struct CampusExploreView: View {
   @State private var filter: CampusPlaceFilter?
   /// The ID alone: the place itself gains its details while its sheet is open.
   @State private var selectedPlaceID: String?
+  /// Set while the sheet lists the pinned and nearby places.
+  @State private var isShowingPlaces = false
   @State private var camera: CampusMapCamera = .campus
   /// Set while the sheet shows directions rather than the selected place.
   @State private var directions: CampusDirections?
@@ -116,6 +118,10 @@ struct CampusExploreView: View {
           onClose: closeSheet
         )
         .preferredColorScheme(appearance.colorScheme(in: style))
+      } else if isShowingPlaces {
+        CampusPlacesSheet(viewModel: viewModel, onSelect: { show($0) }, onClose: closeSheet)
+          .campusSheet()
+          .preferredColorScheme(appearance.colorScheme(in: style))
       }
     }
   }
@@ -127,7 +133,7 @@ struct CampusExploreView: View {
   }
 
   private var isSheetPresented: Bool {
-    directions != nil || selectedPlace != nil
+    directions != nil || selectedPlace != nil || isShowingPlaces
   }
 
   /// The map's marker selection and the sheet's place are one thing.
@@ -186,6 +192,7 @@ struct CampusExploreView: View {
     closeSearch()
     withAnimation {
       selectedPlaceID = place.id
+      isShowingPlaces = false
       camera = .focused(on: place)
     }
   }
@@ -194,6 +201,7 @@ struct CampusExploreView: View {
     withAnimation {
       directions = nil
       selectedPlaceID = nil
+      isShowingPlaces = false
     }
   }
 
@@ -300,38 +308,9 @@ struct CampusExploreView: View {
   }
 
   private var carousel: some View {
-    ScrollView(.horizontal) {
-      GlassEffectContainer(spacing: 10) {
-        HStack(spacing: 10) {
-          ForEach(carouselPlaces) { place in
-            Button {
-              show(place)
-            } label: {
-              PlaceCarouselCard(place: place, viewModel: viewModel)
-            }
-            .buttonStyle(.plain)
-            // A card says whether its place is open, which only the place's details know.
-            .onScrollVisibilityChange(threshold: 0.1) { isVisible in
-              guard isVisible else { return }
-              Task { await viewModel.loadDetails(for: place) }
-            }
-            .contextMenu {
-              Button(
-                viewModel.isPinned(place) ? String(localized: "Unpin", bundle: .module) : String(localized: "Pin", bundle: .module),
-                systemImage: viewModel.isPinned(place) ? "pin.slash" : "pin"
-              ) {
-                withAnimation { viewModel.togglePin(place) }
-              }
-            }
-          }
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .scrollTargetLayout()
-      }
+    PlaceCarousel(places: carouselPlaces, viewModel: viewModel, onSelect: { show($0) }) {
+      withAnimation { isShowingPlaces = true }
     }
-    .scrollTargetBehavior(.viewAligned)
-    .scrollIndicators(.hidden)
   }
 
   private func showMyLocation() {

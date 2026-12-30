@@ -1120,6 +1120,26 @@
         }
       }
     },
+    "Places" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장소"
+          }
+        }
+      }
+    },
+    "Places you pin appear here." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장소를 고정하면 여기에 표시됩니다."
+          }
+        }
+      }
+    },
     "Popular" : {
       "localizations" : {
         "ko" : {
@@ -1146,6 +1166,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "인쇄소"
+          }
+        }
+      }
+    },
+    "Pull the cards to the right to list your pinned and nearby places, and to reorder your pins." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "카드를 오른쪽으로 당겨 고정된 장소와 주변 장소를 보고, 고정 순서도 바꿔 보세요."
           }
         }
       }
@@ -1240,6 +1270,16 @@
         }
       }
     },
+    "See Places in a List" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장소를 목록으로 보기"
+          }
+        }
+      }
+    },
     "Service" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1287,6 +1327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "접기"
+          }
+        }
+      }
+    },
+    "Show Pinned and Nearby Places" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "고정된 장소와 주변 장소 보기"
           }
         }
       }

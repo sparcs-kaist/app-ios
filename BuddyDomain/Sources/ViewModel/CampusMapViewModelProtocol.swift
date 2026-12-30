@@ -14,7 +14,7 @@ public protocol CampusMapViewModelProtocol: Observable {
   var tiles: CampusMapTiles? { get }
   var places: [CampusPlace] { get }
   var olevTimetable: OLEVTimetable { get }
-  /// Pinned place IDs, in the order they were pinned.
+  /// Pinned place IDs, in the user's order; a new one goes last.
   var pinnedPlaceIDs: [String] { get }
   var currentLatitude: Double { get }
   var currentLongitude: Double { get }
@@ -31,6 +31,8 @@ public protocol CampusMapViewModelProtocol: Observable {
   /// none saves any walking.
   func olevTrip(from start: CampusRoute.Point, to end: CampusRoute.Point) async throws -> OLEVTrip?
   func togglePin(_ place: CampusPlace)
+  /// Puts the pinned places in the order of `ids`.
+  func reorderPins(_ ids: [String])
   func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu?
   func restaurantMenu(for place: CampusPlace) -> RestaurantMenu?
   /// Newest first.
