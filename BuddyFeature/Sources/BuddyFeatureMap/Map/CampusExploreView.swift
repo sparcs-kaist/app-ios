@@ -8,15 +8,15 @@
 import SwiftUI
 import BuddyDomain
 
-/// The Map tab: the campus map fills the screen, with the system's own pieces around it — the
-/// navigation bar's search button, category chips under it, a row of place cards along the bottom
-/// and a sheet for the place in focus.
+/// The Map tab: the campus map fills the screen, with a search bar and the location button over its
+/// top, category chips under them, a row of place cards along the bottom and a sheet for the place
+/// in focus.
 struct CampusExploreView: View {
   let viewModel: CampusMapViewModelProtocol
   let tiles: CampusMapTiles
 
   @State private var searchText = ""
-  /// Search is this screen's own: a toolbar button that opens a field over the map. The system's
+  /// Search is this screen's own: a bar that opens a field over the map. The system's
   /// minimised `searchable` looks the same but never reports being closed — its `isPresented`
   /// binding, its focus and the environment's `isSearching` all stay true — so the results could
   /// not be taken off the map again.
@@ -56,26 +56,10 @@ struct CampusExploreView: View {
       // cards it learns from the safe area.
       .safeAreaPadding(sheetInsets(in: proxy))
       .safeAreaInset(edge: .top, spacing: 0) {
-        PlaceFilterChips(selection: $filter)
-          .background {
-            GeometryReader { filterProxy in
-              Rectangle()
-                .fill(.ultraThinMaterial)
-                .frame(height: proxy.safeAreaInsets.top + filterProxy.size.height + 48)
-                .mask {
-                  VStack(spacing: 0) {
-                    Color.black.frame(height: proxy.safeAreaInsets.top)
-                    LinearGradient(
-                      colors: [.black, .clear],
-                      startPoint: .top,
-                      endPoint: .bottom
-                    )
-                  }
-                }
-                .offset(y: -proxy.safeAreaInsets.top)
-            }
-            .allowsHitTesting(false)
-          }
+        VStack(spacing: 0) {
+          searchBar
+          PlaceFilterChips(selection: $filter)
+        }
       }
       .safeAreaInset(edge: .bottom, spacing: 0) {
         if !isSheetPresented {
@@ -95,25 +79,7 @@ struct CampusExploreView: View {
     // its tint only when left to.
     .environment(\.colorScheme, appearance.colorScheme ?? systemColorScheme)
     .toolbarColorScheme(appearance.colorScheme, for: .navigationBar)
-    .navigationTitle(Text("Campus", bundle: .module))
-    .toolbarTitleDisplayMode(.inlineLarge)
-    .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-    .toolbar {
-      ToolbarItem {
-        Button(String(localized: "My Location", bundle: .module), systemImage: "location.fill", action: showMyLocation)
-      }
-
-      // Search keeps a capsule of its own, always the trailing one.
-      ToolbarSpacer(.fixed)
-
-      ToolbarItem {
-        Button(String(localized: "Search", bundle: .module), systemImage: "magnifyingglass") {
-          withAnimation(.snappy) { isSearching = true }
-        }
-      }
-    }
-    // The search field takes the bar's place while it is open.
-    .toolbar(isSearching ? .hidden : .visible, for: .navigationBar)
+    .toolbar(.hidden, for: .navigationBar)
     .onChange(of: filter) { _, filter in
       camera = filter.map { .fitting(places(in: $0)) } ?? .campus
     }
@@ -281,6 +247,48 @@ struct CampusExploreView: View {
 
   // MARK: - Pieces
 
+  /// What search and its bar share, so the field opens right where the bar was.
+  private static let searchBarHeight: CGFloat = 48
+
+  private var searchBar: some View {
+    GlassEffectContainer(spacing: 10) {
+      HStack(spacing: 10) {
+        Button {
+          withAnimation(.snappy) { isSearching = true }
+        } label: {
+          HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+              .font(.body.weight(.medium))
+            Text("Search KAIST", bundle: .module)
+              .lineLimit(1)
+            Spacer(minLength: 0)
+          }
+          .foregroundStyle(.secondary)
+          .padding(.horizontal, 14)
+          .frame(height: Self.searchBarHeight)
+          .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .capsule)
+
+        Button(action: showMyLocation) {
+          Image(systemName: "location.fill")
+            .font(.system(size: 17, weight: .medium))
+            .frame(width: Self.searchBarHeight, height: Self.searchBarHeight)
+            .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel(Text("My Location", bundle: .module))
+      }
+    }
+    .padding(.horizontal)
+    .padding(.top, 6)
+    .padding(.bottom, 2)
+    // The open search has a field of its own in the same place.
+    .opacity(isSearching ? 0 : 1)
+  }
+
   private var carousel: some View {
     ScrollView(.horizontal) {
       GlassEffectContainer(spacing: 10) {
@@ -328,7 +336,7 @@ struct CampusExploreView: View {
     }
   }
 
-  /// The open search: a field and a close button where the navigation bar was, results below.
+  /// The open search: a field and a close button where the search bar was, results below.
   private var searchResults: some View {
     VStack(spacing: 0) {
       GlassEffectContainer(spacing: 10) {
@@ -357,13 +365,13 @@ struct CampusExploreView: View {
             }
           }
           .padding(.horizontal, 14)
-          .frame(height: 48)
+          .frame(height: Self.searchBarHeight)
           .glassEffect(.regular.interactive(), in: .capsule)
 
           Button(action: closeSearch) {
             Image(systemName: "xmark")
               .font(.system(size: 17, weight: .medium))
-              .frame(width: 48, height: 48)
+              .frame(width: Self.searchBarHeight, height: Self.searchBarHeight)
               .contentShape(.circle)
           }
           .buttonStyle(.plain)
