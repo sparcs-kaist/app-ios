@@ -236,7 +236,7 @@ private struct DirectionsStopPicker: View {
       .searchable(
         text: $query,
         placement: .navigationBarDrawer(displayMode: .always),
-        prompt: Text("Search KAIST", bundle: .module)
+        prompt: Text("Search places or codes", bundle: .module)
       )
       .navigationTitle(end == .start ? Text("Start", bundle: .module) : Text("Destination", bundle: .module))
       .navigationBarTitleDisplayMode(.inline)

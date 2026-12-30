@@ -1210,12 +1210,12 @@
         }
       }
     },
-    "Search KAIST" : {
+    "Search places or codes" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "KAIST 검색"
+            "value" : "장소나 건물 코드 검색"
           }
         }
       }

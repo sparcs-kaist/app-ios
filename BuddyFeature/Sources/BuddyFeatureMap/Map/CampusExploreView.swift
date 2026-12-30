@@ -259,7 +259,7 @@ struct CampusExploreView: View {
           HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
               .font(.body.weight(.medium))
-            Text("Search KAIST", bundle: .module)
+            Text("Search places or codes", bundle: .module)
               .lineLimit(1)
             Spacer(minLength: 0)
           }
@@ -346,7 +346,7 @@ struct CampusExploreView: View {
               .font(.body.weight(.medium))
               .foregroundStyle(.secondary)
 
-            TextField(text: $searchText, prompt: Text("Search KAIST", bundle: .module)) {
+            TextField(text: $searchText, prompt: Text("Search places or codes", bundle: .module)) {
               Text("Search", bundle: .module)
             }
             .focused($isSearchFocused)
