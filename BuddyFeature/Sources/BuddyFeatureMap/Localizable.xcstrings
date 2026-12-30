@@ -351,6 +351,16 @@
         }
       }
     },
+    "Classes" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수업"
+          }
+        }
+      }
+    },
     "Clear" : {
       "localizations" : {
         "ko" : {
@@ -880,6 +890,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다음 버스 %@"
+          }
+        }
+      }
+    },
+    "No classrooms for %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 강의실 없음"
           }
         }
       }

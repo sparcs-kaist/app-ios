@@ -12,19 +12,30 @@ import BuddyDomain
 /// clears it.
 struct PlaceFilterChips: View {
   @Binding var selection: CampusPlaceFilter?
+  /// The semester picked in the Timetable tab, or nil until it is known.
+  let semester: Semester?
+
+  private var filters: [CampusPlaceFilter] {
+    CampusPlaceFilter.allCases.filter { $0 != .classes || semester != nil }
+  }
+
+  private func title(of filter: CampusPlaceFilter) -> String {
+    if filter == .classes, let semester { return semester.description }
+    return filter.title
+  }
 
   var body: some View {
     ScrollView(.horizontal) {
       GlassEffectContainer(spacing: 8) {
         HStack(spacing: 8) {
-          ForEach(CampusPlaceFilter.allCases) { filter in
+          ForEach(filters) { filter in
             let isSelected = selection == filter
             Button {
               withAnimation(.snappy) {
                 selection = isSelected ? nil : filter
               }
             } label: {
-              Label(filter.title, systemImage: filter.symbolName)
+              Label(title(of: filter), systemImage: filter.symbolName)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(isSelected ? .white : .primary)
                 .padding(.horizontal, 14)
@@ -49,6 +60,8 @@ struct PlaceFilterChips: View {
 struct PlaceCarouselCard: View {
   let place: CampusPlace
   let viewModel: CampusMapViewModelProtocol
+  /// The user's lectures there, shown in place of whether it is open.
+  var lectures: [Lecture] = []
 
   var body: some View {
     HStack(spacing: 10) {
@@ -83,7 +96,10 @@ struct PlaceCarouselCard: View {
 
   @ViewBuilder
   private func statusLine(at date: Date) -> some View {
-    if place.category == .olevStop, let next = viewModel.olevTimetable.arrivals(at: place.id, around: date).next {
+    if !lectures.isEmpty {
+      Text(verbatim: lectures.map(\.name).joined(separator: ", "))
+        .foregroundStyle(.secondary)
+    } else if place.category == .olevStop, let next = viewModel.olevTimetable.arrivals(at: place.id, around: date).next {
       Text("Next bus \(next.olevCountdownText())", bundle: .module)
         .foregroundStyle(.blue)
     } else if let status = viewModel.openingStatus(of: place, at: date) {

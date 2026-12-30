@@ -26,6 +26,8 @@ struct CampusMapLibreView: UIViewRepresentable {
   let selectedPlaceID: String?
   /// Shows every place at any zoom, even where markers overlap, rather than the ones that fit.
   let showsAllPlaces: Bool
+  /// The user's lectures to name under each place, by its ID.
+  var lectures: [String: [CampusMapLecture]] = [:]
   /// Nil to leave the user off the map.
   let currentLocation: CLLocationCoordinate2D?
   /// Empty while the shuttle isn't in focus.
@@ -152,7 +154,7 @@ struct CampusMapLibreView: UIViewRepresentable {
 
       // A style that is still loading gets everything in `didFinishLoading`.
       if let style = map.style, style.source(withIdentifier: ID.places) != nil {
-        if previous.places != content.places { showPlaces(in: style) }
+        if previous.places != content.places || previous.lectures != content.lectures { showPlaces(in: style) }
         if previous.selectedPlaceID != content.selectedPlaceID || previous.showsAllPlaces != content.showsAllPlaces {
           showSelection(in: style)
         }
@@ -205,16 +207,20 @@ struct CampusMapLibreView: UIViewRepresentable {
 
     private func move(_ map: MLNMapView, to target: CampusMapCamera.Target, animated: Bool) {
       let camera: MLNMapCamera
+      var insets = content.insets
       switch target {
       case .campus:
-        camera = fitting(Self.mainCampus, on: map)
+        camera = fitting(Self.mainCampus, insets: insets, on: map)
       case .fitting(let coordinates):
+        // Room for the lectures listed under the lowest marker.
+        if !content.lectures.isEmpty { insets.bottom += 48 }
         let latitudes = coordinates.map(\.latitude), longitudes = coordinates.map(\.longitude)
         camera = fitting(
           MLNCoordinateBounds(
             sw: CLLocationCoordinate2D(latitude: latitudes.min() ?? 0, longitude: longitudes.min() ?? 0),
             ne: CLLocationCoordinate2D(latitude: latitudes.max() ?? 0, longitude: longitudes.max() ?? 0)
           ),
+          insets: insets,
           margin: 36,
           on: map
         )
@@ -232,7 +238,7 @@ struct CampusMapLibreView: UIViewRepresentable {
         camera,
         withDuration: animated ? 0.6 : 0,
         animationTimingFunction: CAMediaTimingFunction(name: .easeInEaseOut),
-        edgePadding: content.insets
+        edgePadding: insets
       )
     }
 
@@ -252,9 +258,14 @@ struct CampusMapLibreView: UIViewRepresentable {
       ne: CLLocationCoordinate2D(latitude: 36.3758, longitude: 127.3678)
     )
 
-    private func fitting(_ bounds: MLNCoordinateBounds, margin: CGFloat = 0, on map: MLNMapView) -> MLNMapCamera {
+    private func fitting(
+      _ bounds: MLNCoordinateBounds,
+      insets: UIEdgeInsets,
+      margin: CGFloat = 0,
+      on map: MLNMapView
+    ) -> MLNMapCamera {
       let level = MLNMapCamera(lookingAtCenter: map.centerCoordinate, altitude: map.camera.altitude, pitch: 0, heading: 0)
-      var padding = content.insets
+      var padding = insets
       padding.top += margin
       padding.bottom += margin
       padding.left += margin
@@ -290,11 +301,46 @@ struct CampusMapLibreView: UIViewRepresentable {
       logger.error("Map failed to load: \(error.localizedDescription, privacy: .public)")
     }
 
+    /// The outline around names.
+    private var labelHalo: UIColor {
+      theme?.casing ?? (content.isDark ? UIColor(red: 0.11, green: 0.13, blue: 0.17, alpha: 0.95) : .white)
+    }
+
+    /// A place's name, and under it a line for each lecture there: a dot in its timetable colour,
+    /// then its name in the same colour, made readable.
+    private func labelText(_ name: String) -> NSExpression {
+      var format: [Any] = ["format", ["get", name], [String: Any]()]
+      for index in 0..<(content.lectures.values.map(\.count).max() ?? 0) {
+        format += [
+          ["get", "lectureDot\(index)"],
+          ["font-scale": 1, "text-color": ["to-color", ["get", "lectureColor\(index)"]]] as [String: Any],
+          ["get", "lecture\(index)"],
+          ["font-scale": 0.85, "text-color": ["to-color", ["get", "lectureTextColor\(index)"]]] as [String: Any]
+        ] as [Any]
+      }
+      return NSExpression(mglJSONObject: format)
+    }
+
+    /// What `labelText` reads for one place. Every place has a value for every line, if an empty one.
+    private func lectureAttributes(of place: CampusPlace) -> [String: Any] {
+      let lectures = content.lectures[place.id] ?? []
+      var attributes: [String: Any] = [:]
+      for index in 0..<(content.lectures.values.map(\.count).max() ?? 0) {
+        let lecture = lectures.indices.contains(index) ? lectures[index] : nil
+        attributes["lectureDot\(index)"] = lecture == nil ? "" : "\n•"
+        // A space that keeps the dot on the name's first line.
+        attributes["lecture\(index)"] = lecture.map { "\u{00A0}" + $0.name.drawableOnMap } ?? ""
+        attributes["lectureColor\(index)"] = (lecture?.color ?? .black).cssColor
+        attributes["lectureTextColor\(index)"] = (lecture?.color ?? .black).readable(on: labelHalo).cssColor
+      }
+      return attributes
+    }
+
     private func addPlaceLayers(to style: MLNStyle) {
       let source = MLNShapeSource(identifier: ID.places, shape: nil)
       style.addSource(source)
 
-      let halo = theme?.casing ?? (content.isDark ? UIColor(red: 0.11, green: 0.13, blue: 0.17, alpha: 0.95) : UIColor.white)
+      let halo = labelHalo
 
       // Under the markers, so it shows only the places whose marker found no room.
       let dots = MLNCircleStyleLayer(identifier: ID.placeDots, source: source)
@@ -319,10 +365,7 @@ struct CampusMapLibreView: UIViewRepresentable {
 
       let places = layer(ID.places)
       places.iconImageName = NSExpression(forKeyPath: "icon")
-      places.text = NSExpression(forKeyPath: "label")
       places.textFontSize = NSExpression(forConstantValue: 12)
-      // Beside the marker where there is room, else under or over it.
-      places.textVariableAnchor = NSExpression(forConstantValue: ["left", "right", "top", "bottom"])
       places.textRadialOffset = NSExpression(forConstantValue: 1.05)
       places.textJustification = NSExpression(forConstantValue: "auto")
       // A marker stays where its name doesn't fit.
@@ -332,7 +375,6 @@ struct CampusMapLibreView: UIViewRepresentable {
 
       let selected = layer(ID.selectedPlace)
       selected.iconImageName = NSExpression(forKeyPath: "selectedIcon")
-      selected.text = NSExpression(forKeyPath: "name")
       selected.textAnchor = NSExpression(forConstantValue: "top")
       // Plain black or white, which sets it apart from the names around it.
       selected.textColor = NSExpression(forConstantValue: content.isDark ? UIColor.white : UIColor(white: 0.12, alpha: 1))
@@ -349,6 +391,14 @@ struct CampusMapLibreView: UIViewRepresentable {
 
     private func showPlaces(in style: MLNStyle) {
       addNumberedMarkers(to: style)
+      // Beside the marker where there is room, else under or over it; with lectures to list, under
+      // it first.
+      let places = style.layer(withIdentifier: ID.places) as? MLNSymbolStyleLayer
+      places?.textVariableAnchor = NSExpression(
+        forConstantValue: content.lectures.isEmpty ? ["left", "right", "top", "bottom"] : ["top", "left", "right", "bottom"]
+      )
+      places?.text = labelText("label")
+      (style.layer(withIdentifier: ID.selectedPlace) as? MLNSymbolStyleLayer)?.text = labelText("name")
       let features = content.places.map { place in
         let palette = theme?.palette(place.category) ?? place.category.palette
         let feature = MLNPointFeature()
@@ -364,7 +414,7 @@ struct CampusMapLibreView: UIViewRepresentable {
           "icon": PlaceMarkerImage.name(for: place.category, text: place.iconText),
           "selectedIcon": PlaceMarkerImage.name(for: place.category, text: place.iconText, isSelected: true),
           "priority": place.priority
-        ]
+        ].merging(lectureAttributes(of: place)) { value, _ in value }
         return feature
       }
       (style.source(withIdentifier: ID.places) as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: features)
@@ -574,7 +624,49 @@ struct CampusMapLibreView: UIViewRepresentable {
   }
 }
 
+/// A lecture to name on the map.
+struct CampusMapLecture: Equatable {
+  let name: String
+  /// Its colour in the timetable.
+  let color: UIColor
+}
+
 private extension UIColor {
+  /// The same hue, darker or lighter until it can be read over `background`. Timetable colours are
+  /// made to sit behind text, and many are too pale or too dark to be it.
+  func readable(on background: UIColor) -> UIColor {
+    let isLight = background.luminance > 0.18
+    let end: UIColor = isLight ? .black : .white
+    // Dark maps are not as dark as the outline, so the text has to stand out by more.
+    let contrast = isLight ? 4.5 : 8
+    return stride(from: 0.0, through: 1, by: 0.05).lazy
+      .map { self.mixed(with: end, by: $0) }
+      .first { $0.contrast(with: background) >= contrast } ?? end
+  }
+
+  private func mixed(with other: UIColor, by fraction: Double) -> UIColor {
+    let from = components, to = other.components
+    let mixed = zip(from, to).map { $0 + ($1 - $0) * fraction }
+    return UIColor(red: mixed[0], green: mixed[1], blue: mixed[2], alpha: 1)
+  }
+
+  /// As WCAG defines it, from 1 to 21.
+  private func contrast(with other: UIColor) -> Double {
+    let pair = [luminance, other.luminance]
+    return (pair.max()! + 0.05) / (pair.min()! + 0.05)
+  }
+
+  private var luminance: Double {
+    let linear = components.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+  }
+
+  private var components: [Double] {
+    var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+    getRed(&red, green: &green, blue: &blue, alpha: nil)
+    return [red, green, blue].map { min(max(Double($0), 0), 1) }
+  }
+
   /// As a style expression reads a colour.
   var cssColor: String {
     var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0

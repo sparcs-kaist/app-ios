@@ -152,7 +152,11 @@ struct MainView: View {
 
   private var mapStack: some View {
     NavigationStack(path: $mapPath) {
-      CampusMapView(placeToShow: $mapPlaceID)
+      CampusMapView(
+        placeToShow: $mapPlaceID,
+        semester: timetableViewModel.selectedSemester,
+        timetable: timetableViewModel.timetable
+      )
     }
   }
 

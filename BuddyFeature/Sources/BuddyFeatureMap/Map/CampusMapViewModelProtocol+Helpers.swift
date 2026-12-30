@@ -46,6 +46,18 @@ extension CampusMapViewModelProtocol {
       .map { $0 }
   }
 
+  /// The lectures held in each building, by its ID, in the timetable's order.
+  func lecturesByBuilding(in timetable: Timetable?) -> [String: [Lecture]] {
+    var lectures: [String: [Lecture]] = [:]
+    for lecture in timetable?.lectures ?? [] {
+      // Most meet twice a week in the same room.
+      for id in Set(lecture.classes.compactMap { $0.building(in: places)?.id }) {
+        lectures[id, default: []].append(lecture)
+      }
+    }
+    return lectures
+  }
+
   /// Matches names in either language, codes and keywords, so "카마", "N11" and "Kaimaru" all work.
   /// The best matches come first, and the nearest of those equally good.
   func search(_ query: String) -> [CampusPlace] {

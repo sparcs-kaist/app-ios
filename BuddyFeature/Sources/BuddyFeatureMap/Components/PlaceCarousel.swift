@@ -14,6 +14,8 @@ import BuddyDomain
 struct PlaceCarousel: View {
   let places: [CampusPlace]
   let viewModel: CampusMapViewModelProtocol
+  /// The user's lectures at each place, by its ID, where they are what the row is about.
+  var lectures: [String: [Lecture]] = [:]
   let onSelect: (CampusPlace) -> Void
   let onShowAll: () -> Void
 
@@ -83,7 +85,7 @@ struct PlaceCarousel: View {
     Button {
       onSelect(place)
     } label: {
-      PlaceCarouselCard(place: place, viewModel: viewModel)
+      PlaceCarouselCard(place: place, viewModel: viewModel, lectures: lectures[place.id] ?? [])
     }
     .buttonStyle(.plain)
     .accessibilityAction(named: Text("Show Pinned and Nearby Places", bundle: .module), showAll)

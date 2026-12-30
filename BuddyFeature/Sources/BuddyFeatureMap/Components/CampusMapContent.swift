@@ -9,6 +9,7 @@ import CoreLocation
 import SwiftUI
 import UIKit
 import BuddyDomain
+import TimetableUI
 
 /// The campus map: a marker per place, the OLEV route with its buses when OLEV is in focus, and a
 /// stand-in for the user's location.
@@ -24,9 +25,12 @@ struct CampusMapContent: View {
   var directions: [CampusDirectionsLine] = []
   /// Shows every one of `places`, even where markers overlap.
   var showsAllPlaces: Bool = false
+  /// The user's lectures to name under each place, by its ID.
+  var lectures: [String: [Lecture]] = [:]
 
   @AppStorage(CampusMapStyle.storageKey) private var style: CampusMapStyle = .standard
   @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.timetableTheme) private var timetableTheme
 
   var body: some View {
     GeometryReader { proxy in
@@ -44,6 +48,9 @@ struct CampusMapContent: View {
         places: places,
         selectedPlaceID: selection,
         showsAllPlaces: showsAllPlaces,
+        lectures: lectures.mapValues { lectures in
+          lectures.map { CampusMapLecture(name: $0.name, color: UIColor(timetableTheme.color(forCourseID: $0.courseID))) }
+        },
         currentLocation: viewModel.currentLocation.coordinate,
         route: showsOLEVRoute ? routeCoordinates : [],
         directions: directions,

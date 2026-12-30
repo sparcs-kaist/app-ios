@@ -14,6 +14,9 @@ import BuddyDomain
 struct CampusExploreView: View {
   let viewModel: CampusMapViewModelProtocol
   let tiles: CampusMapTiles
+  /// The semester picked in the Timetable tab, and its timetable once that has loaded.
+  let semester: Semester?
+  let timetable: Timetable?
   /// The ID of a place asked for elsewhere in the app, cleared once it shows.
   @Binding var placeToShow: String?
 
@@ -54,7 +57,8 @@ struct CampusExploreView: View {
         selection: selection,
         showsOLEVRoute: directions == nil && (filter == .olev || selectedPlace?.category == .olevStop),
         directions: directions == nil ? [] : itineraryState.itinerary.map(viewModel.lines) ?? [],
-        showsAllPlaces: filter != nil
+        showsAllPlaces: filter != nil,
+        lectures: lectures
       )
       // Tells the map what the sheet covers, so a focused place lands in the part still showing:
       // the leading side on a wide screen, the bottom otherwise. The bars, the chips and the
@@ -63,7 +67,7 @@ struct CampusExploreView: View {
       .safeAreaInset(edge: .top, spacing: 0) {
         VStack(spacing: 0) {
           searchBar
-          PlaceFilterChips(selection: $filter)
+          PlaceFilterChips(selection: $filter, semester: semester)
         }
       }
       .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -87,6 +91,11 @@ struct CampusExploreView: View {
     .toolbar(.hidden, for: .navigationBar)
     .onChange(of: filter) { _, filter in
       camera = filter.map { .fitting(places(in: $0)) } ?? .campus
+    }
+    // Another semester or timetable was picked, or this one arrived, with its classes on the map.
+    .onChange(of: filter == .classes ? places(in: .classes).map(\.id) : nil) { old, new in
+      guard old != nil, new != nil, !isSheetPresented else { return }
+      camera = .fitting(places(in: .classes))
     }
     // One the saved map lacks shows once the current places are here.
     .onChange(of: placeToShow.flatMap(viewModel.place)?.id, initial: true) { _, id in
@@ -171,6 +180,11 @@ struct CampusExploreView: View {
     return pinned + nearby.prefix(6)
   }
 
+  /// The lectures in each building, by its ID, while the map is about them.
+  private var lectures: [String: [Lecture]] {
+    filter == .classes ? viewModel.lecturesByBuilding(in: timetable) : [:]
+  }
+
   private func sheetInsets(in proxy: GeometryProxy) -> EdgeInsets {
     guard isSheetPresented else { return EdgeInsets() }
     if horizontalSizeClass == .regular {
@@ -183,8 +197,9 @@ struct CampusExploreView: View {
   }
 
   private func places(in filter: CampusPlaceFilter) -> [CampusPlace] {
-    // Nearby is the handful around you, not the whole campus sorted by distance.
-    viewModel.nearby(filter.categories, limit: filter == .nearby ? 12 : .max)
+    guard filter == .classes else { return viewModel.nearby(filter.categories, limit: .max) }
+    let lectures = viewModel.lecturesByBuilding(in: timetable)
+    return viewModel.nearby(limit: .max).filter { lectures[$0.id] != nil }
   }
 
   private func show(_ place: CampusPlace) {
@@ -307,9 +322,28 @@ struct CampusExploreView: View {
     .opacity(isSearching ? 0 : 1)
   }
 
+  @ViewBuilder
   private var carousel: some View {
-    PlaceCarousel(places: carouselPlaces, viewModel: viewModel, onSelect: { show($0) }) {
-      withAnimation { isShowingPlaces = true }
+    let places = carouselPlaces
+    if filter == .classes, places.isEmpty {
+      // Not before the timetable is here to tell.
+      if let semester, timetable != nil {
+        Text("No classrooms for \(semester.description)", bundle: .module)
+          .font(.subheadline.weight(.medium))
+          .padding(.horizontal, 18)
+          .padding(.vertical, 12)
+          .glassEffect(.regular, in: .capsule)
+          .padding(.vertical, 8)
+      }
+    } else {
+      PlaceCarousel(
+        places: places,
+        viewModel: viewModel,
+        lectures: lectures,
+        onSelect: { show($0) }
+      ) {
+        withAnimation { isShowingPlaces = true }
+      }
     }
   }
 

@@ -7,19 +7,28 @@
 
 import SwiftUI
 import BuddyDomain
+import TimetableUI
 
 public struct CampusMapView: View {
   @State private var viewModel: CampusMapViewModelProtocol
   /// The ID of a place to open, cleared once it is.
   @Binding private var placeToShow: String?
+  private let semester: Semester?
+  private let timetable: Timetable?
   @Environment(\.scenePhase) private var scenePhase
 
+  /// `semester` and `timetable` are the ones picked in the Timetable tab, whose classrooms the map
+  /// can show.
   public init(
     _ viewModel: CampusMapViewModelProtocol = CampusMapViewModel(),
-    placeToShow: Binding<String?> = .constant(nil)
+    placeToShow: Binding<String?> = .constant(nil),
+    semester: Semester? = nil,
+    timetable: Timetable? = nil
   ) {
     self._viewModel = State(initialValue: viewModel)
     self._placeToShow = placeToShow
+    self.semester = semester
+    self.timetable = timetable
   }
 
   public var body: some View {
@@ -30,7 +39,13 @@ public struct CampusMapView: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       case .loaded:
         if let tiles = viewModel.tiles {
-          CampusExploreView(viewModel: viewModel, tiles: tiles, placeToShow: $placeToShow)
+          CampusExploreView(
+            viewModel: viewModel,
+            tiles: tiles,
+            semester: semester,
+            timetable: timetable,
+            placeToShow: $placeToShow
+          )
         }
       case .error(let message):
         ContentUnavailableView {
@@ -45,6 +60,7 @@ public struct CampusMapView: View {
       }
     }
     .scrollEdgeEffectStyle(.soft, for: .top)
+    .timetableThemeFromSettings()
     .task {
       if viewModel.state == .loading {
         await viewModel.fetchPlaces()

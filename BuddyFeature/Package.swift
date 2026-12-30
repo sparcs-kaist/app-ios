@@ -157,6 +157,7 @@ let package = Package(
           dependencies: [
             "BuddyDomain",
             "BuddyFeatureShared",
+            .product(name: "TimetableUI", package: "BuddyUI"),
             .product(name: "MapLibre", package: "maplibre-gl-native-distribution"),
           ],
           resources: [

@@ -143,8 +143,8 @@ extension CampusPlaceCategory {
 
 /// The groups offered as filter chips; the backend's categories are too fine-grained to list.
 enum CampusPlaceFilter: String, CaseIterable, Identifiable {
-  /// Whatever is closest, of any kind.
-  case nearby
+  /// The buildings the user's classes are in. Its title is the semester's name.
+  case classes
   case dining
   case cafes
   case olev
@@ -157,7 +157,7 @@ enum CampusPlaceFilter: String, CaseIterable, Identifiable {
 
   var title: String {
     switch self {
-    case .nearby: String(localized: "Nearby", bundle: .module)
+    case .classes: String(localized: "Classes", bundle: .module)
     case .dining: String(localized: "Dining", bundle: .module)
     case .cafes: String(localized: "Cafés", bundle: .module)
     case .olev: String(localized: "OLEV", bundle: .module)
@@ -170,7 +170,7 @@ enum CampusPlaceFilter: String, CaseIterable, Identifiable {
 
   var symbolName: String {
     switch self {
-    case .nearby: "location.fill"
+    case .classes: "graduationcap.fill"
     case .dining: "fork.knife"
     case .cafes: "cup.and.saucer.fill"
     case .olev: "bus.fill"
@@ -183,10 +183,10 @@ enum CampusPlaceFilter: String, CaseIterable, Identifiable {
 
   var tint: Color {
     let palette: PlacePalette = switch self {
-    case .nearby, .olev: .transit
+    case .olev: .transit
     case .dining, .cafes: .food
     case .stores: .shop
-    case .study: .education
+    case .classes, .study: .education
     case .housing: .lodging
     case .health: .outdoors
     }
@@ -195,7 +195,8 @@ enum CampusPlaceFilter: String, CaseIterable, Identifiable {
 
   var categories: Set<CampusPlaceCategory> {
     switch self {
-    case .nearby: Set(CampusPlaceCategory.allCases)
+    // By timetable, not by category.
+    case .classes: []
     case .dining: [.cafeteria, .restaurant]
     case .cafes: [.cafe]
     case .olev: [.olevStop]
