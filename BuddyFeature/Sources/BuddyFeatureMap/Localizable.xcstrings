@@ -1010,6 +1010,16 @@
         }
       }
     },
+    "Opens at %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 오픈"
+          }
+        }
+      }
+    },
     "Opens tomorrow %@" : {
       "localizations" : {
         "ko" : {

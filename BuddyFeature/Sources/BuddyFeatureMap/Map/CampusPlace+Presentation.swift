@@ -259,17 +259,20 @@ extension OpeningStatus {
     case .open: String(localized: "Open", bundle: .module)
     case .closingSoon: String(localized: "Closing Soon", bundle: .module)
     case .openingSoon: String(localized: "Opening Soon", bundle: .module)
+    // Between a cafeteria's meals, say: "Closed" would read as done for the day.
+    case .closed(let opens?, 0): String(localized: "Opens at \(opens.minutesAsTimeText)", bundle: .module)
     case .closed: String(localized: "Closed", bundle: .module)
     }
   }
 
   var detail: String? {
     switch self {
-    case .alwaysOpen:
+    // One that opens later today says when in its title.
+    case .alwaysOpen, .closed(_?, 0):
       return nil
     case .open(let closes), .closingSoon(let closes):
       return String(localized: "Closes \(closes.minutesAsTimeText)", bundle: .module)
-    case .openingSoon(let opens), .closed(let opens?, 0):
+    case .openingSoon(let opens):
       return String(localized: "Opens \(opens.minutesAsTimeText)", bundle: .module)
     case .closed(let opens?, 1):
       return String(localized: "Opens tomorrow \(opens.minutesAsTimeText)", bundle: .module)
@@ -284,7 +287,7 @@ extension OpeningStatus {
   var tint: Color {
     switch self {
     case .alwaysOpen, .open: .green
-    case .closingSoon, .openingSoon: .orange
+    case .closingSoon, .openingSoon, .closed(_?, 0): .orange
     case .closed: .red
     }
   }
