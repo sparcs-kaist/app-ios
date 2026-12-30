@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 30/12/2026.
 //
 
+import CoreText
 import Foundation
 import BuddyDomain
 
@@ -15,6 +16,7 @@ extension CampusMapStyle {
     guard let assets = Bundle.module.url(forResource: "MapAssets", withExtension: nil) else {
       throw CocoaError(.fileNoSuchFile)
     }
+    _ = Self.registeredFonts
     let name = "\(rawValue)-\(isDark || isAlwaysDark ? "dark" : "light")"
     let template = try String(contentsOf: assets.appending(path: "styles/\(name).json"), encoding: .utf8)
     let json = template
@@ -31,11 +33,20 @@ extension CampusMapStyle {
   /// The font of the place names, one the style's own labels use.
   var labelFontName: String {
     switch self {
-    case .cupertino, .austin, .leonida, .losSantos, .nightCity, .overworld: "Inter-SemiBold"
-    case .mountainView: "Roboto-Medium"
-    case .simple: "NotoSansMedium"
+    case .cupertino, .austin, .leonida, .losSantos, .nightCity, .overworld: "Pretendard-SemiBold"
+    case .mountainView, .simple: "Pretendard-Medium"
     }
   }
+
+  /// Latin letters are drawn from the glyphs beside the styles. MapLibre draws Hangul itself, from
+  /// the font `MLNIdeographicFontFamilyName` names in the app's Info.plist, which has to be
+  /// registered before a map loads.
+  private static let registeredFonts: Void = {
+    let fonts = Bundle.module.urls(forResourcesWithExtension: "otf", subdirectory: "MapAssets/fonts") ?? []
+    for font in fonts {
+      CTFontManagerRegisterFontsForURL(font as CFURL, .process, nil)
+    }
+  }()
 }
 
 private extension String {
