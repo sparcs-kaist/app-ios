@@ -239,9 +239,10 @@ struct CampusMapLibreView: UIViewRepresentable {
 
     /// A style starts without any of this, so it is added again each time one loads.
     func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+      let theme = content.style.gameTheme
       for category in CampusPlaceCategory.allCases {
-        style.setImage(PlaceMarkerImage.disc(for: category, isDark: content.isDark, isMonochrome: content.style.hasMonochromeMarkers), forName: PlaceMarkerImage.name(for: category))
-        style.setImage(PlaceMarkerImage.balloon(for: category, isDark: content.isDark, isMonochrome: content.style.hasMonochromeMarkers), forName: PlaceMarkerImage.name(for: category, isSelected: true))
+        style.setImage(PlaceMarkerImage.disc(for: category, isDark: content.isDark, theme: theme), forName: PlaceMarkerImage.name(for: category))
+        style.setImage(PlaceMarkerImage.balloon(for: category, isDark: content.isDark, theme: theme), forName: PlaceMarkerImage.name(for: category, isSelected: true))
       }
       addRouteLayers(to: style)
       addDirectionsLayers(to: style)
@@ -263,15 +264,15 @@ struct CampusMapLibreView: UIViewRepresentable {
       let source = MLNShapeSource(identifier: ID.places, shape: nil)
       style.addSource(source)
 
-      let halo = content.style.hasMonochromeMarkers ? UIColor.black : content.isDark ? UIColor(red: 0.11, green: 0.13, blue: 0.17, alpha: 0.95) : UIColor.white
+      let theme = content.style.gameTheme
+      let halo = theme?.casing ?? (content.isDark ? UIColor(red: 0.11, green: 0.13, blue: 0.17, alpha: 0.95) : UIColor.white)
 
       // Under the markers, so it shows only the places whose marker found no room.
       let dots = MLNCircleStyleLayer(identifier: ID.placeDots, source: source)
       dots.minimumZoomLevel = Self.dotZoom
       dots.circleRadius = NSExpression(forConstantValue: 2.5)
-      dots.circleColor = content.style.hasMonochromeMarkers
-        ? NSExpression(forConstantValue: UIColor.white)
-        : NSExpression(mglJSONObject: ["to-color", ["get", "color"]])
+      dots.circleColor = theme.map { NSExpression(forConstantValue: $0.markerIcon) }
+        ?? NSExpression(mglJSONObject: ["to-color", ["get", "color"]])
       dots.circleStrokeColor = NSExpression(forConstantValue: halo)
       dots.circleStrokeWidth = NSExpression(forConstantValue: 0.75)
       style.addLayer(dots)
@@ -279,9 +280,8 @@ struct CampusMapLibreView: UIViewRepresentable {
       func layer(_ identifier: String) -> MLNSymbolStyleLayer {
         let layer = MLNSymbolStyleLayer(identifier: identifier, source: source)
         layer.textFontNames = NSExpression(forConstantValue: [content.style.labelFontName])
-        layer.textColor = content.style.hasMonochromeMarkers
-          ? NSExpression(forConstantValue: UIColor(white: 0.93, alpha: 1))
-          : NSExpression(mglJSONObject: ["to-color", ["get", content.isDark ? "darkLabelColor" : "labelColor"]])
+        layer.textColor = theme.map { NSExpression(forConstantValue: $0.label) }
+          ?? NSExpression(mglJSONObject: ["to-color", ["get", content.isDark ? "darkLabelColor" : "labelColor"]])
         layer.textHaloColor = NSExpression(forConstantValue: halo)
         layer.textHaloWidth = NSExpression(forConstantValue: 1.3)
         layer.maximumTextWidth = NSExpression(forConstantValue: 8)
@@ -342,13 +342,14 @@ struct CampusMapLibreView: UIViewRepresentable {
 
     /// Shuttle stops have markers of their own, known only once the places are.
     private func addNumberedMarkers(to style: MLNStyle) {
+      let theme = content.style.gameTheme
       for place in content.places {
         guard let text = place.iconText else { continue }
         let name = PlaceMarkerImage.name(for: place.category, text: text)
         guard style.image(forName: name) == nil else { continue }
-        style.setImage(PlaceMarkerImage.disc(for: place.category, text: text, isDark: content.isDark, isMonochrome: content.style.hasMonochromeMarkers), forName: name)
+        style.setImage(PlaceMarkerImage.disc(for: place.category, text: text, isDark: content.isDark, theme: theme), forName: name)
         style.setImage(
-          PlaceMarkerImage.balloon(for: place.category, text: text, isDark: content.isDark, isMonochrome: content.style.hasMonochromeMarkers),
+          PlaceMarkerImage.balloon(for: place.category, text: text, isDark: content.isDark, theme: theme),
           forName: PlaceMarkerImage.name(for: place.category, text: text, isSelected: true)
         )
       }
@@ -375,12 +376,12 @@ struct CampusMapLibreView: UIViewRepresentable {
 
       let halo = MLNCircleStyleLayer(identifier: ID.locationHalo, source: source)
       halo.circleRadius = NSExpression(forConstantValue: 22)
-      halo.circleColor = NSExpression(forConstantValue: UIColor.systemBlue.withAlphaComponent(0.18))
+      halo.circleColor = NSExpression(forConstantValue: (content.style.gameTheme?.location ?? .systemBlue).withAlphaComponent(0.18))
       style.addLayer(halo)
 
       let dot = MLNCircleStyleLayer(identifier: ID.location, source: source)
       dot.circleRadius = NSExpression(forConstantValue: 7)
-      dot.circleColor = NSExpression(forConstantValue: UIColor.systemBlue)
+      dot.circleColor = NSExpression(forConstantValue: content.style.gameTheme?.location ?? .systemBlue)
       dot.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
       dot.circleStrokeWidth = NSExpression(forConstantValue: 3)
       style.addLayer(dot)
@@ -396,7 +397,7 @@ struct CampusMapLibreView: UIViewRepresentable {
       let source = MLNShapeSource(identifier: ID.route, shape: nil)
       style.addSource(source)
       // A casing under the line, as Apple Maps draws transit lines, so it holds up over roads.
-      for (identifier, color, width) in [(ID.routeCasing, content.style.lineCasingColor, 8), (ID.route, content.style.shuttleColor, 5)] {
+      for (identifier, color, width) in [(ID.routeCasing, content.style.gameTheme?.casing ?? .white, 8), (ID.route, content.style.gameTheme?.shuttle ?? .systemBlue, 5)] {
         let line = MLNLineStyleLayer(identifier: identifier, source: source)
         line.lineColor = NSExpression(forConstantValue: color)
         line.lineWidth = NSExpression(forConstantValue: width)
@@ -472,18 +473,18 @@ struct CampusMapLibreView: UIViewRepresentable {
       }
 
       typealias Kind = CampusDirectionsLine.Kind
-      addLine("ride-casing", Kind.ride.rawValue, color: content.style.lineCasingColor, width: 9)
-      addLine("ride-line", Kind.ride.rawValue, color: content.style.directionsColor, width: 6)
+      addLine("ride-casing", Kind.ride.rawValue, color: content.style.gameTheme?.casing ?? .white, width: 9)
+      addLine("ride-line", Kind.ride.rawValue, color: content.style.gameTheme?.directions ?? .systemBlue, width: 6)
       // Under the dots, so they hold up over any road.
-      addLine("walk-casing", Kind.walk.rawValue, color: content.style.lineCasingColor, width: 9)
-      addDots(Kind.walk.rawValue, color: content.style.directionsColor, size: 6)
+      addLine("walk-casing", Kind.walk.rawValue, color: content.style.gameTheme?.casing ?? .white, width: 9)
+      addDots(Kind.walk.rawValue, color: content.style.gameTheme?.directions ?? .systemBlue, size: 6)
       addDots(Kind.approach.rawValue, color: .systemGray, size: 5)
 
       let ends = MLNCircleStyleLayer(identifier: "\(ID.directions)-ends", source: source)
       ends.predicate = NSPredicate(format: "kind == %@", "end")
       ends.circleRadius = NSExpression(forConstantValue: 5)
       ends.circleColor = NSExpression(forConstantValue: UIColor.white)
-      ends.circleStrokeColor = NSExpression(forConstantValue: content.style.directionsColor)
+      ends.circleStrokeColor = NSExpression(forConstantValue: content.style.gameTheme?.directions ?? .systemBlue)
       ends.circleStrokeWidth = NSExpression(forConstantValue: 3)
       style.addLayer(ends)
     }

@@ -5,7 +5,7 @@
 //  Created by Soongyu Kwon on 30/12/2026.
 //
 
-import UIKit
+import Foundation
 import BuddyDomain
 
 extension CampusMapStyle {
@@ -28,20 +28,10 @@ extension CampusMapStyle {
     return file
   }
 
-  /// Whether places are white icons on black, as in a game, rather than in their categories' colours.
-  var hasMonochromeMarkers: Bool { self == .losSantos }
-
-  /// The line of the shuttle, and of the way asked for. Los Santos has its game's colours: yellow
-  /// for a mission's route and purple for the player's own.
-  var shuttleColor: UIColor { self == .losSantos ? UIColor(red: 0.94, green: 0.78, blue: 0.31, alpha: 1) : .systemBlue }
-  var directionsColor: UIColor { self == .losSantos ? UIColor(red: 0.64, green: 0.3, blue: 0.95, alpha: 1) : .systemBlue }
-  /// What sets those lines apart from the roads under them.
-  var lineCasingColor: UIColor { self == .losSantos ? UIColor(white: 0.05, alpha: 1) : .white }
-
   /// The font of the place names, one the style's own labels use.
   var labelFontName: String {
     switch self {
-    case .cupertino, .austin, .leonida, .losSantos: "Inter-SemiBold"
+    case .cupertino, .austin, .leonida, .losSantos, .nightCity: "Inter-SemiBold"
     case .mountainView: "Roboto-Medium"
     case .simple: "NotoSansMedium"
     }
