@@ -253,12 +253,7 @@ public actor AuthUseCase: AuthUseCaseProtocol {
 
       // MARK: Sign up Taxi
       step = .taxi
-      do {
-        try await taxiUserRepository.bootstrap(ssoInfo: tokenResponse.ssoInfo)
-      } catch where !Status.isProduction {
-        // Taxi's dev server being down shouldn't keep the rest of the app from being tested.
-        logger.error("Signing in without Taxi: \(error.localizedDescription, privacy: .public)")
-      }
+      try await taxiUserRepository.bootstrap(ssoInfo: tokenResponse.ssoInfo)
 
       _isAuthenticatedSubject.value = true
       logger.info("Signed in.")
