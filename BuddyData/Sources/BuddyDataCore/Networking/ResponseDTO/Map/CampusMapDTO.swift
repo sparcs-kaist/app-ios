@@ -210,9 +210,9 @@ struct CampusPlaceDetailsDTO: Decodable {
     )
   }
 
-  /// Nil when only a note is known, which must not read as closed all week.
+  /// Nil when only a note is known, which must not read as closed all week. The server sends every
+  /// day empty then.
   private func openingHours(_ hours: Hours) -> OpeningHours? {
-    guard !hours.weekly.isEmpty else { return nil }
     var weekly: [Int: [OpeningHours.Interval]] = [:]
     for (day, ranges) in hours.weekly {
       guard let weekday = weekdays[day] else { continue }
@@ -223,6 +223,7 @@ struct CampusPlaceDetailsDTO: Decodable {
         }
         .sorted { $0.opens < $1.opens }
     }
+    guard weekly.values.contains(where: { !$0.isEmpty }) else { return nil }
     return OpeningHours(weekly: weekly)
   }
 

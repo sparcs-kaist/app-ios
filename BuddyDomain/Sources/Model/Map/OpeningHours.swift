@@ -54,36 +54,50 @@ public struct OpeningHours: Hashable, Sendable {
     (1...7).allSatisfy { intervals(on: $0) == [.allDay] }
   }
 
-  public func status(at date: Date, calendar: Calendar = .current) -> OpeningStatus {
-    if isAlwaysOpen { return .alwaysOpen }
-
+  /// Goes by campus time wherever the device is. Hours past midnight are split over two days, so
+  /// one that ends as another begins is taken as going on.
+  public func status(at date: Date, calendar: Calendar = .kaist) -> OpeningStatus {
     let weekday = calendar.component(.weekday, from: date)
     let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
-
-    if let status = OpeningStatus(at: minute, in: intervals(on: weekday)) {
-      return status
-    }
-    for offset in 1...7 {
-      let day = (weekday - 1 + offset) % 7 + 1
-      if let first = intervals(on: day).first {
-        return .closed(opens: first.opens, dayOffset: offset)
+    // Minutes since today's midnight, for a week from now.
+    let upcoming = (0...7)
+      .flatMap { offset in
+        intervals(on: (weekday - 1 + offset) % 7 + 1).map {
+          Interval(opens: $0.opens + offset * 1440, closes: $0.closes + offset * 1440)
+        }
       }
+      .filter { $0.closes > minute }
+      .sorted { $0.opens < $1.opens }
+
+    guard let first = upcoming.first else { return .closed(opens: nil, dayOffset: 0) }
+    guard first.opens <= minute else {
+      return first.opens - minute <= OpeningStatus.soon
+        ? .openingSoon(opens: first.opens)
+        : .closed(opens: first.opens % 1440, dayOffset: first.opens / 1440)
     }
-    return .closed(opens: nil, dayOffset: 0)
+
+    var closes = first.closes
+    for next in upcoming.dropFirst() {
+      guard next.opens <= closes else { break }
+      closes = max(closes, next.closes)
+    }
+    if closes - minute >= 7 * 1440 { return .alwaysOpen }
+    return closes - minute <= OpeningStatus.soon ? .closingSoon(closes: closes) : .open(closes: closes)
   }
 }
 
 public enum OpeningStatus: Hashable, Sendable {
   case alwaysOpen
+  /// `closes` is minutes since today's midnight, so over 1440 when it closes on a later day.
   case open(closes: Int)
   case closingSoon(closes: Int)
-  /// Still closed, but not for long.
+  /// Still closed, but not for long. `opens` counts as `closes` does.
   case openingSoon(opens: Int)
   /// `opens` is minutes since midnight, `dayOffset` days from today; `nil` when it never opens.
   case closed(opens: Int?, dayOffset: Int)
 
   /// How many minutes ahead counts as soon.
-  private static let soon = 30
+  static let soon = 30
 
   /// Where `minute` falls in one day's intervals; nil once the last of them is over.
   init?(at minute: Int, in intervals: [OpeningHours.Interval]) {

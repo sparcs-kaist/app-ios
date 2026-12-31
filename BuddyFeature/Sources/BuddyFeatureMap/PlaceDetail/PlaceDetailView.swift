@@ -481,13 +481,13 @@ private struct DividedRows<Content: View>: View {
   }
 }
 
-/// Every day of the week, today in bold.
+/// Every day of the week, today on campus in bold.
 struct WeeklyHoursView: View {
   let hours: OpeningHours
 
   var body: some View {
     let calendar = Calendar.current
-    let today = calendar.component(.weekday, from: .now)
+    let today = Calendar.kaist.component(.weekday, from: .now)
     // Start the week where the user's calendar does.
     let days = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
 

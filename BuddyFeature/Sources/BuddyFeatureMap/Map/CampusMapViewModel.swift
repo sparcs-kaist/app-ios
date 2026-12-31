@@ -85,7 +85,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     // Another device may have changed them at any time.
     syncPins()
     guard state == .loaded, !isFetching else { return }
-    if let lastFetch, Calendar.current.isDateInToday(lastFetch), -lastFetch.timeIntervalSinceNow < Self.refreshInterval { return }
+    if let lastFetch, Calendar.kaist.isDateInToday(lastFetch), -lastFetch.timeIntervalSinceNow < Self.refreshInterval { return }
     do {
       try await load()
     } catch {
@@ -260,7 +260,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
 
   public func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu? {
     // A menu is for its day only; yesterday's is worse than none.
-    cafeteriaMenus.first { $0.placeID == place.id && Calendar.current.isDateInToday($0.date) }
+    cafeteriaMenus.first { $0.placeID == place.id && Calendar.kaist.isDateInToday($0.date) }
   }
 
   public func restaurantMenu(for place: CampusPlace) -> RestaurantMenu? {

@@ -461,6 +461,22 @@
         }
       }
     },
+    "Closes %@ %@" : {
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Closes %1$@ %2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@에 영업 종료"
+          }
+        }
+      }
+    },
     "Closing Soon" : {
       "localizations" : {
         "ko" : {

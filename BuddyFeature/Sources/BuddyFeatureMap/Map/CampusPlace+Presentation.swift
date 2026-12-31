@@ -248,8 +248,16 @@ extension MealKind {
 extension Int {
   /// Minutes since midnight as a time of day, honouring the system 12/24-hour setting.
   var minutesAsTimeText: String {
-    let date = Calendar.current.startOfDay(for: .now).addingTimeInterval(TimeInterval(self * 60))
-    return date.formatted(date: .omitted, time: .shortened)
+    let calendar = Calendar.kaist
+    let date = calendar.startOfDay(for: .now).addingTimeInterval(TimeInterval(self * 60))
+    return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: calendar.timeZone))
+  }
+
+  /// The weekday this many days from today on campus, such as "Mon".
+  fileprivate var daysAheadAsWeekdayText: String {
+    let calendar = Calendar.kaist
+    let day = calendar.date(byAdding: .day, value: self, to: .now) ?? .now
+    return day.formatted(Date.FormatStyle(timeZone: calendar.timeZone).weekday(.abbreviated))
   }
 
   var wonText: String {
@@ -288,6 +296,9 @@ extension OpeningStatus {
     // One that opens later today says when in its title.
     case .alwaysOpen, .closed(_?, 0):
       return nil
+    // Open all night and past tomorrow noon: the time alone would read as today's.
+    case .open(let closes) where closes > 1440 + 720:
+      return String(localized: "Closes \((closes / 1440).daysAheadAsWeekdayText) \(closes.minutesAsTimeText)", bundle: .module)
     case .open(let closes), .closingSoon(let closes):
       return String(localized: "Closes \(closes.minutesAsTimeText)", bundle: .module)
     case .openingSoon(let opens):
@@ -295,8 +306,7 @@ extension OpeningStatus {
     case .closed(let opens?, 1):
       return String(localized: "Opens tomorrow \(opens.minutesAsTimeText)", bundle: .module)
     case .closed(let opens?, let dayOffset):
-      let day = Calendar.current.date(byAdding: .day, value: dayOffset, to: .now) ?? .now
-      return String(localized: "Opens \(day.formatted(.dateTime.weekday(.abbreviated))) \(opens.minutesAsTimeText)", bundle: .module)
+      return String(localized: "Opens \(dayOffset.daysAheadAsWeekdayText) \(opens.minutesAsTimeText)", bundle: .module)
     case .closed(nil, _):
       return nil
     }

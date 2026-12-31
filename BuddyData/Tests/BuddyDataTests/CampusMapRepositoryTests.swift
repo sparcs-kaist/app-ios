@@ -347,9 +347,10 @@ struct CampusMapRepositoryTests {
     #expect(details.menu?.sections.flatMap(\.items).map(\.price) == [3000, 2000])
   }
 
-  @Test func hoursWithOnlyANoteAreUnknownRatherThanClosed() async throws {
+  @Test(arguments: ["{}", #"{"sun":[],"mon":[],"tue":[],"wed":[],"thu":[],"fri":[],"sat":[]}"#])
+  func hoursWithOnlyANoteAreUnknownRatherThanClosed(weekly: String) async throws {
     let stub = try MapAPIStub(files: [:])
-    stub.respond { _ in (200, #"{"id":"a","keywords":null,"hours":{"weekly":{},"note":{"ko":"문의","en":"Ask"}},"menu":null}"#) }
+    stub.respond { _ in (200, #"{"id":"a","keywords":null,"hours":{"weekly":\#(weekly),"note":{"ko":"문의","en":"Ask"}},"menu":null}"#) }
 
     let details = try await stub.repository.fetchPlaceDetails(id: "a")
 

@@ -159,7 +159,7 @@ private enum MealPhase {
       self = .upcoming
       return
     }
-    let time = Calendar.current.dateComponents([.hour, .minute], from: date)
+    let time = Calendar.kaist.dateComponents([.hour, .minute], from: date)
     let minutes = (time.hour ?? 0) * 60 + (time.minute ?? 0)
     self = minutes < serving.opens ? .upcoming : minutes < serving.closes ? .serving : .past
   }
