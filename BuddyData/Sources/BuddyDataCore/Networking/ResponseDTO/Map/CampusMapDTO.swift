@@ -108,9 +108,10 @@ struct CampusPlacesDTO: Decodable {
       let category: String?
       let priority: Int
       let cafeteriaID: String?
+      let keywords: String?
 
       enum CodingKeys: String, CodingKey {
-        case id, code, category, priority
+        case id, code, category, priority, keywords
         case buildingID = "building_id"
         case nameKo = "name_ko"
         case nameEn = "name_en"
@@ -140,10 +141,16 @@ struct CampusPlacesDTO: Decodable {
         buildingID: place.buildingID,
         buildingCode: place.buildingID.flatMap { codes[$0] },
         cafeteriaID: place.cafeteriaID,
-        priority: place.priority
+        priority: place.priority,
+        keywords: splitKeywords(place.keywords)
       )
     }
   }
+}
+
+/// The backend keeps a place's keywords as one line, with commas between them.
+private func splitKeywords(_ keywords: String?) -> [String] {
+  (keywords ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
 }
 
 private extension CampusPlaceCategory {
@@ -193,7 +200,7 @@ struct CampusPlaceDetailsDTO: Decodable {
 
   func toModel() -> CampusPlaceDetails {
     CampusPlaceDetails(
-      keywords: (keywords ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty },
+      keywords: splitKeywords(keywords),
       openingHours: hours.flatMap(openingHours),
       hoursNote: hours?.note.flatMap { prefersKorean ? $0["ko"] ?? $0["en"] : $0["en"] ?? $0["ko"] },
       menu: restaurantMenu

@@ -126,11 +126,11 @@ extension CampusMapViewModelProtocol {
 private enum SearchMatch: Int, Comparable {
   /// All of its code or name: "N1" for N1.
   case whole
-  /// The start, up to the end of a word: "E6" for E6-1.
+  /// The start, up to the end of a word: "E6" for E6-1. Or all of a keyword: "스컴" for the Sports Complex.
   case leadingWords
   /// The start: "N1" for N10.
   case prefix
-  /// Somewhere inside, or a keyword.
+  /// Somewhere inside, or part of a keyword.
   case partial
 
   static func < (lhs: Self, rhs: Self) -> Bool {
@@ -141,15 +141,19 @@ private enum SearchMatch: Int, Comparable {
 private extension CampusPlace {
   func match(for query: String) -> SearchMatch? {
     let titles = [code, name, nameKo, displayNameWithCode].compactMap { $0 }
-    let best = titles.compactMap { title -> SearchMatch? in
-      let options: String.CompareOptions = [.anchored, .caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+    let options: String.CompareOptions = [.anchored, .caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+    let titleMatches = titles.compactMap { title -> SearchMatch? in
       guard let start = title.range(of: query, options: options, locale: .current) else {
         return title.localizedStandardContains(query) ? .partial : nil
       }
       guard start.upperBound < title.endIndex else { return .whole }
       let next = title[start.upperBound]
       return next.isLetter || next.isNumber ? .prefix : .leadingWords
-    }.min()
-    return best ?? (keywords.contains { $0.localizedStandardContains(query) } ? .partial : nil)
+    }
+    let keywordMatches = keywords.compactMap { keyword -> SearchMatch? in
+      if keyword.range(of: query, options: options, locale: .current)?.upperBound == keyword.endIndex { return .leadingWords }
+      return keyword.localizedStandardContains(query) ? .partial : nil
+    }
+    return (titleMatches + keywordMatches).min()
   }
 }
