@@ -10,11 +10,14 @@ import Foundation
 public protocol CampusMapRepositoryProtocol: Sendable {
   /// The map as last seen, from this device alone. Nil unless all of it is here.
   func savedMap() async -> (tiles: CampusMapTiles, places: [CampusPlace])?
+  /// The saved map's 3D landmarks, with as much of their light as is here, from this device alone.
+  func savedLandmarks() async -> [CampusLandmark]
   /// The active release's tiles, downloaded once and kept. Without a connection, the last ones.
   func fetchTiles() async throws -> CampusMapTiles
   func fetchPlaces() async throws -> [CampusPlace]
   /// The active release's 3D landmarks, downloaded once and kept. Those that can't be are left out.
-  func fetchLandmarks() async throws -> [CampusLandmark]
+  /// Their light and materials are worth twice the models, so the models can be had first.
+  func fetchLandmarks(withLight: Bool) async throws -> [CampusLandmark]
   func fetchPlaceDetails(id: String) async throws -> CampusPlaceDetails
   /// The shuttle's timetable and its road between the stops among `places`. Nil when no OLEV route is running.
   func fetchOLEVTimetable(places: [CampusPlace]) async throws -> OLEVTimetable?

@@ -25,6 +25,8 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
   /// The map and the style previews ask for the same files at once; they share one download.
   private var downloads: [String: _Concurrency.Task<URL, Error>] = [:]
   private var release: _Concurrency.Task<Release, Error>?
+  /// The release the tiles last came from, and when. What goes with them needn't ask for it again.
+  private var latest: (manifest: CampusMapManifestDTO, date: Date)?
   /// The roads directions are found on, kept once read, and the hash of the file they came from.
   private var roads: (hash: String, graph: _Concurrency.Task<CampusRoadGraph, Error>)?
   /// Names of the release files handed out since launch.
@@ -54,6 +56,16 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
     return (tiles, places)
   }
 
+  public func savedLandmarks() -> [CampusLandmark] {
+    guard let files = savedManifest()?.files,
+          let list = files[CampusMapManifestDTO.landmarks].flatMap(savedFile),
+          let data = try? Data(contentsOf: list),
+          let landmarks = try? JSONDecoder().decode([CampusLandmarkDTO].self, from: data) else { return [] }
+    let names = Self.models(of: landmarks) + Self.light(of: landmarks, in: files)
+    let saved = names.reduce(into: [String: URL]()) { saved, name in saved[name] = files[name].flatMap(savedFile) }
+    return Self.landmarks(landmarks, from: saved)
+  }
+
   // MARK: - Requests
 
   public func fetchTiles() async throws -> CampusMapTiles {
@@ -65,6 +77,7 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
       if let response = release.response {
         save(response, as: Self.manifestFile)
         removeFiles(notIn: release.manifest)
+        latest = (release.manifest, .now)
       }
       return tiles
     } catch {
@@ -88,28 +101,52 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
     }
   }
 
-  public func fetchLandmarks() async throws -> [CampusLandmark] {
-    let files = try await currentRelease().manifest.files
+  public func fetchLandmarks(withLight: Bool) async throws -> [CampusLandmark] {
+    let files = try await recentManifest().files
     // Not every release has them.
     guard let list = files[CampusMapManifestDTO.landmarks] else { return [] }
     let landmarks = try JSONDecoder().decode([CampusLandmarkDTO].self, from: Data(contentsOf: try await localFile(list)))
-    return await withTaskGroup(of: (Int, CampusLandmark)?.self) { group in
-      for (index, landmark) in landmarks.enumerated() {
-        guard let file = landmark.model.flatMap({ files[$0] }) else { continue }
+    let names = Self.models(of: landmarks) + (withLight ? Self.light(of: landmarks, in: files) : [])
+    return Self.landmarks(landmarks, from: await localFiles(names, of: files))
+  }
+
+  private static func models(of landmarks: [CampusLandmarkDTO]) -> [String] {
+    landmarks.compactMap(\.packed)
+  }
+
+  /// Their own light, and the materials they share.
+  private static func light(of landmarks: [CampusLandmarkDTO], in files: [String: CampusMapManifestDTO.File]) -> [String] {
+    landmarks.flatMap { $0.rich?.files ?? [] } + files.keys.filter { $0.hasPrefix(CampusMapManifestDTO.materials) }
+  }
+
+  /// The landmarks whose model is among `files`, with whatever else of theirs is.
+  private static func landmarks(_ landmarks: [CampusLandmarkDTO], from files: [String: URL]) -> [CampusLandmark] {
+    let materials = files.reduce(into: [String: URL]()) { materials, file in
+      guard file.key.hasPrefix(CampusMapManifestDTO.materials) else { return }
+      materials[String(file.key.dropFirst(CampusMapManifestDTO.materials.count).prefix { $0 != "." })] = file.value
+    }
+    return landmarks.compactMap { landmark in
+      landmark.packed.flatMap { files[$0] }.map { landmark.toModel(modelURL: $0, files: files, materials: materials) }
+    }
+  }
+
+  /// Files of a release on this device, by name. One that can't be had is left out.
+  private func localFiles(_ names: [String], of files: [String: CampusMapManifestDTO.File]) async -> [String: URL] {
+    await withTaskGroup(of: (String, URL)?.self) { group in
+      for name in Set(names) {
+        guard let file = files[name] else { continue }
         group.addTask {
           do {
-            return (index, landmark.toModel(modelURL: try await self.localFile(file)))
+            return (name, try await self.localFile(file))
           } catch {
-            logger.error("No landmark \(landmark.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            logger.error("No \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
             return nil
           }
         }
       }
-      var loaded: [(Int, CampusLandmark)] = []
-      for await landmark in group {
-        if let landmark { loaded.append(landmark) }
-      }
-      return loaded.sorted { $0.0 < $1.0 }.map { $0.1 }
+      var found: [String: URL] = [:]
+      for await case let (name, url)? in group { found[name] = url }
+      return found
     }
   }
 
@@ -124,7 +161,7 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
     // The timetable is worth having without the line; the map then joins the stops directly.
     var line: [OLEVTimetable.PathPoint] = []
     do {
-      if let file = try await currentRelease().manifest.files[CampusMapManifestDTO.busRoutes] {
+      if let file = try await recentManifest().files[CampusMapManifestDTO.busRoutes] {
         let data = try Data(contentsOf: try await localFile(file))
         line = try JSONDecoder().decode(BusRouteLinesDTO.self, from: data).line(of: route.id)
       }
@@ -175,6 +212,12 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
   private struct Release {
     let manifest: CampusMapManifestDTO
     let response: Data?
+  }
+
+  /// The release of the tiles just fetched, else the active one.
+  private func recentManifest() async throws -> CampusMapManifestDTO {
+    if let latest, abs(latest.date.timeIntervalSinceNow) < 5 * 60 { return latest.manifest }
+    return try await currentRelease().manifest
   }
 
   /// The active release, asked for once at a time; without a connection, the saved one.
@@ -253,6 +296,15 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
 
   private func fileName(of file: CampusMapManifestDTO.File) -> String {
     "\(file.sha256).\(file.url.pathExtension)"
+  }
+
+  /// A release file if it is on this device already.
+  private func savedFile(_ file: CampusMapManifestDTO.File) -> URL? {
+    let name = fileName(of: file)
+    let url = directory.appending(path: name)
+    guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+    servedFiles.insert(name)
+    return url
   }
 
   /// A release file on this device. It is named by its hash, so one that is here is never stale.

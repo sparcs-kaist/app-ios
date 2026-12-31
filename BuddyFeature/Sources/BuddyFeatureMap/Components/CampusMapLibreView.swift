@@ -136,6 +136,7 @@ struct CampusMapLibreView: UIViewRepresentable {
     private var landmarkLoading: Task<Void, Never>?
     /// Kept from style to style, by file.
     private var landmarkModels: [URL: CampusLandmarkModel] = [:]
+    private var landmarkTextures: [URL: any MTLTexture] = [:]
     private weak var landmarkLayer: CampusLandmarkLayer?
 
     init(_ content: CampusMapLibreView) {
@@ -325,25 +326,68 @@ struct CampusMapLibreView: UIViewRepresentable {
       landmarkLayer = layer
     }
 
-    /// Reads the models that aren't in memory yet, away from the main thread, then draws them all.
+    /// Draws the landmarks once what was asked for before is read: they mostly share their files.
     private func showLandmarks(on map: MLNMapView) {
-      landmarkLoading?.cancel()
+      let previous = landmarkLoading
+      landmarkLoading = Task { [weak self, weak map] in
+        await previous?.value
+        guard !Task.isCancelled, let map else { return }
+        await self?.loadLandmarks(on: map)
+      }
+    }
+
+    /// Reads what isn't in memory yet, away from the main thread: the models, then all that makes them look better.
+    private func loadLandmarks(on map: MLNMapView) async {
       guard let layer = landmarkLayer, let device = map.backendResource().device else { return }
       let landmarks = content.landmarks
-      let missing = landmarks.map(\.modelURL).filter { landmarkModels[$0] == nil }
-      landmarkLoading = Task { [weak self, weak map, weak layer] in
-        let read = await Task.detached {
-          missing.reduce(into: [URL: CampusLandmarkModel]()) { models, url in
-            // Reading one takes several times what it leaves behind.
-            autoreleasepool { models[url] = CampusLandmarkModel(contentsOf: url, device: device) }
-          }
-        }.value
-        guard let self, !Task.isCancelled else { return }
-        let models = landmarkModels.merging(read) { _, new in new }
-        landmarkModels = models.filter { url, _ in landmarks.contains { $0.modelURL == url } }
-        layer?.models = landmarks.compactMap { landmark in landmarkModels[landmark.modelURL].map { (landmark, $0) } }
-        map?.triggerRepaint()
+      let isNight = layer.isNight
+
+      func draw() {
+        layer.materials = (landmarks.first { !$0.materials.isEmpty }?.materials ?? [:]).compactMapValues { landmarkTextures[$0] }
+        let drawn = layer.models
+        layer.models = landmarks.compactMap { landmark in
+          // One that is being replaced stays until the new one is read.
+          guard let model = landmarkModels[landmark.modelURL] else { return drawn.first { $0.landmark.id == landmark.id } }
+          let light = landmark.light
+          return CampusLandmarkLayer.Model(
+            landmark: landmark, model: model,
+            light: (isNight ? light?.night : light?.day).flatMap { landmarkTextures[$0] },
+            windows: light?.windows.flatMap { landmarkTextures[$0] },
+            floors: light?.floors.flatMap { landmarkTextures[$0.url] }
+          )
+        }
+        map.triggerRepaint()
       }
+
+      // Each shows as soon as it is read. One at a time: a model already takes every core.
+      for landmark in landmarks where landmarkModels[landmark.modelURL] == nil {
+        landmarkModels[landmark.modelURL] = await Task.detached {
+          await CampusLandmarkModel(contentsOf: landmark.modelURL, id: landmark.id, device: device)
+        }.value
+        guard !Task.isCancelled else { return }
+        draw()
+      }
+      let current = Set(landmarks.map(\.modelURL))
+      landmarkModels = landmarkModels.filter { current.contains($0.key) }
+      draw()
+      guard !Task.isCancelled else { return }
+
+      let files = landmarks.flatMap { CampusLandmarkTexture.all(of: $0, isNight: isNight) }
+      let textures = Dictionary(files.map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
+      // Before the new ones: day and night together would take twice the memory.
+      landmarkTextures = landmarkTextures.filter { textures[$0.key] != nil }
+      let unread = textures.filter { landmarkTextures[$0.key] == nil }
+      guard !unread.isEmpty else { return }
+      let read = await Task.detached {
+        await withTaskGroup(of: (URL, CampusLandmarkTexture.Loaded?).self) { group in
+          for (url, texture) in unread {
+            group.addTask { (url, await texture.load(device: device)) }
+          }
+          return await group.reduce(into: [URL: CampusLandmarkTexture.Loaded]()) { $0[$1.0] = $1.1 }
+        }
+      }.value
+      landmarkTextures.merge(read.mapValues(\.texture)) { _, new in new }
+      draw()
     }
 
     /// The outline around names.

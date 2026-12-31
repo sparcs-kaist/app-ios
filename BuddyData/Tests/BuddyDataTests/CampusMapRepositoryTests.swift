@@ -112,42 +112,109 @@ struct CampusMapRepositoryTests {
   // MARK: - Landmarks
 
   private static let landmarks = """
-    [{"id":"E14","lat":36.37,"lon":127.36,"bearing":327.9,"scale":1.0,"model":"landmarks/e14.usdz"},
-     {"id":"GATE","lat":36.36,"lon":127.36,"bearing":0,"scale":1.0,"model":"landmarks/gate.usdz"},
-     {"id":"OLD","lat":36.36,"lon":127.36,"bearing":0,"scale":1.0}]
+    [{"id":"E14","lat":36.37,"lon":127.36,"bearing":327.9,"scale":1.0,"packed":"landmarks/e14.lmk",
+      "rich":{"bounds":[[-1,1],[0,2],[-3,3]],"floorSize":4,"floorLevels":[0,3.5],"day":"landmarks/e14-day.png",
+              "night":"landmarks/e14-night.png","windows":"landmarks/e14.deflate","floors":"landmarks/e14.r8z"}},
+     {"id":"GATE","lat":36.36,"lon":127.36,"bearing":0,"scale":1.0,"packed":"landmarks/gate.lmk"},
+     {"id":"OLD","lat":36.36,"lon":127.36,"bearing":0,"scale":1.0,"model":"landmarks/old.usdz"}]
     """
+  private static let landmarkFiles = [
+    "landmarks/landmarks.json": landmarks, "landmarks/e14.lmk": "e14", "landmarks/gate.lmk": "gate",
+    "landmarks/e14-day.png": "day", "landmarks/e14-night.png": "night", "landmarks/e14.deflate": "windows",
+    "landmarks/e14.r8z": "floors", "landmarks/finishes/brick.png": "brick", "landmarks/finishes/brick-finish.png": "finish"
+  ]
+
+  private func text(_ url: URL?) throws -> String? {
+    try url.map { try String(contentsOf: $0, encoding: .utf8) }
+  }
 
   @Test func downloadsTheLandmarksOnceAndKeepsThemOffline() async throws {
-    let stub = try MapAPIStub(files: [
-      "campus.pmtiles": "tiles", "landmarks/landmarks.json": Self.landmarks,
-      "landmarks/e14.usdz": "e14", "landmarks/gate.usdz": "gate"
-    ])
+    let stub = try MapAPIStub(files: Self.landmarkFiles.merging(["campus.pmtiles": "tiles"]) { $1 })
     _ = try await stub.repository.fetchTiles()
 
-    let landmarks = try await stub.repository.fetchLandmarks()
+    let plain = try await stub.repository.fetchLandmarks(withLight: false)
 
-    // The last one has no model to draw.
-    #expect(landmarks.map(\.id) == ["E14", "GATE"])
-    #expect(landmarks.first?.bearing == 327.9)
-    #expect(try landmarks.map { try String(contentsOf: $0.modelURL, encoding: .utf8) } == ["e14", "gate"])
+    // The last one has no packed model to draw.
+    #expect(plain.map(\.id) == ["E14", "GATE"])
+    #expect(plain.first?.bearing == 327.9)
+    #expect(try plain.map { try text($0.modelURL) } == ["e14", "gate"])
+    #expect(plain.first?.materials.isEmpty == true)
     #expect(stub.downloadCount == 4)
+
+    let lit = try await stub.repository.fetchLandmarks(withLight: true)
+
+    let light = try #require(lit.first?.light)
+    #expect(light.bounds == [-1...1, 0...2, -3...3])
+    #expect(try [light.day, light.night, light.windows, light.floors?.url].map(text) == ["day", "night", "windows", "floors"])
+    #expect(light.floors?.size == 4 && light.floors?.levels == [0, 3.5])
+    #expect(lit.last?.light == nil)
+    #expect(try lit.last?.materials.mapValues { try text($0) } == ["brick": "brick", "brick-finish": "finish"])
+    #expect(stub.downloadCount == 10)
 
     stub.respond { _ in (503, "") }
-    #expect(try await stub.makeRepository().fetchLandmarks() == landmarks)
-    #expect(stub.downloadCount == 4)
+    #expect(try await stub.makeRepository().fetchLandmarks(withLight: true) == lit)
+    #expect(stub.downloadCount == 10)
   }
 
   @Test func aLandmarkThatCantBeDownloadedLeavesTheOthers() async throws {
-    let files = ["landmarks/landmarks.json": Self.landmarks, "landmarks/e14.usdz": "e14", "landmarks/gate.usdz": "gate"]
-    let stub = try MapAPIStub(files: files)
-    stub.serve(files.filter { $0.key != "landmarks/e14.usdz" })
+    let stub = try MapAPIStub(files: Self.landmarkFiles)
+    stub.serve(Self.landmarkFiles.filter { $0.key != "landmarks/e14.lmk" })
 
-    #expect(try await stub.repository.fetchLandmarks().map(\.id) == ["GATE"])
+    #expect(try await stub.repository.fetchLandmarks(withLight: true).map(\.id) == ["GATE"])
+  }
+
+  @Test func aLandmarkIsShownWithoutTheLightThatCantBeDownloaded() async throws {
+    let stub = try MapAPIStub(files: Self.landmarkFiles)
+    stub.serve(Self.landmarkFiles.filter { !["landmarks/e14-day.png", "landmarks/e14.r8z", "landmarks/finishes/brick.png"].contains($0.key) })
+
+    let landmarks = try await stub.repository.fetchLandmarks(withLight: true)
+
+    #expect(landmarks.map(\.id) == ["E14", "GATE"])
+    let light = try #require(landmarks.first?.light)
+    #expect(light.day == nil && light.floors == nil)
+    #expect(try text(light.night) == "night")
+    #expect(landmarks.first?.materials.keys.sorted() == ["brick-finish"])
+  }
+
+  @Test func opensTheSavedLandmarksWithoutAskingTheServer() async throws {
+    let stub = try MapAPIStub(files: Self.landmarkFiles.merging(["campus.pmtiles": "tiles"]) { $1 })
+    #expect(await stub.repository.savedLandmarks().isEmpty)
+    _ = try await stub.repository.fetchTiles()
+    _ = try await stub.repository.fetchLandmarks(withLight: false)
+
+    // Left before their light arrived: still worth showing.
+    let plain = await stub.makeRepository().savedLandmarks()
+    #expect(plain.map(\.id) == ["E14", "GATE"])
+    #expect(plain.first?.light?.day == nil)
+
+    let lit = try await stub.repository.fetchLandmarks(withLight: true)
+    let (requests, downloads) = (stub.paths.count, stub.downloadCount)
+
+    #expect(await stub.makeRepository().savedLandmarks() == lit)
+    #expect(stub.paths.count == requests)
+    #expect(stub.downloadCount == downloads)
+
+    // The system may clear the cache; what is left still shows.
+    try FileManager.default.removeItem(at: #require(lit.first?.modelURL))
+    #expect(await stub.makeRepository().savedLandmarks().map(\.id) == ["GATE"])
+  }
+
+  @Test func asksForTheReleaseOnceForTheMapAndItsLandmarks() async throws {
+    let stub = try MapAPIStub(files: Self.landmarkFiles.merging(["campus.pmtiles": "tiles"]) { $1 })
+    _ = try await stub.repository.fetchTiles()
+
+    _ = try await stub.repository.fetchLandmarks(withLight: false)
+    _ = try await stub.repository.fetchLandmarks(withLight: true)
+    #expect(stub.paths == ["/map/manifest"])
+
+    // The map itself always asks: there may be a new one.
+    _ = try await stub.repository.fetchTiles()
+    #expect(stub.paths.count == 2)
   }
 
   @Test func aReleaseWithoutLandmarksHasNone() async throws {
     let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles"])
-    #expect(try await stub.repository.fetchLandmarks().isEmpty)
+    #expect(try await stub.repository.fetchLandmarks(withLight: true).isEmpty)
   }
 
   // MARK: - Places

@@ -37,16 +37,28 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
     }
   }
 
-  var models: [(landmark: CampusLandmark, model: CampusLandmarkModel)] = []
+  /// A landmark and what it is drawn with. Textures that aren't there yet are done without.
+  struct Model {
+    let landmark: CampusLandmark
+    let model: CampusLandmarkModel
+    let light, windows, floors: (any MTLTexture)?
+  }
 
+  var models: [Model] = []
+  /// The textures of brick, stone and the like, by name.
+  var materials: [String: any MTLTexture] = [:]
+
+  var isNight: Bool { tint.isNight }
   private let tint: Tint
   private let minimumZoom: Double
   private var pipelines: Pipelines?
 
   private struct Pipelines {
-    let solid, glass, glassDepth, clear: any MTLRenderPipelineState
+    let solid, glass, depth, screenDepth, clear: any MTLRenderPipelineState
     let nearest, same, always: any MTLDepthStencilState
-    let white: any MTLTexture
+    let sampler: any MTLSamplerState
+    /// For a part without a texture, and for a landmark without light in its windows.
+    let white, unlit: any MTLTexture
   }
 
   init(identifier: String, tint: Tint, minimumZoom: Double) {
@@ -69,12 +81,13 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
 
   override func willMove(from mapView: MLNMapView) {
     models = []
+    materials = [:]
     pipelines = nil
   }
 
   private static func makePipelines(device: any MTLDevice, colorFormat: MTLPixelFormat, sampleCount: Int) throws -> Pipelines? {
     let options = MTLCompileOptions()
-    // The glass is drawn twice, and has to land on the same depth.
+    // Everything is drawn twice, and has to land on the same depth.
     options.preserveInvariance = true
     let library = try device.makeLibrary(source: shaders, options: options)
 
@@ -83,14 +96,14 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
       descriptor.vertexFunction = library.makeFunction(name: vertex)
       descriptor.fragmentFunction = fragment.flatMap(library.makeFunction)
       if vertex == "landmarkVertex" {
-        descriptor.vertexDescriptor = MTKMetalVertexDescriptorFromModelIO(CampusLandmarkModel.vertexDescriptor)
+        descriptor.vertexDescriptor = CampusLandmarkModel.vertexDescriptor
       }
       descriptor.rasterSampleCount = sampleCount
       descriptor.depthAttachmentPixelFormat = .depth32Float_stencil8
       descriptor.stencilAttachmentPixelFormat = .depth32Float_stencil8
       let color = descriptor.colorAttachments[0]
       color?.pixelFormat = colorFormat
-      if fragment == nil { color?.writeMask = [] }
+      if fragment != "landmarkFragment" { color?.writeMask = [] }
       color?.isBlendingEnabled = blends
       color?.sourceRGBBlendFactor = .sourceAlpha
       color?.destinationRGBBlendFactor = .oneMinusSourceAlpha
@@ -106,18 +119,26 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
       return device.makeDepthStencilState(descriptor: descriptor)
     }
 
+    let sampling = MTLSamplerDescriptor()
+    (sampling.minFilter, sampling.magFilter, sampling.mipFilter) = (.linear, .linear, .linear)
+    (sampling.sAddressMode, sampling.tAddressMode) = (.repeat, .repeat)
     let pixel = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
+    let voxel = MTLTextureDescriptor()
+    (voxel.textureType, voxel.pixelFormat) = (.type3D, .r8Unorm)
     // Nearer is greater here, which keeps thin details apart at any distance.
-    guard let nearest = depth(.greater, writes: true), let same = depth(.equal, writes: false),
-          let always = depth(.always, writes: true), let white = device.makeTexture(descriptor: pixel) else { return nil }
+    guard let nearest = depth(.greater, writes: true), let same = depth(.greaterEqual, writes: false),
+          let always = depth(.always, writes: true), let sampler = device.makeSamplerState(descriptor: sampling),
+          let white = device.makeTexture(descriptor: pixel), let unlit = device.makeTexture(descriptor: voxel) else { return nil }
     white.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [UInt8](repeating: 255, count: 4), bytesPerRow: 4)
+    unlit.replace(region: MTLRegionMake3D(0, 0, 0, 1, 1, 1), mipmapLevel: 0, slice: 0, withBytes: [UInt8(0)], bytesPerRow: 1, bytesPerImage: 1)
 
     return Pipelines(
       solid: try pipeline(vertex: "landmarkVertex", fragment: "landmarkFragment"),
       glass: try pipeline(vertex: "landmarkVertex", fragment: "landmarkFragment", blends: true),
-      glassDepth: try pipeline(vertex: "landmarkVertex", fragment: nil),
+      depth: try pipeline(vertex: "landmarkVertex", fragment: nil),
+      screenDepth: try pipeline(vertex: "landmarkVertex", fragment: "screenDepthFragment"),
       clear: try pipeline(vertex: "clearVertex", fragment: nil),
-      nearest: nearest, same: same, always: always, white: white
+      nearest: nearest, same: same, always: always, sampler: sampler, white: white, unlit: unlit
     )
   }
 
@@ -126,15 +147,45 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
   /// Laid out as the shaders read it.
   private struct Uniforms {
     var transform: simd_float4x4
+    /// From a packed vertex to the model's own coordinates.
+    var unpacking: simd_float4x4
+    /// The colour, then 1 at night, or 2 to make everything grey before the colour is applied.
+    var tint: SIMD4<Float>
+    /// Unused, the kind of surface, how much detail, its sheen.
+    var flags = SIMD4<Float>.zero
     /// The camera among the model's own coordinates, then 1 at night.
     var eye: SIMD4<Float>
-    /// The colour, then how grey.
-    var tint: SIMD4<Float>
-    /// The lower corner, then how clear the glass is.
+    /// The colour, then the look.
+    var base = SIMD4<Float>.zero
+    /// The lower corner of what the light is stretched over, then whether light is baked in and it is a shell.
+    var lower: SIMD4<Float>
+    /// One over its size, then whether there is light in the windows and the finish.
+    var inverseSize: SIMD4<Float>
+    var floors: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
+  }
+
+  private struct Box {
+    var transform: simd_float4x4
     var lower: SIMD4<Float>
     /// The upper corner, then the depth to clear to.
     var upper: SIMD4<Float>
   }
+
+  /// A landmark in sight.
+  private struct Placed {
+    let model: Model
+    let uniforms: Uniforms
+    let box: Box
+    /// How far its rooms show through the glass, 0 to 1. From afar they are too small to see, and are half of
+    /// all there is to draw.
+    let clarity: Float
+    /// Its larger side on screen, in points.
+    let extent: Float
+    let pointsPerUnit: Float
+  }
+
+  /// These have no openings to see a back face through.
+  private static let sculptures: Set = ["GATE", "SEOKRIM", "SAENGSAENGI"]
 
   override func draw(in mapView: MLNMapView, with context: MLNStyleLayerDrawingContext) {
     guard let encoder = renderEncoder else { return }
@@ -143,58 +194,86 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
     encoder.setCullMode(.none)
     guard context.zoomLevel > minimumZoom, !models.isEmpty, let pipelines else { return }
 
-    // From afar the rooms are too small to see, and are half of all there is to draw.
-    let clarity = Float(min(max(context.zoomLevel - 15.8, 0), 1))
     let projection = simd_double4x4(context.projectionMatrix)
-    let visible = models.compactMap { landmark, model in
-      uniforms(for: landmark, model: model, projection: projection, zoom: context.zoomLevel, clarity: clarity).map { (model, $0) }
-    }
+    let visible = models.compactMap { place($0, projection: projection, zoom: context.zoomLevel, size: context.size) }
     guard !visible.isEmpty else { return }
 
     func clear(to depth: Float) {
       encoder.setRenderPipelineState(pipelines.clear)
       encoder.setDepthStencilState(pipelines.always)
-      for var (_, uniforms) in visible {
-        uniforms.upper.w = depth
-        encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
+      for item in visible {
+        var box = item.box
+        box.upper.w = depth
+        encoder.setVertexBytes(&box, length: MemoryLayout<Box>.stride, index: 1)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 36)
       }
     }
 
-    func draw(_ pipeline: any MTLRenderPipelineState, _ depth: any MTLDepthStencilState, where isIncluded: (CampusLandmarkModel.Part) -> Bool) {
+    func draw(glass: Bool, inColor: Bool) {
+      let pipeline = inColor ? (glass ? pipelines.glass : pipelines.solid) : pipelines.depth
       encoder.setRenderPipelineState(pipeline)
-      encoder.setDepthStencilState(depth)
-      for var (model, uniforms) in visible {
-        encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-        encoder.setFragmentTexture(model.texture ?? pipelines.white, index: 0)
-        for part in model.parts where isIncluded(part) {
-          var surface = part.surface
-          encoder.setVertexBytes(&surface, length: MemoryLayout<CampusLandmarkModel.Surface>.stride, index: 2)
-          encoder.setFragmentBytes(&surface, length: MemoryLayout<CampusLandmarkModel.Surface>.stride, index: 2)
-          encoder.setVertexBuffer(part.mesh.vertexBuffers[0].buffer, offset: part.mesh.vertexBuffers[0].offset, index: 0)
-          for submesh in part.mesh.submeshes {
-            encoder.drawIndexedPrimitives(
-              type: submesh.primitiveType, indexCount: submesh.indexCount, indexType: submesh.indexType,
-              indexBuffer: submesh.indexBuffer.buffer, indexBufferOffset: submesh.indexBuffer.offset
-            )
+      encoder.setDepthStencilState(inColor ? pipelines.same : pipelines.nearest)
+      for item in visible {
+        encoder.setCullMode(Self.sculptures.contains(item.model.landmark.id) ? .back : .none)
+        if inColor {
+          encoder.setFragmentTexture(item.model.windows ?? pipelines.unlit, index: 2)
+          encoder.setFragmentTexture(item.model.light, index: 3)
+          encoder.setFragmentTexture(item.model.floors, index: 7)
+        }
+        for part in item.model.model.parts where part.surface.isGlass == glass {
+          let surface = part.surface
+          // Nor is anything smaller than a point worth drawing.
+          guard item.clarity > 0 || !surface.isInside, surface.size * item.pointsPerUnit >= 1 else { continue }
+          let relief = surface.isCarved ? item.model.model.normalMap : surface.material.flatMap { materials[$0] }
+          var uniforms = item.uniforms
+          uniforms.flags = [
+            0, surface.isGlass ? 1 : surface.isLamp ? 3 : surface.isInside ? 2 : 0,
+            surface.isGlass ? item.clarity : relief != nil && item.extent >= 64 ? 1 : 0, surface.sheen
+          ]
+          uniforms.base = SIMD4(surface.color, surface.look.rawValue)
+          uniforms.lower.w = (surface.hasBakedLight ? 1 : 0) + (surface.isShell ? 2 : 0)
+          uniforms.inverseSize.w = (item.model.windows == nil ? 0 : 1) + 2 * surface.finish
+          encoder.setVertexBuffer(part.vertices, offset: 0, index: 0)
+          encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
+          encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
+          if inColor {
+            let image = (surface.isInside ? materials[CampusLandmarkTexture.paletteName] : surface.isTextured ? item.model.model.texture : nil)
+              ?? pipelines.white
+            encoder.setFragmentTexture(image, index: 0)
+            encoder.setFragmentTexture(relief ?? image, index: 1)
+            encoder.setFragmentTexture(surface.material.flatMap { materials[$0 + "-finish"] }, index: 4)
+            encoder.setFragmentTexture(surface.isInside ? materials["carpet-finish"] : nil, index: 5)
+            encoder.setFragmentTexture(surface.isInside ? materials["wood-finish"] : nil, index: 6)
           }
+          // The brick screen has holes that only its fragments know of.
+          let isPerforated = !inColor && surface.finish == 8
+          if isPerforated { encoder.setRenderPipelineState(pipelines.screenDepth) }
+          encoder.drawIndexedPrimitives(
+            type: .triangle, indexCount: part.indexCount, indexType: part.indexType, indexBuffer: part.indices, indexBufferOffset: 0
+          )
+          if isPerforated { encoder.setRenderPipelineState(pipeline) }
         }
       }
+      encoder.setCullMode(.none)
     }
 
+    encoder.setFrontFacing(.counterClockwise)
+    encoder.setFragmentSamplerState(pipelines.sampler, index: 0)
     clear(to: 0)
-    draw(pipelines.solid, pipelines.nearest) { !$0.isGlass && (clarity > 0 || !$0.isInside) }
-    // Only the nearest pane shows, so that they need no sorting.
-    draw(pipelines.glassDepth, pipelines.nearest) { $0.isGlass }
-    draw(pipelines.glass, pipelines.same) { $0.isGlass }
+    draw(glass: false, inColor: false)
+    draw(glass: false, inColor: true)
+    // Only the nearest pane shows, so that they need no sorting. One lying flat on a wall wins over it.
+    encoder.setDepthBias(2, slopeScale: 1, clamp: 0)
+    draw(glass: true, inColor: false)
+    draw(glass: true, inColor: true)
+    encoder.setDepthBias(0, slopeScale: 0, clamp: 0)
     clear(to: 1)
+    encoder.setFrontFacing(.clockwise)
   }
 
   /// Nil for a landmark out of sight. In double precision: the world is 10^8 points wide up close.
-  private func uniforms(
-    for landmark: CampusLandmark, model: CampusLandmarkModel, projection: simd_double4x4, zoom: Double, clarity: Float
-  ) -> Uniforms? {
+  private func place(_ item: Model, projection: simd_double4x4, zoom: Double, size: CGSize) -> Placed? {
+    let (landmark, model) = (item.landmark, item.model)
     // MapLibre's world is Web Mercator, 512 points wide at zoom 0: x east, y south, z up in metres.
     let worldSize = 512 * pow(2, zoom)
     let latitude = landmark.latitude * .pi / 180
@@ -220,113 +299,43 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
     if corners.allSatisfy({ $0.w <= 0 }) || corners.allSatisfy({ $0.x < -$0.w }) || corners.allSatisfy({ $0.x > $0.w })
         || corners.allSatisfy({ $0.y < -$0.w }) || corners.allSatisfy({ $0.y > $0.w }) { return nil }
 
+    // One that reaches behind the camera counts as large.
+    var extent = Double.infinity
+    if corners.allSatisfy({ $0.w > 1e-9 }) {
+      let points = corners.map { SIMD2($0.x, $0.y) / $0.w * SIMD2(size.width, size.height) / 2 }
+      let across = points.reduce(points[0], simd_max) - points.reduce(points[0], simd_min)
+      extent = max(across.x, across.y)
+    }
+    guard extent >= 1.5 else { return nil }
+
+    var unpacking = simd_double4x4(diagonal: SIMD4(SIMD3(repeating: Double(model.extent)), 1))
+    unpacking.columns.3 = SIMD4(SIMD3(model.origin), 1)
     let eye = transform.inverse * SIMD4(0, 0, 1, 0)
-    return Uniforms(
-      transform: simd_float4x4(transform),
-      eye: SIMD4(SIMD3<Float>(SIMD3(eye.x, eye.y, eye.z) / eye.w), tint.isNight ? 1 : 0),
-      tint: SIMD4(tint.color, tint.grey),
-      lower: SIMD4(SIMD3<Float>(lower), clarity),
-      upper: SIMD4(SIMD3<Float>(upper), 0)
+    // Without light of its own there is nothing to stretch, but the shader still asks where things are.
+    let bounds = landmark.light?.bounds ?? (0..<3).map { Double(model.lower[$0])...Double(model.upper[$0]) }
+    let size = bounds.map { Float(1 / max($0.upperBound - $0.lowerBound, 0.001)) }
+    var levels = [Float](repeating: -1000, count: 12)
+    for (index, level) in (landmark.light?.floors?.levels ?? []).prefix(12).enumerated() { levels[index] = Float(level) }
+    return Placed(
+      model: item,
+      uniforms: Uniforms(
+        transform: simd_float4x4(transform * unpacking),
+        unpacking: simd_float4x4(unpacking),
+        tint: SIMD4(tint.color, tint.grey > 0 ? 2 : tint.isNight ? 1 : 0),
+        eye: SIMD4(SIMD3<Float>(SIMD3(eye.x, eye.y, eye.z) / eye.w), tint.isNight ? 1 : 0),
+        lower: SIMD4(Float(bounds[0].lowerBound), Float(bounds[1].lowerBound), Float(bounds[2].lowerBound), 0),
+        inverseSize: SIMD4(size[0], size[1], size[2], 0),
+        floors: (
+          SIMD4(levels[0], levels[1], levels[2], levels[3]), SIMD4(levels[4], levels[5], levels[6], levels[7]),
+          SIMD4(levels[8], levels[9], levels[10], levels[11])
+        )
+      ),
+      box: Box(transform: simd_float4x4(transform), lower: SIMD4(SIMD3<Float>(lower), 0), upper: SIMD4(SIMD3<Float>(upper), 0)),
+      clarity: Float(min(max((zoom - 16.2) / 1.25, 0), 1, max((extent - 60) / 60, 0))),
+      extent: Float(extent),
+      pointsPerUnit: Float(extent / simd_length(SIMD3<Double>(model.upper - model.lower)))
     )
   }
-
-  // MARK: - Shaders
-
-  /// Compiled when the layer is added; a `.metal` file would need Xcode's separate Metal toolchain.
-  private static let shaders = """
-    #include <metal_stdlib>
-    using namespace metal;
-
-    struct Uniforms { float4x4 transform; float4 eye; float4 tint; float4 lower; float4 upper; };
-    struct Surface { float3 color; float opacity; int kind; int isGlass; int hasVertexColors; int hasTexture; };
-    enum Kind { lit, finished, furniture, lamp, glow };
-
-    struct Vertex {
-      float3 position [[attribute(0)]];
-      float3 normal [[attribute(1)]];
-      float3 color [[attribute(2)]];
-      float2 st [[attribute(3)]];
-      // By day, by night.
-      float2 red [[attribute(4)]];
-      float2 green [[attribute(5)]];
-      float2 blue [[attribute(6)]];
-    };
-    struct Fragment {
-      float4 position [[position, invariant]];
-      float3 at;
-      float3 normal;
-      float4 color;
-      float2 st;
-    };
-
-    constant uint furnitureColors[19] = {
-      0xE8E2D2, 0xC1C1B5, 0xD4CEC1, 0xC29669, 0x876648, 0x53616A, 0xF1E8CB, 0x607E99, 0x337978, 0x9CB6A5,
-      0xBC8C67, 0xAC7058, 0x384957, 0x527387, 0x557690, 0xC9D6D5, 0xC1A066, 0xFFE7BA, 0xD8AD78
-    };
-
-    static float4 color(Vertex in, constant Surface &surface, bool isNight) {
-      float3 light = isNight ? float3(in.red.y, in.green.y, in.blue.y) : float3(in.red.x, in.green.x, in.blue.x);
-      if (surface.kind == finished) return float4(light, saturate(in.st.x));
-      if (surface.kind == glow) return float4(light, isNight ? saturate(in.st.x) : 0);
-      // Below -32, a surface of any kind has a finished colour for the day, and its opacity there.
-      if (in.st.x < -31.5 && !isNight) return float4(light, saturate(-in.st.x - 32));
-
-      float3 base = surface.hasVertexColors ? in.color : surface.color;
-      if (surface.kind == furniture) {
-        base = unpack_unorm4x8_to_float(furnitureColors[clamp(int(in.st.x * 19), 0, 18)]).zyx;
-      } else if (surface.kind == lamp && isNight) {
-        return float4(1, 0.87, 0.65, 1);
-      }
-      // Narrow gaps are never pitch black by day.
-      if (!isNight) light = max(light, 0.35);
-      return float4(base * pow(2.5 * light * light, 1 / 2.2), surface.opacity * (isNight ? 0.7 : 1));
-    }
-
-    vertex Fragment landmarkVertex(Vertex in [[stage_in]],
-                                   constant Uniforms &u [[buffer(1)]],
-                                   constant Surface &surface [[buffer(2)]]) {
-      Fragment out;
-      out.position = u.transform * float4(in.position, 1);
-      // Divided by the distance, so nearer is greater. Where surfaces touch, glass is in front and rooms behind.
-      out.position.z = 1 + 3e-6 * (surface.isGlass ? 2 : surface.kind == furniture ? 0 : 1);
-      out.at = in.position;
-      out.normal = in.normal;
-      out.color = color(in, surface, u.eye.w > 0.5);
-      out.st = in.st;
-      return out;
-    }
-
-    fragment float4 landmarkFragment(Fragment in [[stage_in]],
-                                     constant Uniforms &u [[buffer(1)]],
-                                     constant Surface &surface [[buffer(2)]],
-                                     texture2d<float> image [[texture(0)]]) {
-      constexpr sampler smooth(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(4));
-      float4 color = in.color;
-      if (surface.hasTexture) color.rgb *= image.sample(smooth, in.st).rgb;
-      if (surface.isGlass && surface.kind != glow) {
-        // The sky in it, most of all at a grazing angle.
-        float3 ray = normalize(u.eye.xyz - in.at), normal = normalize(in.normal);
-        float rim = pow(1 - saturate(abs(dot(ray, normal))), 4);
-        float sky = smoothstep(-0.14, 0.36, reflect(-ray, normal).y);
-        float3 skyColor = float3(0.58, 0.7, 0.83) * (u.eye.w > 0.5 ? 0.3 : 1);
-        color.rgb = mix(color.rgb, skyColor, (0.04 + 0.22 * rim) * sky);
-        color.a = mix(1, mix(color.a, 0.96, rim), u.lower.w);
-      }
-      if (!surface.isGlass) color.a = 1;
-      color.rgb = mix(color.rgb, float3(dot(color.rgb, float3(0.299, 0.587, 0.114))), u.tint.w) * u.tint.rgb;
-      return saturate(color);
-    }
-
-    // The box around a model, at a depth of its own.
-    vertex float4 clearVertex(uint id [[vertex_id]], constant Uniforms &u [[buffer(1)]]) {
-      const int corners[36] = {0,1,3, 0,3,2, 4,5,7, 4,7,6, 0,1,5, 0,5,4, 2,3,7, 2,7,6, 0,2,6, 0,6,4, 1,3,7, 1,7,5};
-      int corner = corners[id];
-      float3 at = select(u.lower.xyz, u.upper.xyz, bool3(corner & 1, corner & 2, corner & 4));
-      float4 position = u.transform * float4(at, 1);
-      position.z = u.upper.w * position.w;
-      return position;
-    }
-    """
 }
 
 private extension simd_double4x4 {

@@ -70,8 +70,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
       state = .error(message: error.localizedDescription)
       return
     }
-    await loadExtras()
-    await loadLandmarks()
+    await loadRest()
   }
 
   public func refreshIfNeeded() async {
@@ -84,8 +83,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
       logger.error("Map not refreshed: \(error.localizedDescription, privacy: .public)")
       return
     }
-    await loadExtras()
-    await loadLandmarks()
+    await loadRest()
   }
 
   /// Shows the map as last seen, if it was, until `load()` brings what has changed.
@@ -96,6 +94,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     tiles = saved.tiles
     places = saved.places
     state = .loaded
+    if landmarks.isEmpty { landmarks = await campusMapRepository?.savedLandmarks() ?? [] }
   }
 
   /// What the map can't do without.
@@ -136,14 +135,26 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     lastFetch = isComplete ? .now : nil
   }
 
-  /// Over a hundred megabytes the first time, so nothing else waits for them.
+  /// What goes with the map. Neither waits for the other: the landmarks are some 17 MB the first time.
+  private func loadRest() async {
+    async let extras: Void = loadExtras()
+    async let landmarks: Void = loadLandmarks()
+    _ = await (extras, landmarks)
+  }
+
   private func loadLandmarks() async {
     guard let campusMapRepository, !isFetchingLandmarks else { return }
     isFetchingLandmarks = true
     defer { isFetchingLandmarks = false }
     do {
-      let landmarks = try await campusMapRepository.fetchLandmarks()
-      if self.landmarks != landmarks { self.landmarks = landmarks }
+      // Plain ones are better than the gaps they leave in the map. Those that haven't changed keep their light.
+      let plain = try await campusMapRepository.fetchLandmarks(withLight: false)
+      if landmarks.map(\.modelURL) != plain.map(\.modelURL) {
+        let shown = Dictionary(landmarks.map { ($0.modelURL, $0) }, uniquingKeysWith: { first, _ in first })
+        landmarks = plain.map { shown[$0.modelURL] ?? $0 }
+      }
+      let lit = try await campusMapRepository.fetchLandmarks(withLight: true)
+      if landmarks != lit { landmarks = lit }
     } catch {
       logger.error("Landmarks unavailable: \(error.localizedDescription, privacy: .public)")
     }

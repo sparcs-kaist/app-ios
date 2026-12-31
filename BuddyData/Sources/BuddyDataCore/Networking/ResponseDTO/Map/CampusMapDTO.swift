@@ -35,6 +35,8 @@ struct CampusMapManifestDTO: Codable, Sendable {
   static let busRoutes = "bus_routes.geojson"
   static let roads = "routing/graph.json"
   static let landmarks = "landmarks/landmarks.json"
+  /// The textures all landmarks share.
+  static let materials = "landmarks/finishes/"
 
   /// West, south, east, north.
   let bounds: [Double]
@@ -47,11 +49,44 @@ struct CampusLandmarkDTO: Decodable, Sendable {
   let lon: Double
   let bearing: Double
   let scale: Double
-  /// The USDZ by its name in the release.
-  let model: String?
+  /// The packed model by its name in the release, as with the files below.
+  let packed: String?
+  let rich: Light?
 
-  func toModel(modelURL: URL) -> CampusLandmark {
-    CampusLandmark(id: id, latitude: lat, longitude: lon, bearing: bearing, scale: scale, modelURL: modelURL)
+  struct Light: Decodable, Sendable {
+    let bounds: [[Double]]
+    let day: String?
+    let night: String?
+    let windows: String?
+    let floors: String?
+    let floorSize: Int?
+    let floorLevels: [Double]?
+
+    var files: [String] { [day, night, windows, floors].compactMap { $0 } }
+
+    /// Nil where the bounds make no sense: nothing would fall in the right place.
+    func toModel(files: [String: URL]) -> CampusLandmark.Light? {
+      guard bounds.count == 3, bounds.allSatisfy({ $0.count == 2 && $0[0] < $0[1] }) else { return nil }
+      var shadows: CampusLandmark.Floors?
+      if let url = floors.flatMap({ files[$0] }), let floorSize, let floorLevels {
+        shadows = CampusLandmark.Floors(url: url, size: floorSize, levels: floorLevels)
+      }
+      return CampusLandmark.Light(
+        bounds: bounds.map { $0[0]...$0[1] },
+        day: day.flatMap { files[$0] },
+        night: night.flatMap { files[$0] },
+        windows: windows.flatMap { files[$0] },
+        floors: shadows
+      )
+    }
+  }
+
+  /// - Parameter files: where the release's files are on this device, by name.
+  func toModel(modelURL: URL, files: [String: URL], materials: [String: URL]) -> CampusLandmark {
+    CampusLandmark(
+      id: id, latitude: lat, longitude: lon, bearing: bearing, scale: scale,
+      modelURL: modelURL, light: rich?.toModel(files: files), materials: materials
+    )
   }
 }
 
