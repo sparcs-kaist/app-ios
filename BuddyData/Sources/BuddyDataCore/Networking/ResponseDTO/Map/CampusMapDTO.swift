@@ -109,6 +109,8 @@ struct CampusPlacesDTO: Decodable {
       let priority: Int
       let cafeteriaID: String?
       let keywords: String?
+      /// Missing from older servers, and from lists saved before it was there.
+      let ratingDistribution: [Int]?
 
       enum CodingKeys: String, CodingKey {
         case id, code, category, priority, keywords
@@ -116,6 +118,7 @@ struct CampusPlacesDTO: Decodable {
         case nameKo = "name_ko"
         case nameEn = "name_en"
         case cafeteriaID = "cafeteria_id"
+        case ratingDistribution = "rating_distribution"
       }
     }
 
@@ -142,7 +145,8 @@ struct CampusPlacesDTO: Decodable {
         buildingCode: place.buildingID.flatMap { codes[$0] },
         cafeteriaID: place.cafeteriaID,
         priority: place.priority,
-        keywords: splitKeywords(place.keywords)
+        keywords: splitKeywords(place.keywords),
+        ratingDistribution: place.ratingDistribution
       )
     }
   }

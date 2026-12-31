@@ -38,7 +38,7 @@ public protocol CampusMapViewModelProtocol: Observable {
   func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu?
   func restaurantMenu(for place: CampusPlace) -> RestaurantMenu?
   /// What is known of a place's reviews; nil until they are asked for.
-  func reviews(for place: CampusPlace) -> PlaceReviews?
+  func reviews(for place: CampusPlace) -> PlaceReviews
   /// Loads a place's ratings and the first page of its reviews in the given order, or in the one
   /// they are already in. What is here stays until the new arrives.
   func loadReviews(for place: CampusPlace, sort: PlaceReviewSort?) async

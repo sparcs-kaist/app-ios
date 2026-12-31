@@ -268,13 +268,13 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   }
 
   // MARK: - Reviews
-  public func reviews(for place: CampusPlace) -> PlaceReviews? {
-    reviewsByPlaceID[place.id]
+  public func reviews(for place: CampusPlace) -> PlaceReviews {
+    reviewsByPlaceID[place.id] ?? PlaceReviews(of: place)
   }
 
   public func loadReviews(for place: CampusPlace, sort: PlaceReviewSort?) async {
     guard let placeReviewRepository else { return }
-    var reviews = reviewsByPlaceID[place.id] ?? PlaceReviews()
+    var reviews = self.reviews(for: place)
     let sort = sort ?? reviews.sort
     reviews.sort = sort
     if reviews.phase == .failed { reviews.phase = .loading }
@@ -293,6 +293,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
       // Another order was picked in the meantime.
       guard reviewsByPlaceID[place.id]?.sort == sort else { return }
       reviews.summary = newSummary
+      reviews.isSummaryKnown = true
       reviews.listed = newListed.reviews
       reviews.nextCursor = newListed.nextCursor
       reviews.mine = newMine.reviews

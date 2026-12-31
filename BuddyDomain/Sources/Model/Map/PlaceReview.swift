@@ -88,6 +88,13 @@ public struct PlaceRatingSummary: Hashable, Sendable {
     self.distribution = distribution
   }
 
+  /// For ratings that come without their average.
+  public init?(distribution: [Int]) {
+    let count = distribution.reduce(0, +)
+    let stars = distribution.enumerated().reduce(0) { $0 + ($1.offset + 1) * $1.element }
+    self.init(average: count > 0 ? Double(stars) / Double(count) : nil, distribution: distribution)
+  }
+
   /// How many of the ratings are four or five stars, 0...1.
   public var positiveShare: Double {
     Double(distribution[3] + distribution[4]) / Double(count)
@@ -152,6 +159,8 @@ public struct PlaceReviews: Sendable {
 
   public var phase: Phase = .loading
   public var summary: PlaceRatingSummary?
+  /// Whether `summary` is known, in which case nil means that nobody has rated the place.
+  public var isSummaryKnown = false
   /// The user's own, newest first.
   public var mine: [PlaceReview] = []
   /// Written reviews in the order of `sort`, as many pages as were asked for.
@@ -162,4 +171,11 @@ public struct PlaceReviews: Sendable {
   public var nextCursor: String?
 
   public init() {}
+
+  /// What the list of places already tells, until the rest is here.
+  public init(of place: CampusPlace) {
+    guard let distribution = place.ratingDistribution else { return }
+    summary = PlaceRatingSummary(distribution: distribution)
+    isSummaryKnown = true
+  }
 }

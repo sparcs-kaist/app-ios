@@ -90,12 +90,13 @@ struct PlaceReviewsSection: View {
   @State private var showsAllReviews = false
 
   private var reviews: PlaceReviews {
-    viewModel.reviews(for: place) ?? PlaceReviews()
+    viewModel.reviews(for: place)
   }
 
   var body: some View {
     if place.category.acceptsReviews {
       let reviews = reviews
+      let isLoading = reviews.phase == .loading
       VStack(alignment: .leading, spacing: 12) {
         header
 
@@ -113,13 +114,13 @@ struct PlaceReviewsSection: View {
             }
           }
           .accessibilityElement(children: .combine)
-        } else if reviews.phase == .loaded {
+        } else if reviews.isSummaryKnown || isLoading {
+          // Greyed out while loading, so that what comes in takes the same room.
           Text("No ratings yet. Be the first to share what you think.", bundle: .module)
             .font(.subheadline)
             .foregroundStyle(.secondary)
-        } else if reviews.phase == .loading {
-          ProgressView()
-            .frame(maxWidth: .infinity)
+            .redacted(reason: reviews.isSummaryKnown ? [] : .placeholder)
+            .accessibilityHidden(!reviews.isSummaryKnown)
         }
 
         if reviews.phase == .failed {
@@ -164,9 +165,12 @@ struct PlaceReviewsSection: View {
         }
 
         // Until the user's own are here, there is no telling whether stars would be a second review.
-        if reviews.phase == .loaded {
+        if reviews.phase != .failed {
           PlaceRateControls(place: place, viewModel: viewModel)
             .padding(.top, 4)
+            .redacted(reason: isLoading ? .placeholder : [])
+            .disabled(isLoading)
+            .accessibilityHidden(isLoading)
         }
       }
       .animation(.snappy, value: reviews.listed.map(\.id))
@@ -213,13 +217,13 @@ struct PlaceReviewsView: View {
 
   private var sort: Binding<PlaceReviewSort> {
     Binding(
-      get: { viewModel.reviews(for: place)?.sort ?? .recent },
+      get: { viewModel.reviews(for: place).sort },
       set: { sort in Task { await viewModel.loadReviews(for: place, sort: sort) } }
     )
   }
 
   var body: some View {
-    let reviews = viewModel.reviews(for: place) ?? PlaceReviews()
+    let reviews = viewModel.reviews(for: place)
     NavigationStack {
       ScrollView {
         VStack(spacing: 16) {
@@ -313,7 +317,7 @@ private struct PlaceRateControls: View {
   @State private var errorMessage: String?
 
   private var mine: [PlaceReview] {
-    viewModel.reviews(for: place)?.mine ?? []
+    viewModel.reviews(for: place).mine
   }
 
   var body: some View {

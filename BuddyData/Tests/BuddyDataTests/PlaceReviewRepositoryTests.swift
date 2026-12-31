@@ -62,6 +62,27 @@ struct PlaceReviewRepositoryTests {
     #expect(stub.requests.first?.url?.path == "/v1/locations/p1/reviews/summary")
   }
 
+  /// So that they show before the reviews are here.
+  @Test func startsFromTheRatingsListedWithThePlace() throws {
+    func reviews(_ distribution: [Int]?) -> PlaceReviews {
+      PlaceReviews(of: CampusPlace(
+        id: "p1", name: "P", nameKo: "P", category: .cafe, latitude: 0, longitude: 0, ratingDistribution: distribution
+      ).adding(CampusPlaceDetails()))
+    }
+
+    let rated = reviews([1, 0, 0, 2, 1])
+    #expect(rated.summary?.average == 3.5)
+    #expect(rated.summary?.count == 4)
+    #expect(rated.isSummaryKnown)
+    #expect(rated.phase == .loading)
+
+    let unrated = reviews([0, 0, 0, 0, 0])
+    #expect(unrated.summary == nil)
+    #expect(unrated.isSummaryKnown)
+
+    #expect(!reviews(nil).isSummaryKnown)
+  }
+
   @Test func hasNoSummaryWithoutRatings() async throws {
     let stub = ReviewAPIStub(200, #"{"average":null,"count":0,"written_count":0,"distribution":[0,0,0,0,0]}"#)
 

@@ -36,6 +36,9 @@ struct PlaceDetailView: View {
         TimelineView(.everyMinute) { context in
           glanceStrip(at: context.date)
         }
+        // What loads as the sheet slides in moves with it, and hours make room for themselves.
+        .geometryGroup()
+        .animation(.snappy, value: place.openingHours)
       }
       if let menu = viewModel.cafeteriaMenu(for: place) {
         PlaceDetailSection(title: String(localized: "Today's Menu", bundle: .module)) {
@@ -187,12 +190,13 @@ struct PlaceDetailView: View {
     }
   }
 
-  /// How many of the ratings are good ones, with a dash for a place that has none or whose
-  /// ratings aren't here yet.
+  /// How many of the ratings are good ones, with a dash for a place that has none. Greyed out
+  /// until they are here, at the size they will most likely be.
   private var ratingGlanceItem: some View {
     let reviews = viewModel.reviews(for: place)
-    let summary = reviews?.summary
-    let title = summary != nil || reviews?.phase == .loaded
+    let summary = reviews.summary
+    let isLoading = !reviews.isSummaryKnown && reviews.phase == .loading
+    let title = reviews.isSummaryKnown || isLoading
       ? String(localized: "\(summary?.count ?? 0) Ratings", bundle: .module)
       : String(localized: "Rating", bundle: .module)
     return glanceItem(title: title) {
@@ -211,6 +215,8 @@ struct PlaceDetailView: View {
         summary.map { Text("\(Int(($0.positiveShare * 100).rounded()))% positive", bundle: .module) } ?? Text(verbatim: "–")
       )
     }
+    .redacted(reason: isLoading ? .placeholder : [])
+    .accessibilityHidden(isLoading)
   }
 
   @ViewBuilder

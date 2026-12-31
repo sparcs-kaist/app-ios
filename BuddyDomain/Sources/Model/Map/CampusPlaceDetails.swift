@@ -33,7 +33,7 @@ public extension CampusPlace {
       id: id, code: code, name: name, nameKo: nameKo, category: category,
       latitude: latitude, longitude: longitude,
       buildingID: buildingID, buildingCode: buildingCode, cafeteriaID: cafeteriaID, priority: priority,
-      keywords: details.keywords, summary: summary,
+      keywords: details.keywords, ratingDistribution: ratingDistribution, summary: summary,
       openingHours: details.openingHours, hoursNote: details.hoursNote,
       phoneNumber: phoneNumber, floor: floor
     )

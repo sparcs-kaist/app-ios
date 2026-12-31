@@ -29,6 +29,8 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
   /// Which marker gives way when two don't fit: the lower number stays.
   public let priority: Int
   public let keywords: [String]
+  /// Ratings from one star to five, as of when the places were listed; nil when the list came without them.
+  public let ratingDistribution: [Int]?
   public let summary: String?
   public let openingHours: OpeningHours?
   public let hoursNote: String?
@@ -48,6 +50,7 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
     cafeteriaID: String? = nil,
     priority: Int = 0,
     keywords: [String] = [],
+    ratingDistribution: [Int]? = nil,
     summary: String? = nil,
     openingHours: OpeningHours? = nil,
     hoursNote: String? = nil,
@@ -67,6 +70,7 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
     self.cafeteriaID = cafeteriaID
     self.priority = priority
     self.keywords = keywords
+    self.ratingDistribution = ratingDistribution
     self.summary = summary
     self.openingHours = openingHours
     self.hoursNote = hoursNote

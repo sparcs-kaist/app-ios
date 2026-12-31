@@ -224,7 +224,7 @@ struct CampusMapRepositoryTests {
     stub.respond { _ in (200, #"""
       {"type":"FeatureCollection","features":[
         {"type":"Feature","geometry":{"type":"Point","coordinates":[127.3593,36.3737]},"properties":
-          {"id":"a","building_id":null,"code":"N11","name_ko":"카이마루","name_en":"Kaimaru","type":"BUILDING","category":"CAFETERIA","priority":1,"cafeteria_id":"kaimaru","keywords":"카마, 학식, "}},
+          {"id":"a","building_id":null,"code":"N11","name_ko":"카이마루","name_en":"Kaimaru","type":"BUILDING","category":"CAFETERIA","priority":1,"cafeteria_id":"kaimaru","keywords":"카마, 학식, ","rating_distribution":[1,0,0,2,1]}},
         {"type":"Feature","geometry":{"type":"Point","coordinates":[127.3594,36.3738]},"properties":
           {"id":"b","building_id":"a","code":null,"name_ko":"우체국","name_en":null,"type":"FACILITY","category":"SOMETHING_NEW","priority":3,"cafeteria_id":null}}
       ]}
@@ -237,6 +237,8 @@ struct CampusMapRepositoryTests {
     #expect(places[0].cafeteriaID == "kaimaru")
     #expect(places[0].keywords == ["카마", "학식"])
     #expect(places[1].keywords.isEmpty)
+    #expect(places[0].ratingDistribution == [1, 0, 0, 2, 1])
+    #expect(places[1].ratingDistribution == nil)
     #expect(places[0].latitude == 36.3737)
     #expect(places[1].name == "우체국")
     #expect(places[1].category == .other)
