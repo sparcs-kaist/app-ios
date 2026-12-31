@@ -22,10 +22,6 @@ struct PlaceDetailView: View {
   /// The way there on foot, once found.
   @State private var walk: CampusRoute?
 
-  private var reviews: [PlaceReview] {
-    viewModel.reviews(for: place)
-  }
-
   var body: some View {
     VStack(alignment: .leading, spacing: 24) {
       if showsHeader {
@@ -64,16 +60,7 @@ struct PlaceDetailView: View {
       hoursSection
       details
 
-      PlaceReviewsSection(
-        reviews: reviews,
-        placeName: place.displayName,
-        category: place.category,
-        onUpvote: { review in viewModel.toggleUpvote(review) },
-        onWrite: { rating, text, photos in
-          viewModel.writeReview(for: place, rating: rating, text: text, photos: photos)
-        },
-        onDelete: { viewModel.deleteReview(for: place) }
-      )
+      PlaceReviewsSection(place: place, viewModel: viewModel)
 
       secondaryActions
     }
@@ -83,6 +70,9 @@ struct PlaceDetailView: View {
         from: CampusRoute.Point(viewModel.currentLocation.coordinate),
         to: CampusRoute.Point(place.coordinate)
       )
+    }
+    .task(id: place.id) {
+      if place.category.acceptsReviews { await viewModel.loadReviews(for: place, sort: nil) }
     }
   }
 
@@ -197,6 +187,32 @@ struct PlaceDetailView: View {
     }
   }
 
+  /// How many of the ratings are good ones, with a dash for a place that has none or whose
+  /// ratings aren't here yet.
+  private var ratingGlanceItem: some View {
+    let reviews = viewModel.reviews(for: place)
+    let summary = reviews?.summary
+    let title = summary != nil || reviews?.phase == .loaded
+      ? String(localized: "\(summary?.count ?? 0) Ratings", bundle: .module)
+      : String(localized: "Rating", bundle: .module)
+    return glanceItem(title: title) {
+      HStack(spacing: 3) {
+        Image(systemName: "hand.thumbsup.fill")
+          .font(.caption)
+        if let summary {
+          Text(summary.positiveShare, format: .percent.precision(.fractionLength(0)))
+        } else {
+          Text(verbatim: "–")
+        }
+      }
+      .foregroundStyle(summary == nil ? .secondary : .primary)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(
+        summary.map { Text("\(Int(($0.positiveShare * 100).rounded()))% positive", bundle: .module) } ?? Text(verbatim: "–")
+      )
+    }
+  }
+
   @ViewBuilder
   private func glanceItems(at date: Date) -> some View {
     if let status = viewModel.openingStatus(of: place, at: date) {
@@ -211,15 +227,8 @@ struct PlaceDetailView: View {
       }
     }
 
-    let approval = viewModel.approval(of: place)
-    glanceItem(title: String(localized: "\(approval.count) Ratings", bundle: .module)) {
-      HStack(spacing: 3) {
-        Image(systemName: "hand.thumbsup.fill")
-          .font(.caption)
-        Text(Double(approval.percent) / 100, format: .percent)
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(Text("\(approval.percent)% positive", bundle: .module))
+    if place.category.acceptsReviews {
+      ratingGlanceItem
     }
 
     if let menu = viewModel.cafeteriaMenu(for: place), let prices = menu.meals.flatMap(\.courses).compactMap(\.price).min() {

@@ -318,6 +318,13 @@ extension Container: @retroactive AutoRegistering {
     }
     .scope(.singleton)
 
+    placeReviewRepository.register {
+      PlaceReviewRepository(provider: MoyaProvider<PlaceReviewTarget>(plugins: [
+        ApplicationNamePlugin(),
+        self.authPlugin.resolve()
+      ]))
+    }
+
     notificationInboxStore.register {
       NotificationInboxStore(
         repository: self.notificationInboxRepository.resolve(),

@@ -7,6 +7,8 @@
 
 import SwiftUI
 import BuddyDomain
+import Nuke
+import NukeUI
 
 /// The round, tinted category glyph Apple Maps puts beside every place.
 struct PlaceIcon: View {
@@ -106,21 +108,18 @@ struct PlacePhotoView: View {
   let category: CampusPlaceCategory
 
   var body: some View {
-    let base = Color(hue: photo.hue, saturation: 0.45, brightness: 0.85)
-    let deep = Color(hue: photo.hue, saturation: 0.65, brightness: 0.55)
-
-    LinearGradient(colors: [base, deep], startPoint: .topLeading, endPoint: .bottomTrailing)
+    placeholder
       .overlay {
-        // The tinted placeholder stays underneath while a real photo loads, or when there is none.
         if let url = photo.url, url.isFileURL, let image = UIImage(contentsOfFile: url.path) {
           Image(uiImage: image)
             .resizable()
             .scaledToFill()
         } else if let url = photo.url {
-          AsyncImage(url: url) { image in
-            image.resizable().scaledToFill()
-          } placeholder: {
-            Color.clear
+          // No larger than it is ever drawn.
+          LazyImage(request: ImageRequest(url: url, processors: [.resize(width: 160)])) { state in
+            if let image = state.image {
+              image.resizable().scaledToFill()
+            }
           }
         } else {
           Image(systemName: category.symbolName)
@@ -138,6 +137,23 @@ struct PlacePhotoView: View {
         }
       }
       .accessibilityLabel(Text("Photo", bundle: .module))
+  }
+
+  /// Grey while a real photo loads; a tint for a mock one.
+  @ViewBuilder
+  private var placeholder: some View {
+    if photo.url != nil {
+      Rectangle().fill(.fill.tertiary)
+    } else {
+      LinearGradient(
+        colors: [
+          Color(hue: photo.hue, saturation: 0.45, brightness: 0.85),
+          Color(hue: photo.hue, saturation: 0.65, brightness: 0.55)
+        ],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+      )
+    }
   }
 }
 

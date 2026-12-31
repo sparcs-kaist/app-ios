@@ -46,6 +46,56 @@
         }
       }
     },
+    "Couldn’t load reviews." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리뷰를 불러오지 못했습니다."
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수정"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인"
+          }
+        }
+      }
+    },
+    "Something went wrong." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문제가 발생했습니다."
+          }
+        }
+      }
+    },
+    "Write Another Review" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리뷰 하나 더 작성"
+          }
+        }
+      }
+    },
     "· then %@" : {
       "localizations" : {
         "ko" : {
@@ -1588,16 +1638,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "리뷰 작성"
-          }
-        }
-      }
-    },
-    "You" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "나"
           }
         }
       }

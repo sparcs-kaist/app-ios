@@ -22,8 +22,13 @@ public struct PlaceReview: Identifiable, Hashable, Sendable {
   public var upvotes: Int
   /// Whether the signed-in user has upvoted it.
   public var isUpvoted: Bool
-  /// Whether the signed-in user wrote it. A user has at most one review of a place.
+  /// Whether the signed-in user wrote it.
   public let isMine: Bool
+
+  /// Whether there is something to read or look at besides the stars.
+  public var isWritten: Bool {
+    !text.isEmpty || !photos.isEmpty
+  }
 
   public init(
     id: String,
@@ -56,7 +61,7 @@ public struct PlacePhoto: Identifiable, Hashable, Sendable {
   public let id: String
   public let url: URL?
   public let caption: String?
-  /// 0...1, used to vary placeholders until real photos exist.
+  /// 0...1, used to vary the placeholders of mock photos.
   public let hue: Double
 
   public init(id: String, url: URL? = nil, caption: String? = nil, hue: Double = 0) {
@@ -67,18 +72,94 @@ public struct PlacePhoto: Identifiable, Hashable, Sendable {
   }
 }
 
-/// A place's reviews added up: the average, and how many gave each number of stars.
+/// A place's ratings added up: the average, and how many gave each number of stars.
 public struct PlaceRatingSummary: Hashable, Sendable {
   public let average: Double
   public let count: Int
-  /// Reviews per star, index 0 for one star through index 4 for five.
+  /// Ratings per star, index 0 for one star through index 4 for five.
   public let distribution: [Int]
 
   /// Nil when there is nothing to average.
-  public init?(reviews: [PlaceReview]) {
-    guard !reviews.isEmpty else { return nil }
-    self.count = reviews.count
-    self.average = Double(reviews.reduce(0) { $0 + $1.rating }) / Double(reviews.count)
-    self.distribution = (1...5).map { stars in reviews.count { $0.rating == stars } }
+  public init?(average: Double?, distribution: [Int]) {
+    let count = distribution.reduce(0, +)
+    guard let average, count > 0, distribution.count == 5 else { return nil }
+    self.average = average
+    self.count = count
+    self.distribution = distribution
   }
+
+  /// How many of the ratings are four or five stars, 0...1.
+  public var positiveShare: Double {
+    Double(distribution[3] + distribution[4]) / Double(count)
+  }
+}
+
+/// The order a place's reviews are listed in, named as the server names them. Ties go to the more
+/// upvoted review, then the newer one.
+public enum PlaceReviewSort: String, CaseIterable, Sendable {
+  case helpful
+  case favorable
+  case critical
+  case recent
+}
+
+/// Which of a place's reviews to list.
+public enum PlaceReviewFilter: Sendable {
+  /// Those with something to read or look at.
+  case written
+  case withPhotos
+  /// The signed-in user's own, bare star ratings included.
+  case mine
+}
+
+public struct PlaceReviewPage: Sendable {
+  public let reviews: [PlaceReview]
+  /// Where the next page starts; nil on the last one.
+  public let nextCursor: String?
+
+  public init(reviews: [PlaceReview], nextCursor: String?) {
+    self.reviews = reviews
+    self.nextCursor = nextCursor
+  }
+}
+
+/// A review as sent to the server. The photos are uploaded first and go by their IDs, in order.
+public struct PlaceReviewDraft: Sendable, Equatable {
+  /// As many characters, counted as Unicode scalars, as the server takes.
+  public static let textLimit = 280
+
+  public let rating: Int
+  public let text: String
+  public let photoIDs: [String]
+
+  public init(rating: Int, text: String, photoIDs: [String]) {
+    self.rating = rating
+    self.text = text
+    self.photoIDs = photoIDs
+  }
+}
+
+/// What is known of a place's reviews so far.
+public struct PlaceReviews: Sendable {
+  public enum Phase: Sendable {
+    case loading
+    case loaded
+    case failed
+  }
+
+  /// As many reviews as one user can leave for one place.
+  public static let limitPerUser = 2
+
+  public var phase: Phase = .loading
+  public var summary: PlaceRatingSummary?
+  /// The user's own, newest first.
+  public var mine: [PlaceReview] = []
+  /// Written reviews in the order of `sort`, as many pages as were asked for.
+  public var listed: [PlaceReview] = []
+  /// Photos from the newest reviews that have any.
+  public var photos: [PlacePhoto] = []
+  public var sort: PlaceReviewSort = .recent
+  public var nextCursor: String?
+
+  public init() {}
 }

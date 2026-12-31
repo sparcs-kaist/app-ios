@@ -65,13 +65,7 @@ struct StarRatingPicker: View {
   }
 }
 
-/// The order a place's reviews are listed in: the App Store's four, in its order.
-enum PlaceReviewSort: CaseIterable {
-  case helpful
-  case favorable
-  case critical
-  case recent
-
+extension PlaceReviewSort {
   var title: String {
     switch self {
     case .helpful: String(localized: "Most Helpful", bundle: .module)
@@ -80,63 +74,32 @@ enum PlaceReviewSort: CaseIterable {
     case .recent: String(localized: "Most Recent", bundle: .module)
     }
   }
-
-  /// Ties fall back to the more upvoted review, then the newer one.
-  func sorted(_ reviews: [PlaceReview]) -> [PlaceReview] {
-    switch self {
-    case .helpful: reviews.sorted { ($0.upvotes, $0.createdAt) > ($1.upvotes, $1.createdAt) }
-    case .favorable: reviews.sorted { ($0.rating, $0.upvotes, $0.createdAt) > ($1.rating, $1.upvotes, $1.createdAt) }
-    case .critical: reviews.sorted { (-$0.rating, $0.upvotes, $0.createdAt) > (-$1.rating, $1.upvotes, $1.createdAt) }
-    case .recent: reviews.sorted { $0.createdAt > $1.createdAt }
-    }
-  }
 }
 
 /// A place's ratings and reviews on its card, laid out as the App Store lays out an app's: a title
 /// that opens every review, the average beside its stars, the reviews in a row that scrolls
-/// sideways, then stars to tap and a button to write. Shows nothing for a place that has no reviews
-/// and doesn't take any, such as a gate.
+/// sideways, then stars to tap and a button to write. Shows nothing for a place that doesn't take
+/// any, such as a gate.
 struct PlaceReviewsSection: View {
-  let reviews: [PlaceReview]
-  let placeName: String
-  let category: CampusPlaceCategory
-  let onUpvote: (PlaceReview) -> Void
-  /// Stars, 1...5, the text, which may be empty, and any photos.
-  let onWrite: (Int, String, [PlacePhoto]) -> Void
-  let onDelete: () -> Void
+  /// As many reviews as the card shows before the page with them all.
+  private static let cardLimit = 10
 
-  @State private var sort: PlaceReviewSort = .recent
-  /// Review IDs in the order shown. Kept apart from the reviews so that upvoting one while sorted
-  /// by upvotes doesn't move it from under the finger; the order is redone when the sort changes.
-  @State private var orderedIDs: [String] = []
+  let place: CampusPlace
+  let viewModel: CampusMapViewModelProtocol
+
   @State private var showsAllReviews = false
 
-  private var photos: [PlacePhoto] {
-    reviews.flatMap(\.photos)
-  }
-
-  private var myReview: PlaceReview? {
-    reviews.first(where: \.isMine)
-  }
-
-  /// Reviews with something to read or look at. A bare star rating counts toward the average but
-  /// gets no card.
-  private var writtenReviews: [PlaceReview] {
-    reviews.filter { !$0.text.isEmpty || !$0.photos.isEmpty }
-  }
-
-  private var orderedReviews: [PlaceReview] {
-    let written = writtenReviews
-    let ordered = orderedIDs.compactMap { id in written.first { $0.id == id } }
-    return ordered.count == written.count ? ordered : sort.sorted(written)
+  private var reviews: PlaceReviews {
+    viewModel.reviews(for: place) ?? PlaceReviews()
   }
 
   var body: some View {
-    if category.acceptsReviews || !reviews.isEmpty {
+    if place.category.acceptsReviews {
+      let reviews = reviews
       VStack(alignment: .leading, spacing: 12) {
         header
 
-        if let summary = PlaceRatingSummary(reviews: reviews) {
+        if let summary = reviews.summary {
           HStack {
             Text(summary.average, format: .number.precision(.fractionLength(1)))
               .font(.system(size: 56, weight: .bold, design: .rounded))
@@ -150,40 +113,46 @@ struct PlaceReviewsSection: View {
             }
           }
           .accessibilityElement(children: .combine)
-        } else {
+        } else if reviews.phase == .loaded {
           Text("No ratings yet. Be the first to share what you think.", bundle: .module)
             .font(.subheadline)
             .foregroundStyle(.secondary)
+        } else if reviews.phase == .loading {
+          ProgressView()
+            .frame(maxWidth: .infinity)
+        }
+
+        if reviews.phase == .failed {
+          PlaceReviewsRetryRow(place: place, viewModel: viewModel)
         }
 
         // Photos come between the rating and the reviews they were attached to.
-        if !photos.isEmpty {
+        if !reviews.photos.isEmpty {
           ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-              ForEach(photos) { photo in
-                PlacePhotoView(photo: photo, category: category)
+            LazyHStack(spacing: 8) {
+              ForEach(reviews.photos) { photo in
+                PlacePhotoView(photo: photo, category: place.category)
                   .frame(width: 130, height: 130)
                   .clipShape(.rect(cornerRadius: 16, style: .continuous))
               }
             }
           }
+          .frame(height: 130)
           .scrollIndicators(.hidden)
           .scrollClipDisabled()
         }
 
-        if !writtenReviews.isEmpty {
-          Text(sort.title)
+        if !reviews.listed.isEmpty {
+          Text(reviews.sort.title)
             .font(.footnote.weight(.semibold))
 
           // Side by side, as the App Store has them: each card leaves the next one peeking in.
           ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: 10) {
-              ForEach(orderedReviews) { review in
-                PlaceReviewCard(review: review, category: category, lineLimit: 6) {
-                  onUpvote(review)
-                }
+              ForEach(reviews.listed.prefix(Self.cardLimit)) { review in
+                PlaceReviewCard(review: review, place: place, viewModel: viewModel, lineLimit: 6)
                   .containerRelativeFrame(.horizontal) { width, _ in
-                    writtenReviews.count == 1 ? width : width * 0.9
+                    reviews.listed.count == 1 ? width : width * 0.9
                   }
               }
             }
@@ -194,30 +163,15 @@ struct PlaceReviewsSection: View {
           .scrollClipDisabled()
         }
 
-        if category.acceptsReviews {
-          PlaceRateControls(placeName: placeName, myReview: myReview, onWrite: onWrite, onDelete: onDelete)
+        // Until the user's own are here, there is no telling whether stars would be a second review.
+        if reviews.phase == .loaded {
+          PlaceRateControls(place: place, viewModel: viewModel)
             .padding(.top, 4)
         }
-
       }
-      .onChange(of: sort, initial: true) {
-        withAnimation(.snappy) { orderedIDs = sort.sorted(writtenReviews).map(\.id) }
-      }
-      .onChange(of: writtenReviews.map(\.id)) {
-        withAnimation(.snappy) { orderedIDs = sort.sorted(writtenReviews).map(\.id) }
-      }
+      .animation(.snappy, value: reviews.listed.map(\.id))
       .sheet(isPresented: $showsAllReviews) {
-        PlaceReviewsView(
-          reviews: orderedReviews,
-          summary: PlaceRatingSummary(reviews: reviews),
-          placeName: placeName,
-          category: category,
-          myReview: myReview,
-          sort: $sort,
-          onUpvote: onUpvote,
-          onWrite: onWrite,
-          onDelete: onDelete
-        )
+        PlaceReviewsView(place: place, viewModel: viewModel)
       }
     }
   }
@@ -228,7 +182,7 @@ struct PlaceReviewsSection: View {
     let title = Text("Ratings & Reviews", bundle: .module)
       .font(.title3.weight(.bold))
 
-    if writtenReviews.isEmpty {
+    if reviews.listed.isEmpty {
       title
     } else {
       Button {
@@ -252,41 +206,41 @@ struct PlaceReviewsSection: View {
 /// average beside a bar for each number of stars, stars to tap, a button to write, then the reviews
 /// in the order picked from the menu.
 struct PlaceReviewsView: View {
-  /// Already in the order to show.
-  let reviews: [PlaceReview]
-  let summary: PlaceRatingSummary?
-  let placeName: String
-  let category: CampusPlaceCategory
-  let myReview: PlaceReview?
-  @Binding var sort: PlaceReviewSort
-  let onUpvote: (PlaceReview) -> Void
-  let onWrite: (Int, String, [PlacePhoto]) -> Void
-  let onDelete: () -> Void
+  let place: CampusPlace
+  let viewModel: CampusMapViewModelProtocol
 
   @Environment(\.dismiss) private var dismiss
 
+  private var sort: Binding<PlaceReviewSort> {
+    Binding(
+      get: { viewModel.reviews(for: place)?.sort ?? .recent },
+      set: { sort in Task { await viewModel.loadReviews(for: place, sort: sort) } }
+    )
+  }
+
   var body: some View {
+    let reviews = viewModel.reviews(for: place) ?? PlaceReviews()
     NavigationStack {
       ScrollView {
         VStack(spacing: 16) {
-          if let summary {
+          if let summary = reviews.summary {
             RatingBreakdown(summary: summary)
             Divider()
           }
 
-          if category.acceptsReviews {
-            PlaceRateControls(placeName: placeName, myReview: myReview, onWrite: onWrite, onDelete: onDelete)
+          if reviews.phase == .loaded {
+            PlaceRateControls(place: place, viewModel: viewModel)
           }
 
           Menu {
-            Picker(String(localized: "Sort", bundle: .module), selection: $sort) {
+            Picker(String(localized: "Sort", bundle: .module), selection: sort) {
               ForEach(PlaceReviewSort.allCases, id: \.self) { sort in
                 Text(sort.title).tag(sort)
               }
             }
           } label: {
             HStack(spacing: 4) {
-              Text(sort.title)
+              Text(reviews.sort.title)
               Image(systemName: "chevron.down")
                 .imageScale(.small)
             }
@@ -294,13 +248,24 @@ struct PlaceReviewsView: View {
           }
           .frame(maxWidth: .infinity, alignment: .trailing)
 
+          if reviews.phase == .failed {
+            PlaceReviewsRetryRow(place: place, viewModel: viewModel)
+          }
+
           LazyVStack(spacing: 12) {
-            ForEach(reviews) { review in
-              PlaceReviewCard(review: review, category: category, lineLimit: nil) {
-                onUpvote(review)
-              }
+            ForEach(reviews.listed) { review in
+              PlaceReviewCard(review: review, place: place, viewModel: viewModel, lineLimit: nil)
+            }
+            if let cursor = reviews.nextCursor {
+              ProgressView()
+                .padding()
+                .task(id: cursor) {
+                  // Not tied to this row, which goes away as soon as the page is asked for.
+                  Task { await viewModel.loadMoreReviews(for: place) }
+                }
             }
           }
+          .animation(.snappy, value: reviews.listed.map(\.id))
         }
         .padding()
         .contentWidth()
@@ -317,58 +282,122 @@ struct PlaceReviewsView: View {
   }
 }
 
-/// "Tap to Rate" over five stars, then the button that opens the sheet for writing a review.
-/// Tapping a star rates the place there and then, keeping any words and photos already there.
-private struct PlaceRateControls: View {
-  let placeName: String
-  let myReview: PlaceReview?
-  let onWrite: (Int, String, [PlacePhoto]) -> Void
-  let onDelete: () -> Void
-
-  @State private var isComposing = false
+/// Says that the reviews didn't load, beside a button to ask for them again.
+private struct PlaceReviewsRetryRow: View {
+  let place: CampusPlace
+  let viewModel: CampusMapViewModelProtocol
 
   var body: some View {
+    HStack {
+      Text("Couldn’t load reviews.", bundle: .module)
+        .foregroundStyle(.secondary)
+      Spacer()
+      Button(String(localized: "Try Again", bundle: .module)) {
+        Task { await viewModel.loadReviews(for: place, sort: nil) }
+      }
+    }
+    .font(.subheadline)
+  }
+}
+
+/// "Tap to Rate" over five stars, then the button that opens the sheet for writing a review. Both
+/// are about the user's latest review of the place, if they have one: tapping a star changes its
+/// rating there and then, keeping its words and photos.
+private struct PlaceRateControls: View {
+  let place: CampusPlace
+  let viewModel: CampusMapViewModelProtocol
+
+  @State private var composing: Composing?
+  /// The stars just tapped, until the server has them.
+  @State private var pendingRating: Int?
+  @State private var errorMessage: String?
+
+  private var mine: [PlaceReview] {
+    viewModel.reviews(for: place)?.mine ?? []
+  }
+
+  var body: some View {
+    let latest = mine.first
     VStack(spacing: 10) {
       Text("Tap to Rate", bundle: .module)
         .font(.footnote.weight(.semibold))
         .foregroundStyle(.secondary)
 
       StarRatingPicker(
-        rating: Binding(
-          get: { myReview?.rating ?? 0 },
-          set: { onWrite($0, myReview?.text ?? "", myReview?.photos ?? []) }
-        ),
+        rating: Binding(get: { pendingRating ?? latest?.rating ?? 0 }, set: { rate($0, latest) }),
         size: 26
       )
+      .disabled(pendingRating != nil)
       .padding(.bottom, 6)
 
-      Button {
-        isComposing = true
-      } label: {
-        Label(
-          myReview.map { !$0.text.isEmpty || !$0.photos.isEmpty } == true
-            ? String(localized: "Edit Your Review", bundle: .module)
-            : String(localized: "Write a Review", bundle: .module),
-          systemImage: "square.and.pencil"
-        )
+      composeButton(
+        latest?.isWritten == true
+          ? String(localized: "Edit Your Review", bundle: .module)
+          : String(localized: "Write a Review", bundle: .module),
+        systemImage: "square.and.pencil"
+      ) {
+        composing = Composing(review: latest)
+      }
+
+      if let latest, latest.isWritten, mine.count < PlaceReviews.limitPerUser {
+        composeButton(String(localized: "Write Another Review", bundle: .module), systemImage: "plus") {
+          composing = Composing(review: nil)
+        }
+      }
+    }
+    .frame(maxWidth: .infinity)
+    .sheet(item: $composing) { composing in
+      PlaceReviewComposeView(place: place, viewModel: viewModel, review: composing.review)
+    }
+    .reviewErrorAlert($errorMessage)
+  }
+
+  private func composeButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Label(title, systemImage: systemImage)
         .font(.subheadline.weight(.semibold))
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)
-      }
-      .buttonStyle(.bordered)
-      .buttonBorderShape(.capsule)
-      .tint(.primary)
     }
-    .frame(maxWidth: .infinity)
-    .sheet(isPresented: $isComposing) {
-      PlaceReviewComposeView(
-        placeName: placeName,
-        rating: myReview?.rating ?? 0,
-        text: myReview?.text ?? "",
-        photos: myReview?.photos ?? [],
-        onDelete: myReview == nil ? nil : onDelete,
-        onSubmit: onWrite
-      )
+    .buttonStyle(.bordered)
+    .buttonBorderShape(.capsule)
+    .tint(.primary)
+    // The latest review may be about to change.
+    .disabled(pendingRating != nil)
+  }
+
+  private func rate(_ rating: Int, _ latest: PlaceReview?) {
+    guard pendingRating == nil, rating != latest?.rating else { return }
+    pendingRating = rating
+    Task {
+      do {
+        try await viewModel.writeReview(
+          for: place, replacing: latest, rating: rating, text: latest?.text ?? "", photos: latest?.photos ?? []
+        )
+      } catch {
+        errorMessage = error.localizedDescription
+      }
+      pendingRating = nil
+    }
+  }
+
+  private struct Composing: Identifiable {
+    /// The one to edit; nil to write a new one.
+    let review: PlaceReview?
+    let id = UUID()
+  }
+}
+
+extension View {
+  /// Says why a review couldn't be saved or deleted.
+  func reviewErrorAlert(_ message: Binding<String?>) -> some View {
+    alert(
+      String(localized: "Something went wrong.", bundle: .module),
+      isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })
+    ) {
+      Button(String(localized: "OK", bundle: .module), role: .cancel) {}
+    } message: {
+      Text(message.wrappedValue ?? "")
     }
   }
 }
@@ -422,16 +451,27 @@ private struct RatingBreakdown: View {
 /// they wrote, any photos they attached and the upvote button.
 private struct PlaceReviewCard: View {
   let review: PlaceReview
-  let category: CampusPlaceCategory
+  let place: CampusPlace
+  let viewModel: CampusMapViewModelProtocol
   /// How many lines of the text to show; nil for all of it.
   let lineLimit: Int?
-  let onUpvote: () -> Void
+
+  @State private var isEditing = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       VStack(alignment: .leading, spacing: 4) {
-        Text(review.authorName)
-          .font(.subheadline.weight(.semibold))
+        HStack {
+          Text(review.authorName)
+            .font(.subheadline.weight(.semibold))
+          Spacer()
+          if review.isMine {
+            Button(String(localized: "Edit", bundle: .module)) {
+              isEditing = true
+            }
+            .font(.subheadline)
+          }
+        }
         HStack(spacing: 6) {
           StarRatingView(rating: Double(review.rating))
             .font(.caption2)
@@ -449,18 +489,25 @@ private struct PlaceReviewCard: View {
       }
 
       if !review.photos.isEmpty {
-        HStack(spacing: 6) {
-          ForEach(review.photos) { photo in
-            PlacePhotoView(photo: photo, category: category)
-              .frame(width: 84, height: 84)
-              .clipShape(.rect(cornerRadius: 12, style: .continuous))
+        // More than fit across the card scroll.
+        ScrollView(.horizontal) {
+          HStack(spacing: 6) {
+            ForEach(review.photos) { photo in
+              PlacePhotoView(photo: photo, category: place.category)
+                .frame(width: 84, height: 84)
+                .clipShape(.rect(cornerRadius: 12, style: .continuous))
+            }
           }
         }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
       }
 
       Spacer(minLength: 0)
 
-      Button(action: onUpvote) {
+      Button {
+        Task { await viewModel.toggleUpvote(review) }
+      } label: {
         HStack(spacing: 6) {
           Image(systemName: review.isUpvoted ? "heart.fill" : "heart")
           Text(review.upvotes, format: .number)
@@ -480,10 +527,13 @@ private struct PlaceReviewCard: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .padding(16)
     .background(.fill.quaternary, in: .rect(cornerRadius: 20, style: .continuous))
+    .sheet(isPresented: $isEditing) {
+      PlaceReviewComposeView(place: place, viewModel: viewModel, review: review)
+    }
   }
 }
 
-private extension CampusPlaceCategory {
+extension CampusPlaceCategory {
   /// Stops, gates and car parks are passed through, not reviewed.
   var acceptsReviews: Bool {
     switch self {

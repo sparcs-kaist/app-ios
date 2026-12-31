@@ -1955,6 +1955,36 @@
           }
         }
       }
+    },
+    "You’ve already left as many reviews as you can here. Edit or delete one instead." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 장소에 남길 수 있는 리뷰를 모두 작성했습니다. 기존 리뷰를 수정하거나 삭제해 주세요."
+          }
+        }
+      }
+    },
+    "You’ve reviewed too often. Try again in %@." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리뷰를 너무 자주 작성했습니다. %@ 후에 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "You’ve reviewed too often. Try again later." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리뷰를 너무 자주 작성했습니다. 나중에 다시 시도해 주세요."
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

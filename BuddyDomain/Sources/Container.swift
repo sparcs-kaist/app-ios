@@ -106,6 +106,10 @@ extension Container {
     promised()
   }
 
+  public var placeReviewRepository: Factory<PlaceReviewRepositoryProtocol?> {
+    promised()
+  }
+
   public var analyticsService: Factory<AnalyticsServiceProtocol?> {
     promised()
   }
