@@ -318,6 +318,14 @@ extension Container: @retroactive AutoRegistering {
     }
     .scope(.singleton)
 
+    pinnedPlaceRepository.register {
+      PinnedPlaceRepository(provider: MoyaProvider<PinnedPlaceTarget>(plugins: [
+        ApplicationNamePlugin(),
+        self.authPlugin.resolve()
+      ]))
+    }
+    .scope(.singleton)
+
     placeReviewRepository.register {
       PlaceReviewRepository(provider: MoyaProvider<PlaceReviewTarget>(plugins: [
         ApplicationNamePlugin(),

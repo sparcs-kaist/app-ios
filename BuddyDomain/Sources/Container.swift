@@ -106,6 +106,10 @@ extension Container {
     promised()
   }
 
+  public var pinnedPlaceRepository: Factory<PinnedPlaceRepositoryProtocol?> {
+    promised()
+  }
+
   public var placeReviewRepository: Factory<PlaceReviewRepositoryProtocol?> {
     promised()
   }

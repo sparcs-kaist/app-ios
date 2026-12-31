@@ -23,9 +23,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   public var places: [CampusPlace] = []
   public var landmarks: [CampusLandmark] = []
   public var olevTimetable: OLEVTimetable = .empty
-  public var pinnedPlaceIDs: [String] = UserDefaults.standard.stringArray(forKey: pinnedPlacesKey) ?? [] {
-    didSet { UserDefaults.standard.set(pinnedPlaceIDs, forKey: Self.pinnedPlacesKey) }
-  }
+  public private(set) var pinnedPlaceIDs: [String] = []
   public let currentLatitude: Double = CampusPlace.mockCurrentLatitude
   public let currentLongitude: Double = CampusPlace.mockCurrentLongitude
 
@@ -33,7 +31,8 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   private var restaurantMenus: [RestaurantMenu] = []
   private var reviewsByPlaceID: [String: PlaceReviews] = [:]
 
-  private static let pinnedPlacesKey = "map.pinnedPlaces"
+  /// Waits for the user to be done pinning before sending it.
+  @ObservationIgnored private var pinSync: Task<Void, Never>?
   /// Places whose details are here or on their way.
   @ObservationIgnored private var detailedPlaceIDs: Set<String> = []
   /// The details seen so far, which a refreshed list of places comes without.
@@ -50,13 +49,17 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   private static let refreshInterval: TimeInterval = 30 * 60
 
   @ObservationIgnored @Injected(\.campusMapRepository) private var campusMapRepository: CampusMapRepositoryProtocol?
+  @ObservationIgnored @Injected(\.pinnedPlaceRepository) private var pinnedPlaceRepository: PinnedPlaceRepositoryProtocol?
   @ObservationIgnored @Injected(\.placeReviewRepository) private var placeReviewRepository: PlaceReviewRepositoryProtocol?
 
-  public init() {}
+  public init() {
+    pinnedPlaceIDs = pinnedPlaceRepository?.placeIDs ?? []
+  }
 
   // MARK: - Functions
   public func fetchPlaces() async {
     guard !isFetching else { return }
+    syncPins()
     state = .loading
     // A slow connection shouldn't keep a map that is already here from showing.
     await showSavedMap()
@@ -79,6 +82,8 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   }
 
   public func refreshIfNeeded() async {
+    // Another device may have changed them at any time.
+    syncPins()
     guard state == .loaded, !isFetching else { return }
     if let lastFetch, Calendar.current.isDateInToday(lastFetch), -lastFetch.timeIntervalSinceNow < Self.refreshInterval { return }
     do {
@@ -218,17 +223,39 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     }
   }
 
+  // MARK: - Pins
   public func togglePin(_ place: CampusPlace) {
     if let index = pinnedPlaceIDs.firstIndex(of: place.id) {
       pinnedPlaceIDs.remove(at: index)
     } else {
       pinnedPlaceIDs.append(place.id)
     }
+    savePins()
   }
 
   public func reorderPins(_ ids: [String]) {
     // A pin the map has no place for right now isn't on screen to be put in order, but is kept.
     pinnedPlaceIDs = ids + pinnedPlaceIDs.filter { !ids.contains($0) }
+    savePins()
+  }
+
+  private func savePins() {
+    pinnedPlaceRepository?.save(pinnedPlaceIDs)
+    syncPins(after: .seconds(1))
+  }
+
+  private func syncPins(after delay: Duration = .zero) {
+    pinSync?.cancel()
+    pinSync = Task {
+      guard let pinnedPlaceRepository, (try? await Task.sleep(for: delay)) != nil else { return }
+      do {
+        try await pinnedPlaceRepository.sync()
+      } catch {
+        // Kept on this device, and tried again the next time the map is shown.
+        logger.error("Pinned places not synced: \(error.localizedDescription, privacy: .public)")
+      }
+      if pinnedPlaceIDs != pinnedPlaceRepository.placeIDs { pinnedPlaceIDs = pinnedPlaceRepository.placeIDs }
+    }
   }
 
   public func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu? {
