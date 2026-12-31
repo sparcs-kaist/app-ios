@@ -1421,6 +1421,16 @@
         }
       }
     },
+    "Smoking Area" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "흡연 구역"
+          }
+        }
+      }
+    },
     "Sold Out" : {
       "localizations" : {
         "ko" : {

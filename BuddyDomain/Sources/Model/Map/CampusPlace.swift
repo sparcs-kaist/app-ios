@@ -85,12 +85,13 @@ public enum CampusPlaceCategory: String, CaseIterable, Hashable, Sendable {
   case dormitory
   case library
   case sportsField
-  case hospital
+  case clinic
   case olevStop
   case store
   case gate
   case theater
   case postOffice
   case printShop
+  case smokingArea
   case other
 }

@@ -245,6 +245,21 @@ struct CampusMapRepositoryTests {
     #expect(places[1].priority == 3)
   }
 
+  @Test(arguments: [
+    ("POST_OFFICE", CampusPlaceCategory.postOffice), ("CLINIC", .clinic), ("SMOKING_AREA", .smokingArea)
+  ])
+  func readsTheCategory(_ name: String, _ category: CampusPlaceCategory) async throws {
+    let stub = try MapAPIStub(files: [:])
+    stub.respond { _ in (200, #"""
+      {"type":"FeatureCollection","features":[
+        {"type":"Feature","geometry":{"type":"Point","coordinates":[127.3593,36.3737]},"properties":
+          {"id":"a","name_ko":"장소","category":"\#(name)","priority":3}}
+      ]}
+      """#) }
+
+    #expect(try await stub.repository.fetchPlaces().first?.category == category)
+  }
+
   @Test func usesTheSavedPlacesOffline() async throws {
     let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles"])
     let manifest = stub.manifest

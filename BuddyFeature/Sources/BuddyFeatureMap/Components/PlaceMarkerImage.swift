@@ -271,7 +271,7 @@ enum PlaceMarkerImage {
     fitting limit: CGSize? = nil
   ) {
     let configuration = UIImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
-    guard let glyph = UIImage(systemName: category.symbolName, withConfiguration: configuration)?
+    guard let glyph = category.symbolImage(with: configuration)?
       .withTintColor(color, renderingMode: .alwaysOriginal) else { return }
     let scale = limit.map { min(1, $0.width / glyph.size.width, $0.height / glyph.size.height) } ?? 1
     let size = CGSize(width: glyph.size.width * scale, height: glyph.size.height * scale)

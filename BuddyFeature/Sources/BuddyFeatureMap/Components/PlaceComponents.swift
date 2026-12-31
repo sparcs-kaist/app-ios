@@ -32,7 +32,7 @@ struct PlaceIcon: View {
         .minimumScaleFactor(0.6)
         .padding(.horizontal, size * 0.1)
     } else {
-      Image(systemName: place.category.symbolName)
+      place.category.symbol
         .font(.system(size: size * 0.44, weight: .semibold))
     }
   }
@@ -122,7 +122,7 @@ struct PlacePhotoView: View {
             }
           }
         } else {
-          Image(systemName: category.symbolName)
+          category.symbol
             .font(.system(size: 34, weight: .semibold))
             .foregroundStyle(.white.opacity(0.55))
         }

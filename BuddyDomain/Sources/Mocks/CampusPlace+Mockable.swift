@@ -75,7 +75,7 @@ public extension CampusPlace {
       openingHours: .everyDay(.init((6, 0), (23, 0)))
     ),
     CampusPlace(
-      id: "E21", code: "E21", name: "KAIST Clinic-Papalardo Center", nameKo: "KAIST 클리닉-파팔라도 센터", category: .hospital,
+      id: "E21", code: "E21", name: "KAIST Clinic-Papalardo Center", nameKo: "KAIST 클리닉-파팔라도 센터", category: .clinic,
       latitude: 36.369386, longitude: 127.369829, keywords: ["약국", "Pharmacy", "병원"],
       summary: "Primary care, dental and mental health clinics for students and staff, with a pharmacy on 1F.",
       openingHours: .weekdays(.init((9, 0), (12, 0)), .init((13, 0), (18, 0)), saturday: [.init((9, 0), (13, 0))]),

@@ -103,18 +103,19 @@ extension CampusPlaceCategory {
     case .dormitory: String(localized: "Residence Hall", bundle: .module)
     case .library: String(localized: "Library", bundle: .module)
     case .sportsField: String(localized: "Sports", bundle: .module)
-    case .hospital: String(localized: "Clinic", bundle: .module)
+    case .clinic: String(localized: "Clinic", bundle: .module)
     case .olevStop: String(localized: "OLEV Stop", bundle: .module)
     case .store: String(localized: "Store", bundle: .module)
     case .gate: String(localized: "Gate", bundle: .module)
     case .theater: String(localized: "Hall", bundle: .module)
     case .postOffice: String(localized: "Post Office", bundle: .module)
     case .printShop: String(localized: "Print Shop", bundle: .module)
+    case .smokingArea: String(localized: "Smoking Area", bundle: .module)
     case .other: String(localized: "Place", bundle: .module)
     }
   }
 
-  var symbolName: String {
+  private var symbolName: String {
     switch self {
     case .building: "building.2.fill"
     case .academicBuilding: "graduationcap.fill"
@@ -125,15 +126,31 @@ extension CampusPlaceCategory {
     case .dormitory: "bed.double.fill"
     case .library: "book.fill"
     case .sportsField: "figure.run"
-    case .hospital: "cross.fill"
+    case .clinic: "cross.fill"
     case .olevStop: "bus.fill"
     case .store: "basket.fill"
     case .gate: "signpost.right.fill"
     case .theater: "theatermasks.fill"
     case .postOffice: "envelope.fill"
     case .printShop: "printer.fill"
+    case .smokingArea: "cigarette"
     case .other: "mappin"
     }
+  }
+
+  /// SF Symbols has no cigarette, so that one comes with the app.
+  private var hasOwnSymbol: Bool {
+    self == .smokingArea
+  }
+
+  var symbol: Image {
+    hasOwnSymbol ? Image(symbolName, bundle: .module) : Image(systemName: symbolName)
+  }
+
+  func symbolImage(with configuration: UIImage.Configuration) -> UIImage? {
+    hasOwnSymbol
+      ? UIImage(named: symbolName, in: .module, with: configuration)
+      : UIImage(systemName: symbolName, withConfiguration: configuration)
   }
 
   var tint: Color {
@@ -203,7 +220,7 @@ enum CampusPlaceFilter: String, CaseIterable, Identifiable {
     case .stores: [.store, .printShop, .postOffice]
     case .study: [.library, .academicBuilding, .building, .theater, .gate]
     case .housing: [.dormitory]
-    case .health: [.hospital, .sportsField]
+    case .health: [.clinic, .sportsField]
     }
   }
 }
