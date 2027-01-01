@@ -77,7 +77,7 @@ struct PlaceRow: View {
         }
 
         HStack(spacing: 4) {
-          Text(place.category.title)
+          Text(place.kindTitle)
           Text(verbatim: "·")
           Text(viewModel.distance(to: place).distanceText)
           TimelineView(.everyMinute) { context in

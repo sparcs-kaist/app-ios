@@ -83,11 +83,19 @@ extension CampusPlace {
     return components.url
   }
 
-  /// The category. A shuttle stop adds its code ("OLEV · O1"), which other places show further down
-  /// their page.
+  /// What sort of place it is: its own subtitle ("Mexican Restaurant") in the user's language, or else
+  /// its category. Never the other language's subtitle.
+  var kindTitle: String {
+    let custom = (Self.prefersKorean ? customSubtitleKo : customSubtitle)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let custom, !custom.isEmpty else { return category.title }
+    return custom
+  }
+
+  /// What sort of place it is. A shuttle stop adds its code ("OLEV · O1"), which other places show
+  /// further down their page.
   var subtitle: String {
-    guard category == .olevStop, let code else { return category.title }
-    return "\(category.title) · \(code)"
+    guard category == .olevStop, let code else { return kindTitle }
+    return "\(kindTitle) · \(code)"
   }
 }
 

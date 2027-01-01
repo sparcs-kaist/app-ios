@@ -30,7 +30,8 @@ public struct CampusPlaceDetails: Hashable, Sendable {
 public extension CampusPlace {
   func adding(_ details: CampusPlaceDetails) -> CampusPlace {
     CampusPlace(
-      id: id, code: code, name: name, nameKo: nameKo, category: category,
+      id: id, code: code, name: name, nameKo: nameKo,
+      customSubtitle: customSubtitle, customSubtitleKo: customSubtitleKo, category: category,
       latitude: latitude, longitude: longitude,
       buildingID: buildingID, buildingCode: buildingCode, cafeteriaID: cafeteriaID, priority: priority,
       keywords: details.keywords, ratingDistribution: ratingDistribution, summary: summary,

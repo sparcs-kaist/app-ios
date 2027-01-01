@@ -17,6 +17,10 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
   public let code: String?
   public let name: String
   public let nameKo: String
+  /// What to call the place instead of its category, such as "Mexican Restaurant"; most have none.
+  /// Either language can be missing on its own.
+  public let customSubtitle: String?
+  public let customSubtitleKo: String?
   public let category: CampusPlaceCategory
   public let latitude: Double
   public let longitude: Double
@@ -42,6 +46,8 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
     code: String? = nil,
     name: String,
     nameKo: String,
+    customSubtitle: String? = nil,
+    customSubtitleKo: String? = nil,
     category: CampusPlaceCategory,
     latitude: Double,
     longitude: Double,
@@ -61,6 +67,8 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
     self.code = code
     self.name = name
     self.nameKo = nameKo
+    self.customSubtitle = customSubtitle
+    self.customSubtitleKo = customSubtitleKo
     self.category = category
     self.latitude = latitude
     self.longitude = longitude

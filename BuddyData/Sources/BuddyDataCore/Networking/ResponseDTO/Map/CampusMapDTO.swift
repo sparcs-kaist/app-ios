@@ -105,6 +105,9 @@ struct CampusPlacesDTO: Decodable {
       let code: String?
       let nameKo: String?
       let nameEn: String?
+      /// Null for most places, and missing from older servers and the lists saved from them.
+      let subtitleKo: String?
+      let subtitleEn: String?
       let category: String?
       let priority: Int
       let cafeteriaID: String?
@@ -117,6 +120,8 @@ struct CampusPlacesDTO: Decodable {
         case buildingID = "building_id"
         case nameKo = "name_ko"
         case nameEn = "name_en"
+        case subtitleKo = "subtitle_ko"
+        case subtitleEn = "subtitle_en"
         case cafeteriaID = "cafeteria_id"
         case ratingDistribution = "rating_distribution"
       }
@@ -138,6 +143,8 @@ struct CampusPlacesDTO: Decodable {
         code: place.code,
         name: name,
         nameKo: place.nameKo ?? name,
+        customSubtitle: place.subtitleEn,
+        customSubtitleKo: place.subtitleKo,
         category: CampusPlaceCategory(backendName: place.category),
         latitude: feature.geometry.coordinates[1],
         longitude: feature.geometry.coordinates[0],
