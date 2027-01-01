@@ -72,7 +72,7 @@ extension CampusPlaceCategory {
     case .gate: .landmark
     case .dormitory: .lodging
     case .parking, .olevStop: .transit
-    case .clinic: .health
+    case .clinic, .pharmacy: .health
     case .building, .postOffice, .smokingArea, .other: .plain
     }
   }
@@ -86,7 +86,7 @@ extension CampusPlaceCategory {
     case .dormitory: PlacePalette.Google.lodging
     case .parking: PlacePalette.Google.parking
     case .olevStop: PlacePalette.Google.transit
-    case .clinic: PlacePalette.Google.health
+    case .clinic, .pharmacy: PlacePalette.Google.health
     case .academicBuilding, .library, .gate, .building, .postOffice, .smokingArea, .other: PlacePalette.Google.plain
     }
   }
@@ -98,7 +98,7 @@ extension CampusPlaceCategory {
     case .sportsField: PlacePalette.OpenStreetMap.outdoors
     case .academicBuilding, .library, .theater, .postOffice: PlacePalette.OpenStreetMap.amenity
     case .dormitory, .parking, .olevStop: PlacePalette.OpenStreetMap.transport
-    case .clinic: PlacePalette.OpenStreetMap.health
+    case .clinic, .pharmacy: PlacePalette.OpenStreetMap.health
     case .gate, .building, .smokingArea, .other: PlacePalette.OpenStreetMap.plain
     }
   }

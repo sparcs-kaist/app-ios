@@ -1156,6 +1156,16 @@
         }
       }
     },
+    "Pharmacy" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "약국"
+          }
+        }
+      }
+    },
     "Phone" : {
       "localizations" : {
         "ko" : {

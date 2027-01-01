@@ -252,7 +252,8 @@ struct CampusMapRepositoryTests {
   }
 
   @Test(arguments: [
-    ("POST_OFFICE", CampusPlaceCategory.postOffice), ("CLINIC", .clinic), ("SMOKING_AREA", .smokingArea)
+    ("POST_OFFICE", CampusPlaceCategory.postOffice), ("CLINIC", .clinic), ("PHARMACY", .pharmacy),
+    ("SMOKING_AREA", .smokingArea)
   ])
   func readsTheCategory(_ name: String, _ category: CampusPlaceCategory) async throws {
     let stub = try MapAPIStub(files: [:])

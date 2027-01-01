@@ -183,6 +183,7 @@ private extension CampusPlaceCategory {
     case "OLEV": .olevStop
     case "POST_OFFICE": .postOffice
     case "CLINIC": .clinic
+    case "PHARMACY": .pharmacy
     case "SMOKING_AREA": .smokingArea
     default: .other
     }

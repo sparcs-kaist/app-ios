@@ -112,6 +112,7 @@ extension CampusPlaceCategory {
     case .library: String(localized: "Library", bundle: .module)
     case .sportsField: String(localized: "Sports", bundle: .module)
     case .clinic: String(localized: "Clinic", bundle: .module)
+    case .pharmacy: String(localized: "Pharmacy", bundle: .module)
     case .olevStop: String(localized: "OLEV Stop", bundle: .module)
     case .store: String(localized: "Store", bundle: .module)
     case .gate: String(localized: "Gate", bundle: .module)
@@ -135,6 +136,7 @@ extension CampusPlaceCategory {
     case .library: "book.fill"
     case .sportsField: "figure.run"
     case .clinic: "cross.fill"
+    case .pharmacy: "pills.fill"
     case .olevStop: "bus.fill"
     case .store: "basket.fill"
     case .gate: "signpost.right.fill"
@@ -228,7 +230,7 @@ enum CampusPlaceFilter: String, CaseIterable, Identifiable {
     case .stores: [.store, .printShop, .postOffice]
     case .study: [.library, .academicBuilding, .building, .theater, .gate]
     case .housing: [.dormitory]
-    case .health: [.clinic, .sportsField]
+    case .health: [.clinic, .pharmacy, .sportsField]
     }
   }
 }
