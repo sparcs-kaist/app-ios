@@ -76,6 +76,8 @@ enum CampusItinerary: Equatable {
 enum CampusItineraryState: Equatable {
   case finding
   case found(CampusItinerary)
+  /// One end is the user's location, which isn't known.
+  case noLocation
   /// The two aren't connected, or no bus today is of any use.
   case notFound
   case failed
@@ -134,10 +136,10 @@ extension TimeInterval {
 }
 
 extension CampusMapViewModelProtocol {
-  /// Nil when the place is no longer on the map.
+  /// Nil when the place is no longer on the map, or the user isn't.
   func point(of stop: CampusDirections.Stop) -> CampusRoute.Point? {
     switch stop {
-    case .currentLocation: CampusRoute.Point(currentLocation.coordinate)
+    case .currentLocation: currentLocation.map { CampusRoute.Point($0.coordinate) }
     case .place(let id): place(id: id).map { CampusRoute.Point($0.coordinate) }
     }
   }

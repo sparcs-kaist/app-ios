@@ -36,6 +36,11 @@ struct CampusExploreView: View {
   /// Set while the sheet shows directions rather than the selected place.
   @State private var directions: CampusDirections?
   @State private var itineraryState: CampusItineraryState = .finding
+  /// What `itineraryState` is about.
+  @State private var followedDirections: CampusDirections?
+  /// Set when the user asked to be shown before the location was known.
+  @State private var isAwaitingLocation = false
+  @State private var locationProblem: CampusLocationProblem?
 
   /// How much of the screen a place's sheet takes while the map stays usable behind it.
   private static let cardFraction = CampusPlaceSheet.cardFraction
@@ -44,6 +49,7 @@ struct CampusExploreView: View {
 
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.colorScheme) private var systemColorScheme
+  @Environment(\.openURL) private var openURL
   @AppStorage(CampusMapAppearance.storageKey) private var appearance: CampusMapAppearance = .standard
   @AppStorage(CampusMapStyle.storageKey) private var style: CampusMapStyle = .standard
 
@@ -93,7 +99,8 @@ struct CampusExploreView: View {
       camera = filter.map { .fitting(places(in: $0)) } ?? .campus
     }
     // Another semester or timetable was picked, or this one arrived, with its classes on the map.
-    .onChange(of: filter == .classes ? places(in: .classes).map(\.id) : nil) { old, new in
+    // Sorted, as the nearest first would change with every step.
+    .onChange(of: filter == .classes ? places(in: .classes).map(\.id).sorted() : nil) { old, new in
       guard old != nil, new != nil, !isSheetPresented else { return }
       camera = .fitting(places(in: .classes))
     }
@@ -103,6 +110,23 @@ struct CampusExploreView: View {
       placeToShow = nil
       directions = nil
       show(place)
+    }
+    .onChange(of: viewModel.currentLocation == nil) { _, isUnknown in
+      if !isUnknown, isAwaitingLocation { showMyLocation() }
+    }
+    .alert(
+      locationProblem?.title ?? "",
+      isPresented: Binding(get: { locationProblem != nil }, set: { if !$0 { locationProblem = nil } }),
+      presenting: locationProblem
+    ) { problem in
+      if problem.isSolvedInSettings {
+        Button(String(localized: "Settings", bundle: .module)) { openURL(.appSettings) }
+        Button(String(localized: "Cancel", bundle: .module), role: .cancel) { }
+      } else {
+        Button(String(localized: "OK", bundle: .module)) { }
+      }
+    } message: { problem in
+      Text(problem.message)
     }
     .task(id: selectedPlaceID) {
       if let selectedPlace { await viewModel.loadDetails(for: selectedPlace) }
@@ -225,13 +249,17 @@ struct CampusExploreView: View {
   private struct DirectionsRequest: Equatable {
     let directions: CampusDirections?
     let hasTimetable: Bool
+    /// Where the user is, if that is one of the ends.
+    let area: [Int]?
   }
 
-  /// A ride asked for before the timetable arrived is looked for again once it has.
+  /// A ride asked for before the timetable arrived is looked for again once it has, and a way from
+  /// the user's location once they have moved on.
   private var directionsRequest: DirectionsRequest {
     DirectionsRequest(
       directions: directions,
-      hasTimetable: directions?.mode == .olev && !viewModel.olevTimetable.stops.isEmpty
+      hasTimetable: directions?.mode == .olev && !viewModel.olevTimetable.stops.isEmpty,
+      area: [directions?.start, directions?.destination].contains(.currentLocation) ? viewModel.currentArea : nil
     )
   }
 
@@ -249,8 +277,10 @@ struct CampusExploreView: View {
   /// Finds the way asked for, and the next bus once it is too late for the one found.
   private func followDirections() async {
     guard let directions else { return }
-    itineraryState = .finding
-    var isFirst = true
+    // One the user has only moved along stays on screen, and the map where it is.
+    var isFirst = followedDirections != directions || itineraryState.itinerary == nil
+    followedDirections = directions
+    if isFirst { itineraryState = .finding }
     repeat {
       let state = await findItinerary(for: directions)
       // The user may have asked for something else, or closed the directions, by now.
@@ -265,6 +295,7 @@ struct CampusExploreView: View {
   }
 
   private func findItinerary(for directions: CampusDirections) async -> CampusItineraryState {
+    if [directions.start, directions.destination].contains(.currentLocation), viewModel.currentLocation == nil { return .noLocation }
     guard let start = viewModel.point(of: directions.start), let end = viewModel.point(of: directions.destination) else {
       return .notFound
     }
@@ -348,7 +379,16 @@ struct CampusExploreView: View {
   }
 
   private func showMyLocation() {
-    camera = .location(viewModel.currentLocation.coordinate)
+    isAwaitingLocation = false
+    if let location = viewModel.currentLocation {
+      camera = .location(location.coordinate)
+    } else if let problem = viewModel.locationProblem {
+      // No alert shows over a sheet.
+      closeSheet()
+      locationProblem = problem
+    } else {
+      isAwaitingLocation = true
+    }
   }
 
   private func closeSearch() {

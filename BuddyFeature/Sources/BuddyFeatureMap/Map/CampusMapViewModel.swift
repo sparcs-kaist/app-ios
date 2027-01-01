@@ -13,7 +13,7 @@ import os
 
 private let logger = Logger(subsystem: "org.sparcs.soap", category: "CampusMap")
 
-/// Everything on the map comes from Buddy's backend, except the user's location, which is made up.
+/// Everything on the map comes from Buddy's backend, except the user's location, which never leaves this device.
 @MainActor
 @Observable
 public final class CampusMapViewModel: CampusMapViewModelProtocol {
@@ -24,8 +24,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   public var landmarks: [CampusLandmark] = []
   public var olevTimetable: OLEVTimetable = .empty
   public private(set) var pinnedPlaceIDs: [String] = []
-  public let currentLatitude: Double = CampusPlace.mockCurrentLatitude
-  public let currentLongitude: Double = CampusPlace.mockCurrentLongitude
+  public private(set) var userLocation: UserLocation = .locating
 
   private var cafeteriaMenus: [CafeteriaMenu] = []
   private var restaurantMenus: [RestaurantMenu] = []
@@ -51,6 +50,8 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   @ObservationIgnored @Injected(\.campusMapRepository) private var campusMapRepository: CampusMapRepositoryProtocol?
   @ObservationIgnored @Injected(\.pinnedPlaceRepository) private var pinnedPlaceRepository: PinnedPlaceRepositoryProtocol?
   @ObservationIgnored @Injected(\.placeReviewRepository) private var placeReviewRepository: PlaceReviewRepositoryProtocol?
+
+  @ObservationIgnored @Injected(\.locationService) private var locationService: LocationServiceProtocol?
 
   public init() {
     pinnedPlaceIDs = pinnedPlaceRepository?.placeIDs ?? []
@@ -167,6 +168,13 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
       if landmarks != lit { landmarks = lit }
     } catch {
       logger.error("Landmarks unavailable: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
+  public func followLocation() async {
+    guard let locationService else { return }
+    for await location in locationService.updates() where location != userLocation {
+      userLocation = location
     }
   }
 

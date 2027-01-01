@@ -78,8 +78,10 @@ struct PlaceRow: View {
 
         HStack(spacing: 4) {
           Text(place.kindTitle)
-          Text(verbatim: "·")
-          Text(viewModel.distance(to: place).distanceText)
+          if let distance = viewModel.distance(to: place) {
+            Text(verbatim: "·")
+            Text(distance.distanceText)
+          }
           TimelineView(.everyMinute) { context in
             if let status = viewModel.openingStatus(of: place, at: context.date) {
               HStack(spacing: 4) {

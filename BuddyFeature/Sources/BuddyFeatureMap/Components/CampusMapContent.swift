@@ -11,8 +11,8 @@ import UIKit
 import BuddyDomain
 import TimetableUI
 
-/// The campus map: a marker per place, the OLEV route with its buses when OLEV is in focus, and a
-/// stand-in for the user's location.
+/// The campus map: a marker per place, the OLEV route with its buses when OLEV is in focus, and the
+/// user's location.
 struct CampusMapContent: View {
   let viewModel: CampusMapViewModelProtocol
   let tiles: CampusMapTiles
@@ -52,7 +52,7 @@ struct CampusMapContent: View {
         lectures: lectures.mapValues { lectures in
           lectures.map { CampusMapLecture(name: $0.name, color: UIColor(timetableTheme.color(forCourseID: $0.courseID))) }
         },
-        currentLocation: viewModel.currentLocation.coordinate,
+        currentLocation: viewModel.currentLocation?.coordinate,
         route: showsOLEVRoute ? routeCoordinates : [],
         directions: directions,
         buses: { date in viewModel.olevTimetable.buses(at: date).map(coordinate) },
@@ -76,10 +76,10 @@ struct CampusMapContent: View {
   /// Places a bus the right distance along the road between its two stops.
   private func coordinate(of bus: OLEVBusPosition) -> CLLocationCoordinate2D {
     guard viewModel.olevTimetable.stops.indices.contains(bus.fromStopIndex) else {
-      return viewModel.currentLocation.coordinate
+      return CampusMapCamera.mainCampus
     }
     let points = viewModel.olevRoad(from: bus.fromStopIndex)
-    guard let first = points.first else { return viewModel.currentLocation.coordinate }
+    guard let first = points.first else { return CampusMapCamera.mainCampus }
 
     let lengths = zip(points, points.dropFirst()).map { $0.distance(to: $1) }
     var remaining = lengths.reduce(0, +) * bus.fraction

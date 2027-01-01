@@ -15,6 +15,7 @@ struct CampusDirectionsSheet: View {
   let viewModel: CampusMapViewModelProtocol
   let onClose: () -> Void
 
+  @Environment(\.openURL) private var openURL
   @State private var editedEnd: CampusDirections.End?
   @AppStorage(CampusMapAppearance.storageKey) private var appearance: CampusMapAppearance = .standard
   @AppStorage(CampusMapStyle.storageKey) private var style: CampusMapStyle = .standard
@@ -139,6 +140,21 @@ struct CampusDirectionsSheet: View {
           Text("Arrive at \(timeText(trip.arrives))", bundle: .module)
         }
         olevSteps(trip)
+      }
+    case .noLocation:
+      if let problem = viewModel.locationProblem {
+        HStack {
+          message(problem.message)
+          Spacer()
+          if problem.isSolvedInSettings {
+            Button(String(localized: "Settings", bundle: .module)) { openURL(.appSettings) }
+              .font(.subheadline.weight(.semibold))
+          }
+        }
+        .padding(.trailing, 8)
+      } else {
+        ProgressView()
+          .frame(maxWidth: .infinity, minHeight: 52)
       }
     case .notFound:
       message(directions.mode == .olev

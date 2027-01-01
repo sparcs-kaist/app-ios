@@ -106,12 +106,14 @@ struct PlaceCarouselCard: View {
       HStack(spacing: 4) {
         Text(status.title)
           .foregroundStyle(status.tint)
-        Text(verbatim: "·")
-        Text(viewModel.distance(to: place).distanceText)
+        if let distance = viewModel.distance(to: place) {
+          Text(verbatim: "·")
+          Text(distance.distanceText)
+        }
       }
       .foregroundStyle(.secondary)
     } else {
-      Text(viewModel.distance(to: place).distanceText)
+      Text(viewModel.distance(to: place)?.distanceText ?? place.kindTitle)
         .foregroundStyle(.secondary)
     }
   }

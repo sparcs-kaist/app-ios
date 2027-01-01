@@ -100,6 +100,24 @@
           }
         }
       }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "comment" : "Explains why the app requests the user's location.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show where you are on the campus map and find your way from there."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캠퍼스 지도에 현재 위치를 표시하고 길을 찾습니다."
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

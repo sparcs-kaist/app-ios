@@ -74,6 +74,10 @@ extension Container {
   }
 
   // MARK: - Services
+  public var locationService: Factory<LocationServiceProtocol?> {
+    promised()
+  }
+
   public var sessionBridgeService: Factory<SessionBridgeServiceProtocol?> {
     promised()
   }

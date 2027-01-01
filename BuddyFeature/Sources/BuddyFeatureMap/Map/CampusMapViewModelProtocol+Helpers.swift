@@ -11,8 +11,21 @@ import BuddyDomain
 
 /// Read-only lookups every map variant shares, built on the protocol so preview doubles get them too.
 extension CampusMapViewModelProtocol {
-  var currentLocation: CLLocation {
-    CLLocation(latitude: currentLatitude, longitude: currentLongitude)
+  /// Where the user is on the map, or nil while that isn't known or is beyond the map's edge.
+  var currentLocation: CLLocation? {
+    guard case .found(let point) = userLocation, let bounds = tiles?.bounds,
+          (bounds.south...bounds.north).contains(point.latitude), (bounds.west...bounds.east).contains(point.longitude) else { return nil }
+    return CLLocation(latitude: point.latitude, longitude: point.longitude)
+  }
+
+  /// The square of some 50 m the user is in: a way found from elsewhere in it is still good.
+  var currentArea: [Int]? {
+    currentLocation.map { [Int($0.coordinate.latitude * 2000), Int($0.coordinate.longitude * 1600)] }
+  }
+
+  /// Where nearby places are looked for: around the user, or else the middle of campus.
+  private var vantagePoint: CLLocation {
+    currentLocation ?? CLLocation(latitude: CampusMapCamera.mainCampus.latitude, longitude: CampusMapCamera.mainCampus.longitude)
   }
 
   var pinnedPlaces: [CampusPlace] {
@@ -27,17 +40,20 @@ extension CampusMapViewModelProtocol {
     places.first { $0.id == id }
   }
 
-  func distance(to place: CampusPlace) -> CLLocationDistance {
-    currentLocation.distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude))
+  /// Nil when the user isn't on the map.
+  func distance(to place: CampusPlace) -> CLLocationDistance? {
+    currentLocation?.distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude))
   }
 
   /// Places in the given categories, nearest first.
   func nearby(_ categories: Set<CampusPlaceCategory>? = nil, limit: Int = 10) -> [CampusPlace] {
-    places
+    let origin = vantagePoint
+    return places
       .filter { categories?.contains($0.category) ?? true }
-      .sorted { distance(to: $0) < distance(to: $1) }
+      .map { (place: $0, distance: origin.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude))) }
+      .sorted { $0.distance < $1.distance }
       .prefix(limit)
-      .map { $0 }
+      .map(\.place)
   }
 
   /// The lectures held in each building, by its ID, in the timetable's order.
@@ -58,10 +74,15 @@ extension CampusMapViewModelProtocol {
   func search(_ query: String) -> [CampusPlace] {
     let query = query.trimmingCharacters(in: .whitespaces)
     guard !query.isEmpty else { return [] }
+    let origin = vantagePoint
     return places
-      .compactMap { place in place.match(for: query).map { (place: place, match: $0, distance: distance(to: place)) } }
-      .sorted { ($0.match, $0.distance) < ($1.match, $1.distance) }
-      .map(\.place)
+      .compactMap { place in
+        place.match(for: query).map { match in
+          (place, match, distance: origin.distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude)))
+        }
+      }
+      .sorted { ($0.1, $0.distance) < ($1.1, $1.distance) }
+      .map(\.0)
   }
 
   /// Whether a place is open. A cafeteria goes by the meals it serves today, other places by
@@ -87,7 +108,7 @@ extension CampusMapViewModelProtocol {
 
   /// The OLEV stop nearest to `place`, or to the user when `place` is nil.
   func nearestOLEVStop(to place: CampusPlace? = nil) -> CampusPlace? {
-    let origin = place.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) } ?? currentLocation
+    let origin = place.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) } ?? vantagePoint
     return places
       .filter { $0.category == .olevStop }
       .min {

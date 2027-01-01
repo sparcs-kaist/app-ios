@@ -18,13 +18,14 @@ public protocol CampusMapViewModelProtocol: Observable {
   var olevTimetable: OLEVTimetable { get }
   /// Pinned place IDs, in the user's order; a new one goes last.
   var pinnedPlaceIDs: [String] { get }
-  var currentLatitude: Double { get }
-  var currentLongitude: Double { get }
+  var userLocation: UserLocation { get }
 
   /// Loads the map and everything on it.
   func fetchPlaces() async
   /// Loads it again behind the map on screen, if it has been a while or the day has changed.
   func refreshIfNeeded() async
+  /// Keeps `userLocation` up to date until the task is cancelled. Asks for permission the first time.
+  func followLocation() async
   /// Fills in what only a place's own page says, such as its opening hours. Asks once per place.
   func loadDetails(for place: CampusPlace) async
   /// The quickest walk between two points, or nil when there is none.

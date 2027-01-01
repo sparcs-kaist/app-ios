@@ -21,11 +21,6 @@ public extension CampusPlace {
     buildings + dining + cafes + services + olevStops
   }
 
-  /// Stands in for the user's location until the map asks for it: the path between Taeul and the
-  /// Sports Complex, roughly the middle of campus.
-  static let mockCurrentLatitude = 36.37225
-  static let mockCurrentLongitude = 127.36045
-
   private static let buildings: [CampusPlace] = [
     CampusPlace(
       id: "E1", code: "E1", name: "Main Gate", nameKo: "정문", category: .gate,

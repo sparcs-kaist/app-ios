@@ -1687,6 +1687,76 @@
           }
         }
       }
+    },
+    "Location Access Is Off" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위치 접근이 꺼져 있음"
+          }
+        }
+      }
+    },
+    "Precise Location Is Off" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정확한 위치가 꺼져 있음"
+          }
+        }
+      }
+    },
+    "You're Off Campus" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캠퍼스 밖에 있음"
+          }
+        }
+      }
+    },
+    "Allow Buddy to use your location in Settings." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정에서 Buddy의 위치 접근을 허용해 주세요."
+          }
+        }
+      }
+    },
+    "Turn on Precise Location for Buddy in Settings." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정에서 Buddy의 정확한 위치를 켜 주세요."
+          }
+        }
+      }
+    },
+    "Your location is outside the campus map." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 위치가 캠퍼스 지도 밖에 있습니다."
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

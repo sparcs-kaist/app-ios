@@ -72,6 +72,7 @@ public struct CampusMapView: View {
         await viewModel.refreshIfNeeded()
       }
     }
+    .task { await viewModel.followLocation() }
     .onChange(of: scenePhase) { _, phase in
       guard phase == .active else { return }
       Task { await viewModel.refreshIfNeeded() }

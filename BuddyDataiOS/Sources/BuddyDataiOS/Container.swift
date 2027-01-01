@@ -278,6 +278,10 @@ extension Container: @retroactive AutoRegistering {
     }
     .scope(.singleton)
 
+    locationService.register {
+      LocationService()
+    }
+
     sessionBridgeService.register {
       SessionBridgeService()
     }

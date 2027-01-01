@@ -67,24 +67,29 @@ struct PlaceDetailView: View {
 
       secondaryActions
     }
-    .task(id: place.id) {
-      walk = nil
-      walk = try? await viewModel.walk(
-        from: CampusRoute.Point(viewModel.currentLocation.coordinate),
-        to: CampusRoute.Point(place.coordinate)
-      )
+    .task(id: WalkRequest(placeID: place.id, area: viewModel.currentArea)) {
+      let end = CampusRoute.Point(place.coordinate)
+      // The last one stays until the user's move has changed it.
+      if walk?.end != end { walk = nil }
+      guard let start = viewModel.currentLocation?.coordinate else { return }
+      let found = try? await viewModel.walk(from: CampusRoute.Point(start), to: end)
+      if !Task.isCancelled { walk = found }
     }
     .task(id: place.id) {
       if place.category.acceptsReviews { await viewModel.loadReviews(for: place, sort: nil) }
     }
   }
 
+  private struct WalkRequest: Equatable {
+    let placeID: String
+    let area: [Int]?
+  }
+
   // MARK: - Actions
 
   private var actions: some View {
     // As the crow flies until the way there is known.
-    let distance = walk?.distance ?? viewModel.distance(to: place)
-    let minutes = walk?.minutes ?? distance.walkingMinutes
+    let distance = viewModel.distance(to: place).map { walk?.distance ?? $0 }
 
     return HStack(spacing: 8) {
       Button {
@@ -98,11 +103,13 @@ struct PlaceDetailView: View {
               .font(.headline)
               .lineLimit(1)
               .minimumScaleFactor(0.85)
-            Text("\(distance.distanceText) · \(minutes) min", bundle: .module)
-              .font(.caption.weight(.medium))
-              .foregroundStyle(.white.opacity(0.85))
-              .lineLimit(1)
-              .minimumScaleFactor(0.85)
+            if let distance {
+              Text("\(distance.distanceText) · \(walk?.minutes ?? distance.walkingMinutes) min", bundle: .module)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.white.opacity(0.85))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            }
           }
           Spacer(minLength: 4)
         }
