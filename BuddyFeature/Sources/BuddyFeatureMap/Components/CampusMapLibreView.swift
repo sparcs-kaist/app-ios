@@ -138,8 +138,8 @@ struct CampusMapLibreView: UIViewRepresentable {
     private var landmarkModels: [URL: CampusLandmarkModel] = [:]
     private var landmarkTextures: [URL: any MTLTexture] = [:]
     private weak var landmarkLayer: CampusLandmarkLayer?
-    private var plainBuildings = CampusPlainBuildings()
-    private var lastBuildingUpdate: TimeInterval = 0
+    /// Every building in the tiles, kept from style to style.
+    private var plainBuildings: (tiles: URL, blocks: [CampusPlainBuildings.Block])?
 
     init(_ content: CampusMapLibreView) {
       self.content = content
@@ -326,31 +326,6 @@ struct CampusMapLibreView: UIViewRepresentable {
       )
       style.insertLayer(layer, above: buildings)
       landmarkLayer = layer
-      plainBuildings = CampusPlainBuildings()
-    }
-
-    func mapViewRegionIsChanging(_ mapView: MLNMapView) {
-      // The tiles reach past the screen, so what comes into view between two looks is mostly there.
-      guard CACurrentMediaTime() - lastBuildingUpdate > 0.2 else { return }
-      showPlainBuildings(on: mapView)
-    }
-
-    func mapViewDidBecomeIdle(_ mapView: MLNMapView) {
-      showPlainBuildings(on: mapView)
-    }
-
-    /// Tells the landmarks which plain buildings could be in front of them.
-    private func showPlainBuildings(on map: MLNMapView) {
-      guard let layer = landmarkLayer, !layer.models.isEmpty, let style = map.style, let device = map.backendResource().device,
-            let buildings = style.layers.last(where: { $0 is MLNFillExtrusionStyleLayer }) as? MLNFillExtrusionStyleLayer,
-            map.zoomLevel > Double(buildings.minimumZoomLevel), let tileLayer = buildings.sourceLayerIdentifier,
-            let source = buildings.sourceIdentifier.flatMap(style.source) as? MLNVectorTileSource else { return }
-      lastBuildingUpdate = CACurrentMediaTime()
-      let features = source.features(sourceLayerIdentifiers: [tileLayer], predicate: nil)
-      // Only for a change: a repaint ends in the map being idle again.
-      guard let mesh = plainBuildings.mesh(of: features, around: layer.models, device: device) else { return }
-      layer.plainBuildings = mesh
-      map.triggerRepaint()
     }
 
     /// Draws the landmarks once what was asked for before is read: they mostly share their files.
@@ -397,6 +372,7 @@ struct CampusMapLibreView: UIViewRepresentable {
       let current = Set(landmarks.map(\.modelURL))
       landmarkModels = landmarkModels.filter { current.contains($0.key) }
       draw()
+      await showPlainBuildings(on: map)
       guard !Task.isCancelled else { return }
 
       let files = landmarks.flatMap { CampusLandmarkTexture.all(of: $0, isNight: isNight) }
@@ -415,6 +391,29 @@ struct CampusMapLibreView: UIViewRepresentable {
       }.value
       landmarkTextures.merge(read.mapValues(\.texture)) { _, new in new }
       draw()
+    }
+
+    /// Tells the landmarks which plain buildings can be in front of them. All at once and away from the
+    /// main thread, so that moving the map takes nothing more.
+    private func showPlainBuildings(on map: MLNMapView) async {
+      guard let layer = landmarkLayer, let device = map.backendResource().device else { return }
+      let tiles = content.tiles.fileURL
+      let known = plainBuildings.flatMap { $0.tiles == tiles ? $0.blocks : nil }
+      let footprints = layer.models.map {
+        CampusPlainBuildings.Footprint(landmark: $0.landmark, lower: $0.model.lower, upper: $0.model.upper)
+      }
+      do {
+        let (blocks, mesh) = try await Task.detached {
+          let blocks = try known ?? CampusPlainBuildings.blocks(in: tiles)
+          return (blocks, CampusPlainBuildings.mesh(of: blocks, around: footprints, device: device))
+        }.value
+        plainBuildings = (tiles, blocks)
+        guard !Task.isCancelled else { return }
+        layer.plainBuildings = mesh
+        map.triggerRepaint()
+      } catch {
+        logger.error("Buildings unreadable: \(String(describing: error), privacy: .public)")
+      }
     }
 
     /// The outline around names.

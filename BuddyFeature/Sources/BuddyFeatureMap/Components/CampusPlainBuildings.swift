@@ -5,67 +5,71 @@
 //  Created by Soongyu Kwon on 01/01/2027.
 //
 
+import CoreLocation
 import Metal
 import simd
 import BuddyDomain
-@preconcurrency import MapLibre
 
 /// The style's own 3D buildings as triangles, for the landmarks to hide behind.
 ///
 /// MapLibre draws them into an image of their own and lays it flat on the map, so their depth never
 /// reaches another layer. These are read from the same tiles and only ever drawn into depth.
-@MainActor
-final class CampusPlainBuildings {
+enum CampusPlainBuildings {
   struct Mesh: @unchecked Sendable {
     let vertices: any MTLBuffer
     let count: Int
   }
 
-  /// One polygon of a building, in metres east, south and up from `origin`.
-  private struct Block {
+  /// Where a landmark stands and how much room it takes, in the model's own units.
+  struct Footprint: Hashable {
+    let landmark: CampusLandmark
+    let lower: SIMD3<Float>
+    let upper: SIMD3<Float>
+  }
+
+  /// One building, in metres east, south and up from `origin`.
+  struct Block {
     let centre: SIMD2<Double>
+    let radius: Double
+    let top: Double
     let triangles: [SIMD3<Float>]
   }
 
   /// In Web Mercator, 0 to 1. Close to what it is for, as its vertices are in single precision.
-  nonisolated static let origin = mercator(CLLocationCoordinate2D(latitude: 36.37, longitude: 127.3625))
-  nonisolated static let metresPerWorld = 40_075_016.686 * cos(36.37 * .pi / 180)
+  static let origin = mercator(CLLocationCoordinate2D(latitude: 36.37, longitude: 127.3625))
+  static let metresPerWorld = 40_075_016.686 * cos(36.37 * .pi / 180)
 
-  /// By building, as the tiles are asked again and again while the map moves.
-  private var blocks: [String: [Block]] = [:]
-  private var shown: Set<String> = []
+  /// How far from a building, in its heights, it can hide something: the lowest the camera looks at
+  /// the ground is some 10 degrees, at the top of a tilted map.
+  private static let reach = 6.0
 
-  /// The mesh of the buildings in `features`, or nil if it is the same as the last one.
-  func mesh(of features: [any MLNFeature], around models: [CampusLandmarkLayer.Model], device: any MTLDevice) -> Mesh?? {
-    var found: [String: [Block]] = [:]
-    for feature in features {
-      // Drawn as its parts instead.
-      guard feature.attribute(forKey: "hide_3d") == nil,
-            let top = (feature.attribute(forKey: "render_height") as? NSNumber)?.floatValue else { continue }
-      let base = (feature.attribute(forKey: "render_min_height") as? NSNumber)?.floatValue ?? 0
-      let polygons = (feature as? MLNMultiPolygonFeature)?.polygons ?? (feature as? MLNPolygonFeature).map { [$0] } ?? []
-      guard top > base, let first = polygons.first, first.pointCount > 0 else { continue }
-      // A building on the edge of a tile comes in pieces, with the same identifier.
-      let corner = first.coordinates[0]
-      let key = "\(feature.identifier ?? "")|\(corner.latitude),\(corner.longitude)|\(first.pointCount)|\(polygons.count)|\(base)|\(top)"
-      guard found[key] == nil else { continue }
-      found[key] = blocks[key] ?? polygons.compactMap { Self.block($0, from: base, to: top) }
+  static func blocks(in tiles: URL) throws -> [Block] {
+    try CampusBuildingTiles.buildings(in: tiles).compactMap(block)
+  }
+
+  /// The buildings that can stand in front of a landmark, or nil if there are none.
+  static func mesh(of blocks: [Block], around footprints: [Footprint], device: any MTLDevice) -> Mesh? {
+    let places = footprints.map { footprint in
+      let landmark = footprint.landmark
+      let corner = simd_max(simd_abs(footprint.lower), simd_abs(footprint.upper))
+      return (
+        footprint: footprint,
+        centre: metres(CLLocationCoordinate2D(latitude: landmark.latitude, longitude: landmark.longitude)),
+        radius: Double(simd_length(SIMD2(corner.x, corner.z))) * landmark.scale
+      )
     }
-    blocks = found
-
-    let names = Set(found.keys).union(models.map { "landmark|\($0.landmark.id)" })
-    guard names != shown else { return nil }
-    shown = names
-
-    // The building a landmark stands for never hides it.
-    let triangles = found.values.joined().filter { block in !models.contains { Self.covers($0, block.centre) } }.flatMap(\.triangles)
+    let triangles = blocks.filter { block in
+      places.contains { simd_distance($0.centre, block.centre) < $0.radius + block.radius + block.top * reach }
+        // The building a landmark stands for never hides it.
+        && !places.contains { covers($0.footprint, block.centre) }
+    }.flatMap(\.triangles)
     guard !triangles.isEmpty, let buffer = device.makeBuffer(
       bytes: triangles, length: triangles.count * MemoryLayout<SIMD3<Float>>.stride, options: .storageModeShared
-    ) else { return .some(nil) }
+    ) else { return nil }
     return Mesh(vertices: buffer, count: triangles.count)
   }
 
-  nonisolated static func mercator(_ coordinate: CLLocationCoordinate2D) -> SIMD2<Double> {
+  static func mercator(_ coordinate: CLLocationCoordinate2D) -> SIMD2<Double> {
     let sine = sin(coordinate.latitude * .pi / 180)
     return SIMD2((coordinate.longitude + 180) / 360, 0.5 - log((1 + sine) / (1 - sine)) / (4 * .pi))
   }
@@ -74,25 +78,20 @@ final class CampusPlainBuildings {
     (mercator(coordinate) - origin) * metresPerWorld
   }
 
-  private static func covers(_ item: CampusLandmarkLayer.Model, _ point: SIMD2<Double>) -> Bool {
-    let (landmark, model) = (item.landmark, item.model)
+  private static func covers(_ footprint: Footprint, _ point: SIMD2<Double>) -> Bool {
+    let landmark = footprint.landmark
     let offset = (point - metres(CLLocationCoordinate2D(latitude: landmark.latitude, longitude: landmark.longitude))) / landmark.scale
     let angle = landmark.bearing * .pi / 180
     let x = offset.x * cos(angle) + offset.y * sin(angle), z = offset.y * cos(angle) - offset.x * sin(angle)
-    return x > Double(model.lower.x) && x < Double(model.upper.x) && z > Double(model.lower.z) && z < Double(model.upper.z)
+    return x > Double(footprint.lower.x) && x < Double(footprint.upper.x) && z > Double(footprint.lower.z) && z < Double(footprint.upper.z)
   }
 
-  private static func block(_ polygon: MLNPolygon, from base: Float, to top: Float) -> Block? {
-    func ring(_ shape: MLNMultiPoint) -> [SIMD2<Float>] {
-      var points = UnsafeBufferPointer(start: shape.coordinates, count: Int(shape.pointCount)).map { SIMD2<Float>(metres($0)) }
-      if points.count > 1, points.first == points.last { points.removeLast() }
-      return points
-    }
-
-    let outline = ring(polygon)
-    guard outline.count >= 3 else { return nil }
+  private static func block(_ building: CampusBuildingTiles.Building) -> Block? {
+    let rings = building.rings.map { $0.map { SIMD2<Float>(metres($0)) } }
+    guard let outline = rings.first, outline.count >= 3 else { return nil }
+    let (base, top) = (Float(building.base), Float(building.top))
     var triangles: [SIMD3<Float>] = []
-    for wall in [outline] + (polygon.interiorPolygons ?? []).map(ring) {
+    for wall in rings {
       for (a, b) in zip(wall, wall.dropFirst() + wall.prefix(1)) {
         triangles += [
           SIMD3(a, base), SIMD3(b, base), SIMD3(b, top),
@@ -102,7 +101,9 @@ final class CampusPlainBuildings {
     }
     // Over the courtyards too: who looks down into one sees its walls or floor, never a landmark beyond.
     triangles += roof(outline).map { SIMD3($0, top) }
-    return Block(centre: SIMD2<Double>(outline.reduce(.zero, +) / Float(outline.count)), triangles: triangles)
+    let centre = outline.reduce(.zero, +) / Float(outline.count)
+    let radius = outline.reduce(Float.zero) { max($0, simd_distance($1, centre)) }
+    return Block(centre: SIMD2<Double>(centre), radius: Double(radius), top: building.top, triangles: triangles)
   }
 
   /// Cuts corners off a simple outline until nothing is left of it.
