@@ -36,6 +36,19 @@ struct LicencesView: View {
 
   var body: some View {
     List {
+      Section(header: Text("Map Data", bundle: .module)) {
+        ForEach(CampusMapLicences.data) { source in
+          Link(destination: source.url) {
+            LabeledContent {
+              Image(systemName: "arrow.up.right")
+                .accessibilityHidden(true)
+            } label: {
+              Text(verbatim: "© \(source.name)")
+                .foregroundStyle(Color.primary)
+            }
+          }
+        }
+      }
       Section(header: Text("Map Styles and Fonts", bundle: .module)) {
         rows(mapLicences)
       }

@@ -3487,6 +3487,16 @@
           }
         }
       }
+    },
+    "Map Data" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지도 데이터"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

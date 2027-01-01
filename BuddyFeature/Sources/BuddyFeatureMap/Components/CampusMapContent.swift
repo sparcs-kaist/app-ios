@@ -60,6 +60,11 @@ struct CampusMapContent: View {
       )
       .ignoresSafeArea()
     }
+    .overlay(alignment: .bottomLeading) {
+      CampusMapCredits(style: style)
+        .padding(.leading, 12)
+        .padding(.bottom, 4)
+    }
   }
 
   /// The whole loop along the roads, with its corners rounded.

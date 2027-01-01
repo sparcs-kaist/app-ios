@@ -57,12 +57,13 @@ struct CampusMapLibreView: UIViewRepresentable {
     map.delegate = context.coordinator
     map.automaticallyAdjustsContentInset = false
     map.logoView.isHidden = true
+    // `CampusMapCredits` stands in for it, and has to wherever this map is shown.
+    map.attributionButton.isHidden = true
     // Far enough out for a phone to show the main and Munji campuses together.
     map.minimumZoomLevel = 12
     map.maximumZoomLevel = 20
     map.maximumPitch = 60
     map.compassViewPosition = .topRight
-    map.attributionButtonPosition = .bottomLeft
     map.tintColor = .secondaryLabel
     map.setCenter(CampusMapCamera.mainCampus, zoomLevel: 14.3, animated: false)
 
@@ -211,10 +212,7 @@ struct CampusMapLibreView: UIViewRepresentable {
       // MapLibre starts from the view's own safe area, which knows the bars but not the chips,
       // the cards or the sheet.
       let top = max(content.insets.top - map.safeAreaInsets.top, 0) + 8
-      let bottom = max(content.insets.bottom - map.safeAreaInsets.bottom, 0) + 4
-      let leading = max(content.insets.left - map.safeAreaInsets.left, 0) + 12
       map.compassViewMargins = CGPoint(x: 12, y: top)
-      map.attributionButtonMargins = CGPoint(x: leading, y: bottom)
     }
 
     private func move(_ map: MLNMapView, to target: CampusMapCamera.Target, animated: Bool) {

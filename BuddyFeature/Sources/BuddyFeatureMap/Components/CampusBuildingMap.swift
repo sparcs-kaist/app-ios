@@ -52,6 +52,10 @@ public struct CampusBuildingMap: View {
         .accessibilityElement()
         .accessibilityAddTraits(.isImage)
         .accessibilityLabel(Text("Map of \(building.displayNameWithCode)", bundle: .module))
+        .overlay(alignment: .bottomLeading) {
+          CampusMapCredits(style: style)
+            .padding(8)
+        }
       } else if hasFailed {
         Label(String(localized: "Map Unavailable", bundle: .module), systemImage: "map")
           .font(.callout)
