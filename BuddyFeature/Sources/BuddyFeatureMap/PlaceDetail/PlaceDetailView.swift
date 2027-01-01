@@ -465,16 +465,16 @@ struct CloseButton: View {
   }
 }
 
-/// A place card's action tiles: one filled blue for the way there, the rest grey with blue glyphs.
+/// A place card's action tiles: one filled indigo for the way there, the rest grey with indigo glyphs.
 private struct PlaceActionButtonStyle: ButtonStyle {
   var isProminent = false
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .foregroundStyle(isProminent ? AnyShapeStyle(.white) : AnyShapeStyle(Color.blue))
+      .foregroundStyle(isProminent ? AnyShapeStyle(.white) : AnyShapeStyle(Color.indigo))
       .padding(.vertical, 6)
       .background(
-        isProminent ? AnyShapeStyle(Color.blue.gradient) : AnyShapeStyle(.fill.tertiary),
+        isProminent ? AnyShapeStyle(Color.indigo.gradient) : AnyShapeStyle(.fill.tertiary),
         in: .rect(cornerRadius: 16, style: .continuous)
       )
       .opacity(configuration.isPressed ? 0.6 : 1)
