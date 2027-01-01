@@ -20,6 +20,13 @@ private func minutes(_ time: String) -> Int? {
   return parts[0] * 60 + parts[1]
 }
 
+/// Midnight on campus of "2027-02-06".
+private func campusDate(_ date: String) -> Date? {
+  let parts = date.split(separator: "-").compactMap { Int($0) }
+  guard parts.count == 3 else { return nil }
+  return Calendar.kaist.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+}
+
 /// `Calendar` weekdays by the backend's names.
 private let weekdays = ["sun": 1, "mon": 2, "tue": 3, "wed": 4, "thu": 5, "fri": 6, "sat": 7]
 
@@ -192,8 +199,28 @@ private extension CampusPlaceCategory {
 
 struct CampusPlaceDetailsDTO: Decodable {
   struct Hours: Decodable {
+    /// A day of the coming month whose hours differ from its weekday's.
+    struct SpecialDay: Decodable {
+      let date: String
+      let ranges: [[String]]
+      let isHoliday: Bool
+      let name: [String: String]?
+
+      enum CodingKeys: String, CodingKey {
+        case date, ranges, name
+        case isHoliday = "is_holiday"
+      }
+    }
+
     let weekly: [String: [[String]]]
     let note: [String: String]?
+    /// Missing from a server that does not know of them yet.
+    let specialDays: [SpecialDay]?
+
+    enum CodingKeys: String, CodingKey {
+      case weekly, note
+      case specialDays = "special_days"
+    }
   }
 
   struct MenuItem: Decodable {
@@ -217,7 +244,7 @@ struct CampusPlaceDetailsDTO: Decodable {
     CampusPlaceDetails(
       keywords: splitKeywords(keywords),
       openingHours: hours.flatMap(openingHours),
-      hoursNote: hours?.note.flatMap { prefersKorean ? $0["ko"] ?? $0["en"] : $0["en"] ?? $0["ko"] },
+      hoursNote: hours?.note.flatMap(localized),
       menu: restaurantMenu
     )
   }
@@ -228,15 +255,32 @@ struct CampusPlaceDetailsDTO: Decodable {
     var weekly: [Int: [OpeningHours.Interval]] = [:]
     for (day, ranges) in hours.weekly {
       guard let weekday = weekdays[day] else { continue }
-      weekly[weekday] = ranges
-        .compactMap { range in
-          guard range.count == 2, let opens = minutes(range[0]), let closes = minutes(range[1]) else { return nil }
-          return OpeningHours.Interval(opens: opens, closes: closes)
-        }
-        .sorted { $0.opens < $1.opens }
+      weekly[weekday] = intervals(ranges)
     }
-    guard weekly.values.contains(where: { !$0.isEmpty }) else { return nil }
-    return OpeningHours(weekly: weekly)
+    var special: [Date: OpeningHours.SpecialDay] = [:]
+    for day in hours.specialDays ?? [] {
+      guard let date = campusDate(day.date) else { continue }
+      special[date] = OpeningHours.SpecialDay(
+        intervals: intervals(day.ranges),
+        isHoliday: day.isHoliday,
+        name: day.name.flatMap(localized)
+      )
+    }
+    guard !special.isEmpty || weekly.values.contains(where: { !$0.isEmpty }) else { return nil }
+    return OpeningHours(weekly: weekly, special: special)
+  }
+
+  private func intervals(_ ranges: [[String]]) -> [OpeningHours.Interval] {
+    ranges
+      .compactMap { range in
+        guard range.count == 2, let opens = minutes(range[0]), let closes = minutes(range[1]) else { return nil }
+        return OpeningHours.Interval(opens: opens, closes: closes)
+      }
+      .sorted { $0.opens < $1.opens }
+  }
+
+  private func localized(_ text: [String: String]) -> String? {
+    prefersKorean ? text["ko"] ?? text["en"] : text["en"] ?? text["ko"]
   }
 
   private var restaurantMenu: RestaurantMenu? {

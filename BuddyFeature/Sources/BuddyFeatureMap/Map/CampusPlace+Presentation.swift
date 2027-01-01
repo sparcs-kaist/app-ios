@@ -333,3 +333,39 @@ extension OpeningStatus {
     }
   }
 }
+
+extension OpeningHours.SpecialDay {
+  var title: String {
+    name ?? (isHoliday ? String(localized: "Holiday hours", bundle: .module) : String(localized: "Special hours", bundle: .module))
+  }
+}
+
+extension OpeningHours {
+  /// Midnight of today and the six days after it, on campus.
+  static func weekAhead(from date: Date) -> [Date] {
+    let today = Calendar.kaist.startOfDay(for: date)
+    return (0..<7).compactMap { Calendar.kaist.date(byAdding: .day, value: $0, to: today) }
+  }
+
+  /// Which of the coming seven days have other hours than usual; nil when none do.
+  func specialHoursNotice(at date: Date) -> String? {
+    let week = Self.weekAhead(from: date)
+    let days = week.filter { specialDay(on: $0) != nil }
+    guard let first = days.first, let special = specialDay(on: first) else { return nil }
+    if days.count == week.count { return String(localized: "Special hours all week", bundle: .module) }
+    if first == week.first { return String(localized: "Special hours today: \(special.title)", bundle: .module) }
+    if days.count == 1 { return String(localized: "Special hours on \(first.campusDateText): \(special.title)", bundle: .module) }
+    return String(localized: "Special hours on \(days.map(\.campusDateText).formatted(.list(type: .and)))", bundle: .module)
+  }
+}
+
+extension Date {
+  var campusWeekdayText: String { campusText(.dateTime.weekday(.wide)) }
+  var campusDateText: String { campusText(.dateTime.month(.abbreviated).day()) }
+
+  private func campusText(_ style: Date.FormatStyle) -> String {
+    var style = style
+    style.timeZone = Calendar.kaist.timeZone
+    return formatted(style)
+  }
+}

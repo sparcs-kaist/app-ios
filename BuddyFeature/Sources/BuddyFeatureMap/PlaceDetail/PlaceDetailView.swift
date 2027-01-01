@@ -331,7 +331,15 @@ struct PlaceDetailView: View {
               withAnimation(.snappy) { showsAllHours.toggle() }
             } label: {
               HStack {
-                OpeningStatusText(status: hours.status(at: .now))
+                VStack(alignment: .leading, spacing: 2) {
+                  OpeningStatusText(status: hours.status(at: .now))
+                  // Once open, the rows say so themselves.
+                  if !showsAllHours, let notice = hours.specialHoursNotice(at: .now) {
+                    Text(notice)
+                      .font(.footnote)
+                      .foregroundStyle(.orange)
+                  }
+                }
                 Spacer()
                 Image(systemName: "chevron.down")
                   .rotationEffect(.degrees(showsAllHours ? 180 : 0))
@@ -494,31 +502,44 @@ private struct DividedRows<Content: View>: View {
   }
 }
 
-/// Every day of the week, today on campus in bold.
+/// The seven days from today on campus, today in bold. A day with other hours than usual says its date and why.
 struct WeeklyHoursView: View {
   let hours: OpeningHours
 
   var body: some View {
-    let calendar = Calendar.current
-    let today = Calendar.kaist.component(.weekday, from: .now)
-    // Start the week where the user's calendar does.
-    let days = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
+    let days = OpeningHours.weekAhead(from: .now)
 
-    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
+    Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 6) {
       ForEach(days, id: \.self) { day in
+        let special = hours.specialDay(on: day)
+        let intervals = hours.intervals(on: day)
         GridRow {
-          Text(calendar.weekdaySymbols[day - 1])
-          let intervals = hours.intervals(on: day)
-          Text(
-            intervals.isEmpty
-              ? String(localized: "Closed", bundle: .module)
-              : intervals == [.allDay]
-                ? String(localized: "Open 24 hours", bundle: .module)
-                : intervals.map { "\($0.opens.minutesAsTimeText) – \($0.closes.minutesAsTimeText)" }.joined(separator: ", ")
-          )
-          .foregroundStyle(intervals.isEmpty ? .secondary : .primary)
+          VStack(alignment: .leading, spacing: 0) {
+            Text(day.campusWeekdayText)
+            if special != nil {
+              Text(day.campusDateText)
+                .font(.footnote)
+                .foregroundStyle(.orange)
+            }
+          }
+          VStack(alignment: .leading, spacing: 0) {
+            Text(
+              intervals.isEmpty
+                ? String(localized: "Closed", bundle: .module)
+                : intervals == [.allDay]
+                  ? String(localized: "Open 24 hours", bundle: .module)
+                  : intervals.map { "\($0.opens.minutesAsTimeText) – \($0.closes.minutesAsTimeText)" }.joined(separator: ", ")
+            )
+            .foregroundStyle(intervals.isEmpty ? .secondary : .primary)
+            if let special {
+              Text(special.title)
+                .font(.footnote)
+                .foregroundStyle(.orange)
+            }
+          }
         }
-        .fontWeight(day == today ? .semibold : .regular)
+        .fontWeight(day == days.first ? .semibold : .regular)
+        .accessibilityElement(children: .combine)
       }
     }
     .font(.subheadline)

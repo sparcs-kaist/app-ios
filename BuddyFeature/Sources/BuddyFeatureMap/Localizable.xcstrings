@@ -66,6 +66,16 @@
         }
       }
     },
+    "Holiday hours" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "공휴일 운영 시간"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "ko" : {
@@ -82,6 +92,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "문제가 발생했습니다."
+          }
+        }
+      }
+    },
+    "Special hours" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "특별 운영 시간"
+          }
+        }
+      }
+    },
+    "Special hours all week" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이번 주는 운영 시간이 달라요"
+          }
+        }
+      }
+    },
+    "Special hours on %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@은 운영 시간이 달라요"
+          }
+        }
+      }
+    },
+    "Special hours on %@: %@" : {
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Special hours on %1$@: %2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@은 운영 시간이 달라요: %2$@"
+          }
+        }
+      }
+    },
+    "Special hours today: %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘 운영 시간이 달라요: %@"
           }
         }
       }
@@ -831,6 +897,12 @@
     },
     "Map of %@" : {
       "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map of %@"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1770,22 +1842,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@에서 %2$@까지의 지도"
-          }
-        }
-      }
-    },
-    "Map of %@" : {
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Map of %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 지도"
           }
         }
       }

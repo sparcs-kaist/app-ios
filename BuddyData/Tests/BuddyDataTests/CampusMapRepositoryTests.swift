@@ -354,6 +354,25 @@ struct CampusMapRepositoryTests {
     #expect(details.menu?.sections.flatMap(\.items).map(\.price) == [3000, 2000])
   }
 
+  @Test func readsSpecialDays() async throws {
+    let stub = try MapAPIStub(files: [:])
+    stub.respond { _ in (200, #"""
+      {"id":"a","keywords":null,"menu":null,"hours":{"weekly":{"sat":[["09:00","18:00"]]},"note":null,"special_days":[
+        {"date":"2027-02-06","ranges":[],"is_holiday":true,"name":{"ko":"설날 전날","en":"Lunar New Year's Eve"}},
+        {"date":"2027-02-10","ranges":[["13:00","15:00"],["10:00","12:00"]],"is_holiday":false,"name":null}]}}
+      """#) }
+
+    let hours = try #require(await stub.repository.fetchPlaceDetails(id: "a").openingHours)
+
+    let day = { Calendar.kaist.date(from: DateComponents(year: 2027, month: 2, day: $0, hour: 15))! }
+    let holiday = try #require(hours.specialDay(on: day(6)))
+    #expect(holiday.intervals.isEmpty && holiday.isHoliday && holiday.name?.isEmpty == false)
+    #expect(hours.intervals(on: day(10)) == [.init(opens: 600, closes: 720), .init(opens: 780, closes: 900)])
+    #expect(hours.specialDay(on: day(10))?.name == nil)
+    #expect(hours.intervals(on: day(13)) == [.init(opens: 540, closes: 1080)])
+    #expect(hours.special.count == 2)
+  }
+
   @Test(arguments: ["{}", #"{"sun":[],"mon":[],"tue":[],"wed":[],"thu":[],"fri":[],"sat":[]}"#])
   func hoursWithOnlyANoteAreUnknownRatherThanClosed(weekly: String) async throws {
     let stub = try MapAPIStub(files: [:])

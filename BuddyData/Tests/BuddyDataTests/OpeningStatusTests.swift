@@ -77,6 +77,37 @@ struct OpeningStatusTests {
     #expect(OpeningHours(weekly: [:]).status(at: time(12), calendar: Self.calendar) == .closed(opens: nil, dayOffset: 0))
   }
 
+  /// Midnight `offset` days from that Wednesday.
+  private func day(_ offset: Int) -> Date {
+    Self.calendar.date(byAdding: .day, value: offset, to: time(0))!
+  }
+
+  @Test("a special day's hours stand in for its weekday's")
+  func specialDays() {
+    let nine = OpeningHours.Interval((9, 0), (18, 0))
+    let status = { (special: [Date: OpeningHours.SpecialDay], date: Date) in
+      OpeningHours(weekly: OpeningHours.everyDay(nine).weekly, special: special).status(at: date, calendar: Self.calendar)
+    }
+    let closed = OpeningHours.SpecialDay(intervals: [], isHoliday: true)
+    let short = OpeningHours.SpecialDay(intervals: [.init((10, 0), (14, 0))])
+    // Closed today, and skipped over tomorrow.
+    #expect(status([day(0): closed], time(12)) == .closed(opens: 540, dayOffset: 1))
+    #expect(status([day(1): closed], time(20)) == .closed(opens: 540, dayOffset: 2))
+    #expect(status([day(0): short], time(13, 45)) == .closingSoon(closes: 840))
+    #expect(status([day(1): short], time(20)) == .closed(opens: 600, dayOffset: 1))
+    // The same weekday next week is a day of its own.
+    #expect(status([day(7): closed], time(12)) == .open(closes: 1080))
+    // Closed for longer than a week ahead.
+    #expect(status(Dictionary(uniqueKeysWithValues: (0...20).map { (day($0), closed) }), time(12)) == .closed(opens: nil, dayOffset: 0))
+  }
+
+  @Test("a place that never closes does on a special day")
+  func specialDayOfAnAlwaysOpenPlace() {
+    let hours = OpeningHours(weekly: OpeningHours.everyDay(.allDay).weekly, special: [day(2): .init(intervals: [])])
+    #expect(hours.status(at: time(12), calendar: Self.calendar) == .open(closes: 2 * 1440))
+    #expect(hours.status(at: day(2), calendar: Self.calendar) == .closed(opens: 0, dayOffset: 1))
+  }
+
   @Test("goes by campus time wherever the device is")
   func campusTime() {
     // No calendar given, so on a machine outside Korea this fails if the device's is used.

@@ -9,7 +9,8 @@ import Foundation
 
 /// Weekly opening hours, keyed by `Calendar` weekday (1 = Sunday … 7 = Saturday).
 ///
-/// Mirrors the `sun: [0900, 1800]` rows in the POI sheet: a day with no intervals is closed.
+/// Mirrors the `sun: [0900, 1800]` rows in the POI sheet: a day with no intervals is closed. Holidays
+/// and other days that differ from their weekday are in `special`.
 public struct OpeningHours: Hashable, Sendable {
   public struct Interval: Hashable, Sendable {
     /// Minutes since midnight.
@@ -29,10 +30,27 @@ public struct OpeningHours: Hashable, Sendable {
     public static let allDay = Interval(opens: 0, closes: 1440)
   }
 
-  public let weekly: [Int: [Interval]]
+  /// The hours of one date, in place of its weekday's.
+  public struct SpecialDay: Hashable, Sendable {
+    public let intervals: [Interval]
+    public let isHoliday: Bool
+    /// The holiday, or why the hours differ.
+    public let name: String?
 
-  public init(weekly: [Int: [Interval]]) {
+    public init(intervals: [Interval], isHoliday: Bool = false, name: String? = nil) {
+      self.intervals = intervals
+      self.isHoliday = isHoliday
+      self.name = name
+    }
+  }
+
+  public let weekly: [Int: [Interval]]
+  /// Keyed by the date's midnight on campus.
+  public let special: [Date: SpecialDay]
+
+  public init(weekly: [Int: [Interval]], special: [Date: SpecialDay] = [:]) {
     self.weekly = weekly
+    self.special = special
   }
 
   public static func everyDay(_ intervals: Interval...) -> OpeningHours {
@@ -50,6 +68,14 @@ public struct OpeningHours: Hashable, Sendable {
     weekly[weekday] ?? []
   }
 
+  public func specialDay(on date: Date, calendar: Calendar = .kaist) -> SpecialDay? {
+    special[calendar.startOfDay(for: date)]
+  }
+
+  public func intervals(on date: Date, calendar: Calendar = .kaist) -> [Interval] {
+    specialDay(on: date, calendar: calendar)?.intervals ?? intervals(on: calendar.component(.weekday, from: date))
+  }
+
   public var isAlwaysOpen: Bool {
     (1...7).allSatisfy { intervals(on: $0) == [.allDay] }
   }
@@ -57,12 +83,12 @@ public struct OpeningHours: Hashable, Sendable {
   /// Goes by campus time wherever the device is. Hours past midnight are split over two days, so
   /// one that ends as another begins is taken as going on.
   public func status(at date: Date, calendar: Calendar = .kaist) -> OpeningStatus {
-    let weekday = calendar.component(.weekday, from: date)
     let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
     // Minutes since today's midnight, for a week from now.
     let upcoming = (0...7)
       .flatMap { offset in
-        intervals(on: (weekday - 1 + offset) % 7 + 1).map {
+        let day = calendar.date(byAdding: .day, value: offset, to: date) ?? date
+        return intervals(on: day, calendar: calendar).map {
           Interval(opens: $0.opens + offset * 1440, closes: $0.closes + offset * 1440)
         }
       }
