@@ -16,7 +16,7 @@ struct CampusMapCamera: Equatable {
     case campus
     /// At least as close as `zoom`.
     case point(CLLocationCoordinate2D, zoom: Double)
-    case fitting([CLLocationCoordinate2D])
+    case fitting([CLLocationCoordinate2D], margin: CGFloat = 36)
   }
 
   let target: Target
@@ -60,6 +60,20 @@ struct CampusMapCamera: Equatable {
   /// The whole of a way, wherever it goes.
   static func fitting(_ lines: [CampusDirectionsLine]) -> Self {
     Self(target: .fitting(lines.flatMap(\.points).map(\.coordinate)))
+  }
+
+  /// The whole of a ride. At least about a kilometre across, so that ends side by side still show the
+  /// streets around them.
+  static func ride(along points: [CampusRoute.Point]) -> Self {
+    let latitudes = points.map(\.latitude), longitudes = points.map(\.longitude)
+    let south = latitudes.min() ?? 0, north = latitudes.max() ?? 0
+    let west = longitudes.min() ?? 0, east = longitudes.max() ?? 0
+    let latitudeMargin = max(0.009 - (north - south), 0) / 2
+    let longitudeMargin = max(0.011 - (east - west), 0) / 2
+    return Self(target: .fitting([
+      CLLocationCoordinate2D(latitude: south - latitudeMargin, longitude: west - longitudeMargin),
+      CLLocationCoordinate2D(latitude: north + latitudeMargin, longitude: east + longitudeMargin)
+    ], margin: 16))
   }
 
   /// Close enough for every place around to show.

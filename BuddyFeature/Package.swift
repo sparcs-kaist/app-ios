@@ -128,6 +128,7 @@ let package = Package(
           dependencies: [
             "BuddyDomain",
             "BuddyFeatureShared",
+            "BuddyFeatureMap",
             "BuddyPreviewSupport",
             "Haptica",
             .product(name: "Nuke", package: "Nuke"),

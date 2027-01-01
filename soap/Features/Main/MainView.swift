@@ -15,7 +15,6 @@ import BuddyFeaturePost
 import BuddyFeatureTaxi
 import BuddyFeatureSearch
 import BuddyFeatureMap
-import MapKit
 
 struct MainView: View {
   @State private var viewModel = MainViewModel()

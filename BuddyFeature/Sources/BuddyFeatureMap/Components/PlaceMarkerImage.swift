@@ -102,8 +102,31 @@ enum PlaceMarkerImage {
   /// The place in focus, to Apple Maps' measurements: a large disc in a thick border that runs
   /// down into a short tail, over a dot on the very spot.
   static func balloon(for category: CampusPlaceCategory, text: String? = nil, isDark: Bool, theme: CampusMapTheme? = nil) -> UIImage {
-    if let theme, theme.markerShape == .pin || theme.markerShape == .drop {
-      return largeDrop(for: category, text: text, theme: theme)
+    balloon(color: (theme?.palette(category) ?? category.palette).marker, isDark: isDark, theme: theme) { pointSize, ink, center, limit in
+      if let text {
+        draw(text, pointSize: pointSize - (theme?.hasDropMarkers == true ? 1 : 2), color: ink, at: center, width: limit + 10)
+      } else {
+        drawGlyph(of: category, pointSize: pointSize, weight: .medium, color: ink, at: center, fitting: CGSize(width: limit, height: limit))
+      }
+    }
+  }
+
+  /// An end of a ride, in the same design, with a system symbol of its own.
+  static func rideStop(symbol: String, color: UIColor, isDark: Bool, theme: CampusMapTheme?) -> UIImage {
+    balloon(color: color, isDark: isDark, theme: theme) { pointSize, ink, center, _ in
+      let configuration = UIImage.SymbolConfiguration(pointSize: pointSize * 0.85, weight: .semibold)
+      guard let glyph = UIImage(systemName: symbol, withConfiguration: configuration)?
+        .withTintColor(ink, renderingMode: .alwaysOriginal) else { return }
+      glyph.draw(at: CGPoint(x: center.x - glyph.size.width / 2, y: center.y - glyph.size.height / 2))
+    }
+  }
+
+  /// `drawFace` gets the size, colour and centre of what goes on the balloon, and the room there is for it.
+  private static func balloon(
+    color: UIColor, isDark: Bool, theme: CampusMapTheme?, drawFace: (CGFloat, UIColor, CGPoint, CGFloat) -> Void
+  ) -> UIImage {
+    if let theme, theme.hasDropMarkers {
+      return largeDrop(color: color, theme: theme, drawFace: drawFace)
     }
     let size = CGSize(width: 92, height: 107)
     return UIGraphicsImageRenderer(size: size).image { renderer in
@@ -111,7 +134,6 @@ enum PlaceMarkerImage {
       let spot = CGPoint(x: size.width / 2, y: size.height - balloonBottomMargin)
       let center = CGPoint(x: spot.x, y: spot.y - 49)
       let border = theme?.markerFill ?? theme?.markerOutline ?? (isDark ? UIColor(red: 0.14, green: 0.18, blue: 0.24, alpha: 1) : .white)
-      let color = (theme?.palette(category) ?? category.palette).marker
       let colors = if let theme {
         (theme.selectedFill ?? color, theme.selectedFill ?? color)
       } else if isDark {
@@ -132,29 +154,21 @@ enum PlaceMarkerImage {
       colors.1.setFill()
       circle(at: spot, radius: 3).fill()
       let ink = theme?.selectedIcon ?? (isDark ? color.scaled(saturation: 0.75, brightness: 0.22) : .white)
-      if let text {
-        draw(text, pointSize: 28, color: ink, at: center, width: 46)
-      } else {
-        drawGlyph(of: category, pointSize: 30, weight: .medium, color: ink, at: center, fitting: CGSize(width: 36, height: 36))
-      }
+      drawFace(30, ink, center, 36)
     }
   }
 
   /// The place in focus as a drop, its point on the very spot.
-  private static func largeDrop(for category: CampusPlaceCategory, text: String?, theme: CampusMapTheme) -> UIImage {
+  private static func largeDrop(color: UIColor, theme: CampusMapTheme, drawFace: (CGFloat, UIColor, CGPoint, CGFloat) -> Void) -> UIImage {
     let size = CGSize(width: 92, height: 107)
     return UIGraphicsImageRenderer(size: size).image { renderer in
       let context = renderer.cgContext
       let center = CGPoint(x: size.width / 2, y: size.height - balloonBottomMargin - 46)
       context.setShadow(offset: CGSize(width: 0, height: 2), blur: 6, color: UIColor.black.withAlphaComponent(0.35).cgColor)
-      (theme.selectedFill ?? theme.palette(category).marker).setFill()
+      (theme.selectedFill ?? color).setFill()
       drop(center: center, radius: 28, length: 46).fill()
       context.setShadow(offset: .zero, blur: 0, color: nil)
-      if let text {
-        draw(text, pointSize: 25, color: theme.selectedIcon, at: center, width: 42)
-      } else {
-        drawGlyph(of: category, pointSize: 26, weight: .medium, color: theme.selectedIcon, at: center, fitting: CGSize(width: 32, height: 32))
-      }
+      drawFace(26, theme.selectedIcon, center, 32)
     }
   }
 
@@ -276,6 +290,13 @@ enum PlaceMarkerImage {
     let scale = limit.map { min(1, $0.width / glyph.size.width, $0.height / glyph.size.height) } ?? 1
     let size = CGSize(width: glyph.size.width * scale, height: glyph.size.height * scale)
     glyph.draw(in: CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height))
+  }
+}
+
+private extension CampusMapTheme {
+  /// Whether the place in focus is a plain drop.
+  var hasDropMarkers: Bool {
+    markerShape == .pin || markerShape == .drop
   }
 }
 

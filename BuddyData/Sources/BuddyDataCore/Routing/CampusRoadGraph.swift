@@ -9,7 +9,7 @@ import Foundation
 import BuddyDomain
 
 /// The roads and paths around campus, from the map release's routing file, and the search for the
-/// quickest walk along them. The file covers driving too, which nothing here uses.
+/// quickest walk or drive along them.
 struct CampusRoadGraph: Sendable {
   /// As the file has it: flat lists of numbers.
   private struct File: Decodable {
@@ -25,12 +25,17 @@ struct CampusRoadGraph: Sendable {
     let target: Int32
     let length: Float
     let flags: UInt8
+    /// Kilometres an hour.
+    let speed: UInt8
   }
 
   private enum Flag {
     static let walk: UInt8 = 1
+    /// Drivable along the edge, and against it.
+    static let drive: UInt8 = 2
+    static let driveBack: UInt8 = 4
     /// Drivable one way or the other.
-    static let road: UInt8 = 2 | 4
+    static let road = drive | driveBack
     static let steps: UInt8 = 8
   }
 
@@ -40,6 +45,14 @@ struct CampusRoadGraph: Sendable {
   /// Walking along a road costs this much more than along a path. It steers the choice of path
   /// and isn't part of the time shown.
   private static let roadFactor = 1.22
+  /// A drive takes this much longer than at the speed limit all the way, for lights, turns and other
+  /// cars. It puts rides across the city where Apple Maps has them, at about 25 km/h.
+  static let drivingFactor = 2.0
+  /// Metres beyond the nearest road to look for others to start or end on. The nearest can be the
+  /// wrong side of a divided road, which would begin with a long way round.
+  private static let kerbReach = 30.0
+  /// Metres to the nearest road past which a point isn't on this map.
+  private static let drivingReach = 500.0
 
   private let points: [CampusRoute.Point]
   private let snap: [UInt8]
@@ -54,29 +67,35 @@ struct CampusRoadGraph: Sendable {
       && stride(from: 0, to: file.edges.count, by: 5).allSatisfy { index in
         (0..<count).contains(file.edges[index]) && (0..<count).contains(file.edges[index + 1])
           && file.edges[index + 2] >= 0 && (0...255).contains(file.edges[index + 3])
+          && (0...255).contains(file.edges[index + 4])
       }
     guard isSound else { throw CampusMapRepositoryError.corruptedFile }
 
     points = (0..<count).map { CampusRoute.Point(latitude: file.nodes[$0 * 2 + 1], longitude: file.nodes[$0 * 2]) }
     snap = file.snap
 
-    let walkable = stride(from: 0, to: file.edges.count, by: 5).filter { UInt8(file.edges[$0 + 3]) & Flag.walk != 0 }
+    let indices = stride(from: 0, to: file.edges.count, by: 5)
     var firstEdge = [Int32](repeating: 0, count: count + 1)
-    for index in walkable {
+    for index in indices {
       firstEdge[file.edges[index] + 1] += 1
       firstEdge[file.edges[index + 1] + 1] += 1
     }
     for node in 0..<count { firstEdge[node + 1] += firstEdge[node] }
 
     var next = firstEdge
-    var edges = [Edge](repeating: Edge(target: 0, length: 0, flags: 0), count: walkable.count * 2)
-    for index in walkable {
+    var edges = [Edge](repeating: Edge(target: 0, length: 0, flags: 0, speed: 0), count: indices.underestimatedCount * 2)
+    for index in indices {
       let ends = (file.edges[index], file.edges[index + 1])
-      for (source, target) in [ends, (ends.1, ends.0)] {
+      let flags = UInt8(file.edges[index + 3])
+      // From its other end, an edge is drivable the other way round.
+      let flagsBack = flags & ~Flag.road
+        | (flags & Flag.drive != 0 ? Flag.driveBack : 0) | (flags & Flag.driveBack != 0 ? Flag.drive : 0)
+      for (source, target, flags) in [(ends.0, ends.1, flags), (ends.1, ends.0, flagsBack)] {
         edges[Int(next[source])] = Edge(
           target: Int32(target),
           length: Float(file.edges[index + 2]) / 10,
-          flags: UInt8(file.edges[index + 3])
+          flags: flags,
+          speed: UInt8(file.edges[index + 4])
         )
         next[source] += 1
       }
@@ -93,45 +112,104 @@ struct CampusRoadGraph: Sendable {
     guard let source = nearestNode(to: start) else { return ends.map { _ in nil } }
     let goals = ends.map(nearestNode)
 
-    var cost = [Double](repeating: .infinity, count: points.count)
-    var incoming = [(node: Int32, edge: Int32)](repeating: (-1, -1), count: points.count)
-    var isSettled = [Bool](repeating: false, count: points.count)
-    var remaining = Set(goals.compactMap { $0 })
+    let search = search(from: [(source, 0)], to: Set(goals.compactMap { $0 })) { edge in
+      guard edge.flags & Flag.walk != 0 else { return nil }
+      return seconds(along: edge) * (edge.flags & Flag.road != 0 ? Self.roadFactor : 1)
+    }
+
+    return zip(ends, goals).map { end, goal in
+      guard let goal, let (path, edges) = search.way(to: goal) else { return nil }
+      // The ends are off the network, such as in a building.
+      let approach = start.distance(to: points[source]) + points[goal].distance(to: end)
+      return CampusRoute(
+        start: start,
+        end: end,
+        path: path.map { points[$0] },
+        distance: edges.reduce(approach) { $0 + Double($1.length) },
+        duration: edges.reduce(approach / Self.walkingSpeed) { $0 + seconds(along: $1) }
+      )
+    }
+  }
+
+  /// The quickest drive, or nil where no road leads there or either end is off the map.
+  func drive(from start: CampusRoute.Point, to end: CampusRoute.Point) -> CampusRoute? {
+    let sources = roadNodes(near: start)
+    let goals = roadNodes(near: end)
+    let search = search(from: sources.map { ($0.node, $0.distance / Self.walkingSpeed) }, to: Set(goals.map(\.node))) { edge in
+      edge.flags & Flag.drive != 0 ? drivingSeconds(along: edge) : nil
+    }
+    let best = goals
+      .filter { search.isSettled[$0.node] }
+      .min { search.cost[$0.node] + $0.distance / Self.walkingSpeed < search.cost[$1.node] + $1.distance / Self.walkingSpeed }
+    guard let best, let (path, edges) = search.way(to: best.node) else { return nil }
+    return CampusRoute(
+      start: start,
+      end: end,
+      path: path.map { points[$0] },
+      // The car's part alone: the few steps to it aren't the ride.
+      distance: edges.reduce(0) { $0 + Double($1.length) },
+      duration: edges.reduce(0) { $0 + drivingSeconds(along: $1) }
+    )
+  }
+
+  private struct Search {
+    var cost: [Double]
+    var isSettled: [Bool]
+    /// How each node is reached: from which other, along which edge.
+    var incoming: [(node: Int32, edge: Int32)]
+    let edges: [Edge]
+
+    /// The nodes from where the search began to `goal`, and the edges between them.
+    func way(to goal: Int) -> (nodes: [Int], edges: [Edge])? {
+      guard isSettled[goal] else { return nil }
+      var nodes = [goal], way: [Edge] = []
+      while let node = nodes.last, incoming[node].node >= 0 {
+        way.append(edges[Int(incoming[node].edge)])
+        nodes.append(Int(incoming[node].node))
+      }
+      return (nodes.reversed(), way.reversed())
+    }
+  }
+
+  /// Dijkstra's, until every goal is reached. `cost` is nil for an edge that can't be taken.
+  private func search(from sources: [(node: Int, cost: Double)], to goals: Set<Int>, cost edgeCost: (Edge) -> Double?) -> Search {
+    var search = Search(
+      cost: [Double](repeating: .infinity, count: points.count),
+      isSettled: [Bool](repeating: false, count: points.count),
+      incoming: [(node: Int32, edge: Int32)](repeating: (-1, -1), count: points.count),
+      edges: edges
+    )
+    var remaining = goals
     var queue = MinHeap()
-    cost[source] = 0
-    queue.push(source, priority: 0)
+    for source in sources {
+      search.cost[source.node] = source.cost
+      queue.push(source.node, priority: source.cost)
+    }
 
     while !remaining.isEmpty, let node = queue.pop() {
-      guard !isSettled[node] else { continue }
-      isSettled[node] = true
+      guard !search.isSettled[node] else { continue }
+      search.isSettled[node] = true
       remaining.remove(node)
       for index in Int(firstEdge[node])..<Int(firstEdge[node + 1]) {
         let edge = edges[index]
         let target = Int(edge.target)
-        let total = cost[node] + seconds(along: edge) * (edge.flags & Flag.road != 0 ? Self.roadFactor : 1)
-        guard total < cost[target] else { continue }
-        cost[target] = total
-        incoming[target] = (Int32(node), Int32(index))
-        queue.push(target, priority: total)
+        guard let seconds = edgeCost(edge), search.cost[node] + seconds < search.cost[target] else { continue }
+        search.cost[target] = search.cost[node] + seconds
+        search.incoming[target] = (Int32(node), Int32(index))
+        queue.push(target, priority: search.cost[target])
       }
     }
+    return search
+  }
 
-    return zip(ends, goals).map { end, goal in
-      guard let goal, isSettled[goal] else { return nil }
-      // The ends are off the network, such as in a building.
-      let approach = start.distance(to: points[source]) + points[goal].distance(to: end)
-      var distance = approach, duration = approach / Self.walkingSpeed
-      var path = [points[goal]]
-      var node = goal
-      while node != source {
-        let (previous, index) = incoming[node]
-        distance += Double(edges[Int(index)].length)
-        duration += seconds(along: edges[Int(index)])
-        node = Int(previous)
-        path.append(points[node])
-      }
-      return CampusRoute(start: start, end: end, path: path.reversed(), distance: distance, duration: duration)
-    }
+  private func drivingSeconds(along edge: Edge) -> Double {
+    Double(edge.length) / (Double(max(edge.speed, 5)) / 3.6) * Self.drivingFactor
+  }
+
+  private func roadNodes(near point: CampusRoute.Point) -> [(node: Int, distance: Double)] {
+    let nodes = points.indices.lazy.filter { snap[$0] & 2 != 0 }.map { (node: $0, distance: point.distance(to: points[$0])) }
+    guard let nearest = nodes.map(\.distance).min(), nearest <= Self.drivingReach else { return [] }
+    return nodes.filter { $0.distance <= nearest + Self.kerbReach }
   }
 
   private func seconds(along edge: Edge) -> Double {

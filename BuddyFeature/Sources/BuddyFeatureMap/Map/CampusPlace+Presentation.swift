@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import MapKit
+import CoreLocation
 import BuddyDomain
 
 extension CampusPlace {
@@ -53,9 +53,19 @@ extension CampusPlace {
     return floor
   }
 
+  /// The spot in Apple Maps.
+  var mapsURL: URL? {
+    var components = URLComponents(string: "https://maps.apple.com/")
+    components?.queryItems = [
+      URLQueryItem(name: "ll", value: "\(latitude),\(longitude)"),
+      URLQueryItem(name: "q", value: displayName)
+    ]
+    return components?.url
+  }
+
   /// What the share sheet sends: the name and an Apple Maps link to the spot.
   var shareText: String {
-    "\(displayName) — https://maps.apple.com/?ll=\(latitude),\(longitude)&q=\(name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")"
+    "\(displayName) — \(mapsURL?.absoluteString ?? "")"
   }
 
   var phoneURL: URL? {
@@ -63,13 +73,6 @@ extension CampusPlace {
     let number = phoneNumber.filter { $0.isNumber || $0 == "+" }
     guard !number.isEmpty else { return nil }
     return URL(string: "tel:\(number)")
-  }
-
-  @MainActor
-  var mapItem: MKMapItem {
-    let item = MKMapItem(location: CLLocation(latitude: latitude, longitude: longitude), address: nil)
-    item.name = displayName
-    return item
   }
 
   var issueReportURL: URL? {

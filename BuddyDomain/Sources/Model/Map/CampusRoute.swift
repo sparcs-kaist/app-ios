@@ -7,7 +7,7 @@
 
 import Foundation
 
-/// A walk from one point to another along the roads and paths around campus.
+/// A walk or a drive from one point to another along the roads and paths around campus.
 public struct CampusRoute: Hashable, Sendable {
   public struct Point: Hashable, Sendable {
     public let latitude: Double
@@ -24,9 +24,9 @@ public struct CampusRoute: Hashable, Sendable {
   /// The part along roads and paths. It begins and ends at the ones nearest `start` and `end`,
   /// which may themselves be inside a building.
   public let path: [Point]
-  /// Metres, with the way to and from `path`.
+  /// Metres; for a walk, with the way to and from `path`.
   public let distance: Double
-  /// Seconds, with the way to and from `path`.
+  /// Seconds; for a walk, with the way to and from `path`.
   public let duration: TimeInterval
 
   public init(
@@ -43,7 +43,7 @@ public struct CampusRoute: Hashable, Sendable {
     self.duration = duration
   }
 
-  /// The same walk the other way.
+  /// The same walk the other way. Not for drives, which have one-way roads.
   public var reversed: CampusRoute {
     CampusRoute(start: end, end: start, path: path.reversed(), distance: distance, duration: duration)
   }

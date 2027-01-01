@@ -177,6 +177,11 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
     return await _Concurrency.Task.detached { graph.walks(from: start, to: ends) }.value
   }
 
+  public func fetchDrive(from start: CampusRoute.Point, to end: CampusRoute.Point) async throws -> CampusRoute? {
+    let graph = try await roadGraph()
+    return await _Concurrency.Task.detached { graph.drive(from: start, to: end) }.value
+  }
+
   /// The roads of the active release, asked for only until they are read.
   private func roadGraph() async throws -> CampusRoadGraph {
     if let roads { return try await roads.graph.value }

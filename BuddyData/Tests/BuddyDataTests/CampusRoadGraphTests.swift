@@ -63,6 +63,44 @@ struct CampusRoadGraphTests {
     #expect(abs(walk.distance - 122.2) < 0.5)
   }
 
+  // MARK: - Driving
+
+  /// The same corners, joined by roads: one way from 0 to 1, a slow way straight back, and a fast one
+  /// round by 2 and 3.
+  private static let streets = """
+    {"version":1,
+     "nodes":[127.3600,36.3700, 127.3611,36.3700, 127.3611,36.3709, 127.3600,36.3709, 127.3700,36.3700],
+     "snap":[3,3,3,3,1],
+     "edges":[0,1,1000,3,50, 1,0,1000,2,10, 1,2,1000,7,60, 3,2,1000,5,60, 3,0,1000,2,60, 0,2,1400,1,0]}
+    """
+
+  private func drive(_ start: Int, _ end: Int) throws -> CampusRoute? {
+    try CampusRoadGraph(data: Data(Self.streets.utf8)).drive(from: Self.corners[start], to: Self.corners[end])
+  }
+
+  @Test func drivesAtTheRoadsSpeed() throws {
+    let drive = try #require(try drive(0, 1))
+
+    #expect(drive.path == [Self.corners[0], Self.corners[1]])
+    #expect(abs(drive.distance - 100) < 0.1)
+    #expect(abs(drive.duration - 100 / (50 / 3.6) * CampusRoadGraph.drivingFactor) < 0.1)
+  }
+
+  @Test func takesTheQuickestRoadsRatherThanTheShortest() throws {
+    #expect(try drive(1, 0)?.path == [1, 2, 3, 0].map { Self.corners[$0] })
+  }
+
+  @Test func keepsToOneWayRoadsAndOffPaths() throws {
+    // The footpath from 0 to 2 is shorter, and 3 to 0 can't be driven the other way.
+    #expect(try drive(0, 3)?.path == [0, 1, 2, 3].map { Self.corners[$0] })
+  }
+
+  @Test func findsNoDriveOffTheMap() throws {
+    let graph = try CampusRoadGraph(data: Data(Self.streets.utf8))
+
+    #expect(graph.drive(from: Self.corners[0], to: .init(latitude: 36.45, longitude: 127.36)) == nil)
+  }
+
   @Test func refusesAGraphThatPointsNowhere() {
     let broken = #"{"nodes":[127.36,36.37],"snap":[3],"edges":[0,7,1000,3,30]}"#
 

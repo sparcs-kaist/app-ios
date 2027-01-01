@@ -38,10 +38,16 @@ struct CampusMapLibreView: UIViewRepresentable {
   let directions: [CampusDirectionsLine]
   /// Where the buses are at a moment.
   let buses: (Date) -> [CLLocationCoordinate2D]
+  /// Whether the map is for a taxi ride, with its ends chosen or yet to be.
+  var isRide = false
+  var rideStart: CampusRideMap.Stop?
+  var rideEnd: CampusRideMap.Stop?
   /// Whether the map can be moved and its places tapped.
   var isInteractive = true
   /// The tapped place, or nil for a tap on the map itself.
   let onSelect: (String?) -> Void
+
+  private var rideStops: [CampusRideMap.Stop] { [rideStart, rideEnd].compactMap(\.self) }
 
   func makeCoordinator() -> Coordinator {
     Coordinator(self)
@@ -59,8 +65,8 @@ struct CampusMapLibreView: UIViewRepresentable {
     map.logoView.isHidden = true
     // `CampusMapCredits` stands in for it, and has to wherever this map is shown.
     map.attributionButton.isHidden = true
-    // Far enough out for a phone to show the main and Munji campuses together.
-    map.minimumZoomLevel = 12
+    // Far enough out for a phone to show the main and Munji campuses together, or a ride across the city.
+    map.minimumZoomLevel = isRide ? 9 : 12
     map.maximumZoomLevel = 20
     map.maximumPitch = 60
     map.compassViewPosition = .topRight
@@ -115,6 +121,7 @@ struct CampusMapLibreView: UIViewRepresentable {
       static let buses = "buddy-buses"
       static let directions = "buddy-directions"
       static let landmarks = "buddy-landmarks"
+      static let rideStops = "buddy-ride-stops"
     }
 
     /// From here on every place has its marker, whatever its priority. A whole number, because
@@ -133,8 +140,15 @@ struct CampusMapLibreView: UIViewRepresentable {
     private var styleRequest: StyleRequest?
     private var bounds: CampusMapTiles.Bounds?
     private var camera: CampusMapCamera?
+    /// The map's size when it last moved to `camera`.
+    private var framedSize: CGSize?
     private var busUpdates: Task<Void, Never>?
     private var landmarkLoading: Task<Void, Never>?
+    /// `start` is when the line sets off, which is put forward once it is on the map.
+    private var rideDrawing: (link: CADisplayLink, start: CFTimeInterval, style: MLNStyle)?
+    private var hasDrawnRide = false
+    /// Set once the map has loaded, for the ride to be drawn on.
+    private weak var loadedMap: MLNMapView?
     /// Kept from style to style, by file.
     private var landmarkModels: [URL: CampusLandmarkModel] = [:]
     private var landmarkTextures: [URL: any MTLTexture] = [:]
@@ -149,6 +163,8 @@ struct CampusMapLibreView: UIViewRepresentable {
     func stop() {
       busUpdates?.cancel()
       landmarkLoading?.cancel()
+      // It keeps this object, and this it, until then.
+      stopDrawingRide()
     }
 
     // MARK: - Updates
@@ -158,7 +174,8 @@ struct CampusMapLibreView: UIViewRepresentable {
       self.content = content
 
       layOutOrnaments(on: map)
-      if bounds != content.tiles.bounds {
+      // A ride's map can't be dragged away, and may need to go further out than this lets it.
+      if !content.isRide, bounds != content.tiles.bounds {
         bounds = content.tiles.bounds
         map.maximumScreenBounds = Self.screenBounds(around: content.tiles.bounds)
       }
@@ -177,6 +194,11 @@ struct CampusMapLibreView: UIViewRepresentable {
         if !previous.route.elementsEqual(content.route, by: { $0.latitude == $1.latitude && $0.longitude == $1.longitude }) {
           showRoute(in: style)
         }
+        if previous.rideStops != content.rideStops || previous.rideStart != content.rideStart {
+          // Another ride, to be drawn in its turn.
+          hasDrawnRide = false
+          showRideStops(in: style)
+        }
         if previous.directions != content.directions { showDirections(in: style) }
         if previous.landmarks != content.landmarks { showLandmarks(on: map) }
       }
@@ -186,9 +208,13 @@ struct CampusMapLibreView: UIViewRepresentable {
 
     func followCamera(on map: MLNMapView) {
       // Nothing fits a view without a size; it is asked again once it has one.
-      guard camera != content.camera, !map.bounds.isEmpty else { return }
+      guard !map.bounds.isEmpty else { return }
+      // A ride has to fit the map at any size, as nobody can move it back into view.
+      let isResized = content.isRide && framedSize != map.bounds.size
+      guard camera != content.camera || isResized else { return }
       // The first one opens on campus; there is nowhere to travel from.
-      let isFirst = camera == nil
+      let isFirst = camera == nil || isResized
+      framedSize = map.bounds.size
       // Noted first, as moving can lay the map out again.
       camera = content.camera
       move(map, to: content.camera.target, animated: !isFirst)
@@ -221,7 +247,7 @@ struct CampusMapLibreView: UIViewRepresentable {
       switch target {
       case .campus:
         camera = fitting(Self.mainCampus, insets: insets, on: map)
-      case .fitting(let coordinates):
+      case .fitting(let coordinates, let margin):
         // Room for the lectures listed under the lowest marker.
         if !content.lectures.isEmpty { insets.bottom += 48 }
         let latitudes = coordinates.map(\.latitude), longitudes = coordinates.map(\.longitude)
@@ -231,7 +257,7 @@ struct CampusMapLibreView: UIViewRepresentable {
             ne: CLLocationCoordinate2D(latitude: latitudes.max() ?? 0, longitude: longitudes.max() ?? 0)
           ),
           insets: insets,
-          margin: 36,
+          margin: margin,
           on: map
         )
       case .point(let coordinate, let zoom):
@@ -300,10 +326,12 @@ struct CampusMapLibreView: UIViewRepresentable {
       addDirectionsLayers(to: style)
       addPlaceLayers(to: style)
       addLocationLayers(to: style)
+      addRideStops(to: style)
       showPlaces(in: style)
       showSelection(in: style)
       showLocation(in: style)
       showRoute(in: style)
+      showRideStops(in: style)
       showDirections(in: style)
       showLandmarks(on: mapView)
       followCamera(on: mapView)
@@ -579,6 +607,148 @@ struct CampusMapLibreView: UIViewRepresentable {
       style.addLayer(dot)
     }
 
+    private func showRideStops(in style: MLNStyle) {
+      guard let source = style.source(withIdentifier: ID.rideStops) as? MLNShapeSource else { return }
+      let west = content.rideStops.map(\.point.longitude).min()
+      // One that runs across the map has its ends near the edges, which would cut their names.
+      let isWide = CampusRideMap.isWide(content.rideStops)
+      let features = [(content.rideStart, "buddy-ride-start"), (content.rideEnd, "buddy-ride-end")].compactMap { stop, image in
+        stop.map { stop in
+          let feature = MLNPointFeature()
+          feature.coordinate = stop.point.coordinate
+          feature.attributes = [
+            "name": stop.name.drawableOnMap,
+            "icon": image,
+            "anchor": !isWide ? "top" : stop.point.longitude == west ? "top-left" : "top-right"
+          ]
+          return feature
+        }
+      }
+      source.shape = MLNShapeCollectionFeature(shapes: features)
+    }
+
+    private func addRideStops(to style: MLNStyle) {
+      guard content.isRide else { return }
+      for (image, symbol) in [("buddy-ride-start", "location.fill"), ("buddy-ride-end", "circle.fill")] {
+        style.setImage(
+          PlaceMarkerImage.rideStop(
+            symbol: symbol,
+            color: theme?.directions ?? .systemBlue,
+            isDark: content.isDark,
+            theme: theme
+          ),
+          forName: image
+        )
+      }
+      let source = MLNShapeSource(identifier: ID.rideStops, shape: nil)
+      style.addSource(source)
+
+      let layer = MLNSymbolStyleLayer(identifier: ID.rideStops, source: source)
+      layer.iconImageName = NSExpression(forKeyPath: "icon")
+      layer.iconAnchor = NSExpression(forConstantValue: "bottom")
+      layer.iconOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: PlaceMarkerImage.balloonBottomMargin)))
+      // Smaller than a place in focus: there are two of them, and less map.
+      layer.iconScale = NSExpression(forConstantValue: Self.rideStopScale)
+      layer.iconAllowsOverlap = NSExpression(forConstantValue: true)
+      layer.iconIgnoresPlacement = NSExpression(forConstantValue: true)
+      layer.text = NSExpression(forKeyPath: "name")
+      layer.textFontNames = NSExpression(forConstantValue: [content.style.labelFontName])
+      layer.textFontSize = NSExpression(forConstantValue: 13)
+      layer.textColor = NSExpression(forConstantValue: content.isDark ? UIColor.white : UIColor(white: 0.12, alpha: 1))
+      layer.textHaloColor = NSExpression(forConstantValue: content.isDark ? UIColor.black : UIColor.white)
+      layer.textHaloWidth = NSExpression(forConstantValue: 1.3)
+      layer.textAnchor = NSExpression(forKeyPath: "anchor")
+      // Names by an edge start from the marker's own side and run inwards.
+      layer.textOffset = NSExpression(mglJSONObject: [
+        "match", ["get", "anchor"],
+        "top-left", ["literal", [-1.4, 0.55]],
+        "top-right", ["literal", [1.4, 0.55]],
+        ["literal", [0, 0.55]]
+      ] as [Any])
+      layer.textJustification = NSExpression(forConstantValue: "auto")
+      layer.maximumTextWidth = NSExpression(forConstantValue: 8)
+      // Ends close together keep their markers, and a name where there is room.
+      layer.textOptional = NSExpression(forConstantValue: true)
+      style.addLayer(layer)
+    }
+
+    private static let rideStopScale = 0.6
+    /// The longest the line waits for the map to load.
+    private static let rideDelay = 1.5
+    /// Without a bounce: a line can't go past where it ends, so the marker there takes that up.
+    private static let rideSpring = Spring(duration: 1.2, bounce: 0)
+    private static let arrivalSpring = Spring(duration: 0.45, bounce: 0.55)
+
+    /// Draws the line from the departure to the destination, whose marker bounces as it arrives. Once:
+    /// another style, such as the dark one, shows it whole.
+    private func drawRide(in style: MLNStyle) {
+      guard !hasDrawnRide, !UIAccessibility.isReduceMotionEnabled else { return }
+      stopDrawingRide()
+      loadedMap = nil
+      let link = CADisplayLink(target: self, selector: #selector(drawRideFrame(_:)))
+      rideDrawing = (link, CACurrentMediaTime() + Self.rideDelay, style)
+      // MapLibre fades each change in, and would start over at every frame.
+      style.transition = MLNTransition(duration: 0, delay: 0)
+      showRideLine(upTo: 0, in: style)
+      link.add(to: .main, forMode: .common)
+    }
+
+    /// Leaves the marker at its own size, however far it was into its bounce.
+    private func stopDrawingRide() {
+      guard let (link, _, style) = rideDrawing else { return }
+      link.invalidate()
+      rideDrawing = nil
+      (style.layer(withIdentifier: ID.rideStops) as? MLNSymbolStyleLayer)?.iconScale = NSExpression(forConstantValue: Self.rideStopScale)
+    }
+
+    /// Called for what was there a moment ago, so the line itself may still be on its way.
+    func mapViewDidBecomeIdle(_ mapView: MLNMapView) {
+      if rideDrawing != nil { loadedMap = mapView }
+    }
+
+    @objc private func drawRideFrame(_ link: CADisplayLink) {
+      guard let (_, start, style) = rideDrawing else { return link.invalidate() }
+      let time = link.targetTimestamp - start
+      guard time > 0 else {
+        if let map = loadedMap, !map.visibleFeatures(in: map.bounds, styleLayerIdentifiers: ["\(ID.directions)-ride-line"]).isEmpty {
+          rideDrawing?.start = link.targetTimestamp
+        }
+        return
+      }
+      let end = Self.rideSpring.duration
+      // Scaled, as a spring only nears its end.
+      let progress = time < end ? Self.rideSpring.value(target: 1.0, time: time) / Self.rideSpring.value(target: 1.0, time: end) : 1
+      showRideLine(upTo: progress, in: style)
+
+      // The line is as good as there by then, and slowing down.
+      let arrival = end * 0.75
+      guard time > arrival else { return }
+      let bounce = Self.arrivalSpring.value(target: 0.0, initialVelocity: 3, time: time - arrival)
+      guard time - arrival < 0.9 else {
+        hasDrawnRide = true
+        return stopDrawingRide()
+      }
+      (style.layer(withIdentifier: ID.rideStops) as? MLNSymbolStyleLayer)?.iconScale = NSExpression(
+        mglJSONObject: ["match", ["get", "icon"], "buddy-ride-end", Self.rideStopScale + bounce, Self.rideStopScale] as [Any]
+      )
+    }
+
+    private func showRideLine(upTo progress: Double, in style: MLNStyle) {
+      for name in ["ride-casing", "ride-line"] {
+        guard let line = style.layer(withIdentifier: "\(ID.directions)-\(name)") as? MLNLineStyleLayer else { continue }
+        guard progress < 1 else {
+          if line.lineGradient != nil { line.lineGradient = nil }
+          continue
+        }
+        let color = name == "ride-casing" ? theme?.rideCasing ?? theme?.casing ?? .white : theme?.directions ?? .systemBlue
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        color.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        line.lineGradient = NSExpression(mglJSONObject: [
+          "step", ["line-progress"], ["rgba", red * 255, green * 255, blue * 255, alpha], progress, ["rgba", 0, 0, 0, 0]
+        ] as [Any])
+      }
+    }
+
     private func showLocation(in style: MLNStyle) {
       let point = content.currentLocation.map { coordinate in
         let point = MLNPointFeature()
@@ -636,7 +806,8 @@ struct CampusMapLibreView: UIViewRepresentable {
 
     /// Dots for the parts on foot, as Apple Maps draws them, and a line for the ride.
     private func addDirectionsLayers(to style: MLNStyle) {
-      let source = MLNShapeSource(identifier: ID.directions, shape: nil)
+      // A ride is drawn along its length.
+      let source = MLNShapeSource(identifier: ID.directions, shape: nil, options: [.lineDistanceMetrics: content.isRide])
       style.addSource(source)
 
       func addLine(_ name: String, _ kind: String, color: UIColor, width: Double) {
@@ -706,6 +877,16 @@ struct CampusMapLibreView: UIViewRepresentable {
         return feature
       }
       // Where it starts and ends, and where the user gets on and off.
+      guard !content.isRide else {
+        // Those have markers of their own.
+        source.shape = MLNShapeCollectionFeature(shapes: lines)
+        if lines.isEmpty {
+          stopDrawingRide()
+        } else {
+          drawRide(in: style)
+        }
+        return
+      }
       let rides = content.directions.filter { $0.kind == .ride }.flatMap { [$0.points.first, $0.points.last] }
       let ends = ([content.directions.first?.points.first, content.directions.last?.points.last] + rides).compactMap { point in
         point.map { point in

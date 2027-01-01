@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import MapKit
 
 public struct TaxiLocation: Identifiable, Hashable, Sendable {
   public let id: String
@@ -31,8 +30,8 @@ public struct TaxiLocation: Identifiable, Hashable, Sendable {
 }
 
 public extension TaxiLocation {
-  var coordinate: CLLocationCoordinate2D {
-    CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+  var point: CampusRoute.Point {
+    CampusRoute.Point(latitude: latitude, longitude: longitude)
   }
   
   func titleContains(_ text: String) -> Bool {

@@ -23,6 +23,9 @@ public protocol CampusMapRepositoryProtocol: Sendable {
   func fetchOLEVTimetable(places: [CampusPlace]) async throws -> OLEVTimetable?
   /// The quickest walk from a point to each of `ends`, found on this device; nil where there is none.
   func fetchWalks(from start: CampusRoute.Point, to ends: [CampusRoute.Point]) async throws -> [CampusRoute?]
+  /// The quickest drive between two points, found on this device without regard to traffic. Nil where
+  /// there is none, or where the map doesn't reach.
+  func fetchDrive(from start: CampusRoute.Point, to end: CampusRoute.Point) async throws -> CampusRoute?
   /// Today's menus of the cafeterias among `places`.
   func fetchCafeteriaMenus(for places: [CampusPlace]) async throws -> [CafeteriaMenu]
 }

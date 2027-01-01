@@ -153,10 +153,10 @@ struct PlaceDetailView: View {
 
   private var secondaryActions: some View {
     VStack(spacing: 10) {
-      Button {
-        place.mapItem.openInMaps()
-      } label: {
-        secondaryActionLabel(title: String(localized: "Open in Maps", bundle: .module), systemImage: "map")
+      if let url = place.mapsURL {
+        Link(destination: url) {
+          secondaryActionLabel(title: String(localized: "Open in Maps", bundle: .module), systemImage: "map")
+        }
       }
 
       Button {
