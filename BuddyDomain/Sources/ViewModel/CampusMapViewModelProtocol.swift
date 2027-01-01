@@ -36,7 +36,12 @@ public protocol CampusMapViewModelProtocol: Observable {
   func togglePin(_ place: CampusPlace)
   /// Puts the pinned places in the order of `ids`.
   func reorderPins(_ ids: [String])
+  /// Today's menu at a cafeteria.
   func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu?
+  /// A cafeteria's menus for the week that starts with `date`.
+  func cafeteriaWeek(for place: CampusPlace, from date: Date) -> [CafeteriaDay]
+  /// Loads what is missing of the coming week's menus, at every cafeteria.
+  func loadCafeteriaWeek() async
   func restaurantMenu(for place: CampusPlace) -> RestaurantMenu?
   /// What is known of a place's reviews; nil until they are asked for.
   func reviews(for place: CampusPlace) -> PlaceReviews

@@ -9,16 +9,37 @@ import Foundation
 import SwiftUI
 import BuddyDomain
 
-struct WeekDaySelector: View {
+public struct WeekDaySelector: View {
   @Binding var selectedDate: Date
   let week: [Date]
+  let calendar: Calendar
+  let emptyDays: Set<Date>
+  let emptyDayLabel: String
   var select: ((Date) -> Void)?
 
   @Environment(\.colorScheme) private var colorScheme
 
-  private let calendar = Calendar.korea
+  /// - Parameters:
+  ///   - calendar: The calendar `week` is in.
+  ///   - emptyDays: Days of `week` with nothing on them, which are gray but can still be selected.
+  ///   - emptyDayLabel: What VoiceOver says of those.
+  public init(
+    selectedDate: Binding<Date>,
+    week: [Date],
+    calendar: Calendar = .korea,
+    emptyDays: Set<Date> = [],
+    emptyDayLabel: String = "",
+    select: ((Date) -> Void)? = nil
+  ) {
+    self._selectedDate = selectedDate
+    self.week = week
+    self.calendar = calendar
+    self.emptyDays = emptyDays
+    self.emptyDayLabel = emptyDayLabel
+    self.select = select
+  }
 
-  var body: some View {
+  public var body: some View {
     // Tap a day, or swipe along the week to drag the glass lens to one.
     LiquidLensSegments(
       count: week.count,
@@ -40,19 +61,29 @@ struct WeekDaySelector: View {
   }
 
   private func dayLabel(for day: Date, isSelected: Bool) -> some View {
-    VStack(spacing: 4) {
+    let isEmpty = emptyDays.contains(day)
+    let isToday = calendar.isDateInToday(day)
+    let today = String(localized: "Today", bundle: .module)
+    let date = day.formatted(Date.FormatStyle(timeZone: calendar.timeZone).weekday(.wide).month(.wide).day())
+    return VStack(spacing: 4) {
       Text("\(calendar.component(.day, from: day))")
         .font(.title3)
         .fontWeight(.semibold)
         .fontDesign(.rounded)
-        .foregroundStyle(isSelected ? selectedTextColor(for: day) : .primary)
+        .foregroundStyle(isSelected ? selectedTextColor(for: day) : isEmpty ? Color(.tertiaryLabel) : .primary)
 
-      Text(weekdaySymbol(for: day))
+      Text(isToday ? today.uppercased() : weekdaySymbol(for: day))
         .font(.caption2)
-        .fontWeight(.medium)
-        .foregroundStyle(isSelected ? selectedTextColor(for: day) : textColor(for: day))
+        .fontWeight(isToday ? .bold : .medium)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .foregroundStyle(isSelected ? selectedTextColor(for: day) : isEmpty ? Color(.tertiaryLabel) : textColor(for: day))
     }
     .frame(minHeight: 60)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: isToday ? "\(today), \(date)" : date))
+    .accessibilityValue(Text(verbatim: isEmpty ? emptyDayLabel : ""))
+    .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
   }
 
   private func textColor(for day: Date) -> Color {
@@ -84,7 +115,8 @@ struct WeekDaySelector: View {
 
   private func weekdaySymbol(for date: Date) -> String {
     let weekdayIndex = calendar.component(.weekday, from: date) - 1
-    return calendar.shortWeekdaySymbols[weekdayIndex].prefix(3).uppercased()
+    // In the app's language, whichever one `calendar` is in.
+    return Calendar.current.shortWeekdaySymbols[weekdayIndex].prefix(3).uppercased()
   }
 }
 

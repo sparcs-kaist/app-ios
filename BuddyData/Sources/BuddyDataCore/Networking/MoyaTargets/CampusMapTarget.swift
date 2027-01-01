@@ -14,7 +14,7 @@ public enum CampusMapTarget: Sendable {
   case places
   case place(id: String)
   case busRoutes
-  case cafeteriaMenus
+  case cafeteriaMenus(date: Date)
 }
 
 extension CampusMapTarget: TargetType {
@@ -46,7 +46,12 @@ extension CampusMapTarget: TargetType {
     case .places:
       // GeoJSON is the list that says which places are cafeterias.
       .requestParameters(parameters: ["format": "geojson"], encoding: URLEncoding.queryString)
-    case .manifest, .place, .busRoutes, .cafeteriaMenus:
+    case .cafeteriaMenus(let date):
+      .requestParameters(
+        parameters: ["date": date.formatted(Date.ISO8601FormatStyle(timeZone: Calendar.kaist.timeZone).year().month().day())],
+        encoding: URLEncoding.queryString
+      )
+    case .manifest, .place, .busRoutes:
       .requestPlain
     }
   }

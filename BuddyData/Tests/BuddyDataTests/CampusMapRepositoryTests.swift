@@ -460,10 +460,14 @@ struct CampusMapRepositoryTests {
     let west = CampusPlace(id: "p", name: "W2", nameKo: "W2", category: .cafeteria, latitude: 0, longitude: 0, cafeteriaID: "west")
     let other = CampusPlace(id: "q", name: "Q", nameKo: "Q", category: .cafe, latitude: 0, longitude: 0)
 
-    let menus = try await stub.repository.fetchCafeteriaMenus(for: [west, other])
+    // Still the 30th on campus, whatever the day is in London.
+    let date = try Date("2026-12-29T15:30:00Z", strategy: .iso8601)
+    let menus = try await stub.repository.fetchCafeteriaMenus(for: [west, other], on: date)
 
     let meal = try #require(menus.first?.meals.first)
     #expect(menus.map(\.placeID) == ["p"])
+    #expect(menus[0].date == date)
+    #expect(stub.queries.last == "date=2026-12-30")
     #expect(menus[0].meals.map(\.kind) == [.lunch])
     #expect(meal.serving == OpeningHours.Interval(opens: 680, closes: 810))
     #expect(meal.notes == ["Closes early"])
@@ -480,6 +484,7 @@ private final class MapAPIStub: Sendable {
   private struct State {
     var response: Response
     var paths: [String] = []
+    var queries: [String] = []
     var downloads = 0
     var served: [String: String]
   }
@@ -503,6 +508,9 @@ private final class MapAPIStub: Sendable {
         endpointClosure: { target in
           let (status, body) = state.withLock { state in
             state.paths.append(target.path)
+            if case .requestParameters(let parameters, _) = target.task {
+              state.queries.append(parameters.map { "\($0)=\($1)" }.joined(separator: "&"))
+            }
             return state.response(target)
           }
           return Endpoint(
@@ -551,5 +559,6 @@ private final class MapAPIStub: Sendable {
   }
 
   var paths: [String] { state.withLock { $0.paths } }
+  var queries: [String] { state.withLock { $0.queries } }
   var downloadCount: Int { state.withLock { $0.downloads } }
 }

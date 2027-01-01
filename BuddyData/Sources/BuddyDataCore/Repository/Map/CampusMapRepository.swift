@@ -203,10 +203,10 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
     }
   }
 
-  public func fetchCafeteriaMenus(for places: [CampusPlace]) async throws -> [CafeteriaMenu] {
-    let menus = try await provider.request(.cafeteriaMenus).map([CampusCafeteriaMenuDTO].self)
+  public func fetchCafeteriaMenus(for places: [CampusPlace], on date: Date) async throws -> [CafeteriaMenu] {
+    let menus = try await provider.request(.cafeteriaMenus(date: date)).map([CampusCafeteriaMenuDTO].self)
     return places.compactMap { place in
-      menus.first { $0.cafeteria.id == place.cafeteriaID }?.toModel(placeID: place.id)
+      menus.first { $0.cafeteria.id == place.cafeteriaID }?.toModel(placeID: place.id, date: date)
     }
     .filter { !$0.meals.isEmpty }
   }

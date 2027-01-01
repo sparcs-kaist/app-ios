@@ -26,10 +26,15 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   public private(set) var pinnedPlaceIDs: [String] = []
   public private(set) var userLocation: UserLocation = .locating
 
-  private var cafeteriaMenus: [CafeteriaMenu] = []
+  /// By the start of their day on campus.
+  private var cafeteriaMenus: [Date: [CafeteriaMenu]] = [:]
+  /// Days whose menus couldn't be loaded.
+  private var failedMenuDays: Set<Date> = []
   private var restaurantMenus: [RestaurantMenu] = []
   private var reviewsByPlaceID: [String: PlaceReviews] = [:]
 
+  /// Days whose menus are as new as the map. Older ones stay until they are asked for again.
+  @ObservationIgnored private var freshMenuDays: Set<Date> = []
   /// Waits for the user to be done pinning before sending it.
   @ObservationIgnored private var pinSync: Task<Void, Never>?
   /// Places whose details are here or on their way.
@@ -128,7 +133,10 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     isFetching = true
     defer { isFetching = false }
     async let timetable = campusMapRepository.fetchOLEVTimetable(places: places)
-    async let menus = campusMapRepository.fetchCafeteriaMenus(for: places)
+    let today = Calendar.kaist.startOfDay(for: .now)
+    freshMenuDays = []
+    cafeteriaMenus = cafeteriaMenus.filter { $0.key >= today }
+    async let menus = campusMapRepository.fetchCafeteriaMenus(for: places, on: today)
     var isComplete = true
     do {
       olevTimetable = try await timetable ?? .empty
@@ -137,9 +145,12 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
       logger.error("Shuttle timetable unavailable: \(error.localizedDescription, privacy: .public)")
     }
     do {
-      cafeteriaMenus = try await menus
+      cafeteriaMenus[today] = try await menus
+      freshMenuDays.insert(today)
+      failedMenuDays.remove(today)
     } catch {
       isComplete = false
+      failedMenuDays.insert(today)
       logger.error("Cafeteria menus unavailable: \(error.localizedDescription, privacy: .public)")
     }
     // With something missing, such as offline, the next return to the map tries again.
@@ -268,7 +279,48 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
 
   public func cafeteriaMenu(for place: CampusPlace) -> CafeteriaMenu? {
     // A menu is for its day only; yesterday's is worse than none.
-    cafeteriaMenus.first { $0.placeID == place.id && Calendar.kaist.isDateInToday($0.date) }
+    cafeteriaMenus[Calendar.kaist.startOfDay(for: .now)]?.first { $0.placeID == place.id }
+  }
+
+  public func cafeteriaWeek(for place: CampusPlace, from date: Date) -> [CafeteriaDay] {
+    CafeteriaDay.week(from: date).map { day in
+      if let menus = cafeteriaMenus[day] {
+        CafeteriaDay(date: day, menu: .loaded(menus.first { $0.placeID == place.id }))
+      } else {
+        CafeteriaDay(date: day, menu: failedMenuDays.contains(day) ? .failed : .loading)
+      }
+    }
+  }
+
+  public func loadCafeteriaWeek() async {
+    guard let campusMapRepository else { return }
+    let days = CafeteriaDay.week(from: .now).filter { !freshMenuDays.contains($0) }
+    failedMenuDays.subtract(days)
+    let places = places
+    await withTaskGroup(of: (Date, Result<[CafeteriaMenu], any Error>).self) { group in
+      for day in days {
+        group.addTask {
+          do {
+            return (day, .success(try await campusMapRepository.fetchCafeteriaMenus(for: places, on: day)))
+          } catch {
+            return (day, .failure(error))
+          }
+        }
+      }
+      for await (day, result) in group {
+        switch result {
+        case .success(let menus):
+          cafeteriaMenus[day] = menus
+          freshMenuDays.insert(day)
+          failedMenuDays.remove(day)
+        case .failure(let error):
+          // Left before it loaded: asked for again the next time a cafeteria is shown.
+          guard !Task.isCancelled else { continue }
+          logger.error("Cafeteria menus unavailable: \(error.localizedDescription, privacy: .public)")
+          failedMenuDays.insert(day)
+        }
+      }
+    }
   }
 
   public func restaurantMenu(for place: CampusPlace) -> RestaurantMenu? {

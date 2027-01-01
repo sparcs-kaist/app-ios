@@ -18,7 +18,7 @@ struct CafeteriaMenuView: View {
         ForEach(menu.meals) { meal in
           CafeteriaMealRow(
             meal: meal,
-            phase: MealPhase(of: meal, at: context.date),
+            phase: MealPhase(of: meal, on: menu.date, at: context.date),
             isLast: meal.kind == menu.meals.last?.kind
           )
         }
@@ -153,56 +153,15 @@ private struct CafeteriaCourseView: View {
 private enum MealPhase {
   case past, serving, upcoming
 
-  /// A meal without hours never counts as over.
-  init(of meal: CafeteriaMeal, at date: Date) {
-    guard let serving = meal.serving else {
+  /// A meal without hours never counts as over, nor does one on another day.
+  init(of meal: CafeteriaMeal, on day: Date, at date: Date) {
+    guard let serving = meal.serving, Calendar.kaist.isDate(day, inSameDayAs: date) else {
       self = .upcoming
       return
     }
     let time = Calendar.kaist.dateComponents([.hour, .minute], from: date)
     let minutes = (time.hour ?? 0) * 60 + (time.minute ?? 0)
     self = minutes < serving.opens ? .upcoming : minutes < serving.closes ? .serving : .past
-  }
-}
-
-/// A course's dishes, the ones it is chosen for first. The cafeterias send one flat list, usually
-/// starting with the rice, so this goes by how Korean dishes are named; an unusual name may land
-/// on the wrong side.
-private struct CourseDishes {
-  /// The soup and the main dish, or whichever two dishes are nearest to that.
-  let headline: [String]
-  let rest: [String]
-
-  init(_ course: CafeteriaCourse) {
-    let dishes = course.dishes
-    let notable = dishes.filter { !Self.isPlainRice($0) && (Self.isSoup($0) || !Self.isSide($0)) }
-    let headline = Array((notable.isEmpty ? dishes : notable).prefix(2))
-    self.headline = headline.map(Self.name)
-    rest = dishes.filter { !headline.contains($0) }.map(Self.name)
-  }
-
-  /// "[뚝] 묵은지감자탕" and "야채샐러드*드레싱" without the pot and the dressing.
-  private static func name(of dish: String) -> String {
-    var name = dish.split(separator: "*").first.map(String.init) ?? dish
-    if let sauce = ["&소스", "/소스", "&드레싱", "&간장"].first(where: name.hasSuffix) {
-      name.removeLast(sauce.count)
-    }
-    guard name.hasPrefix("["), let end = name.firstIndex(of: "]") else { return name }
-    return name[name.index(after: end)...].trimmingCharacters(in: .whitespaces)
-  }
-
-  private static func isPlainRice(_ dish: String) -> Bool {
-    let name = name(of: dish)
-    return name.hasSuffix("밥") && name.count <= 3
-  }
-
-  private static func isSoup(_ dish: String) -> Bool {
-    ["국", "탕", "찌개", "전골", "짬뽕", "국수"].contains { name(of: dish).hasSuffix($0) }
-  }
-
-  private static func isSide(_ dish: String) -> Bool {
-    ["김치", "깍두기", "샐러드", "단무지", "도시락김", "장아찌", "무침", "겉절이", "숭늉", "누룽지", "녹차"]
-      .contains { dish.contains($0) }
   }
 }
 

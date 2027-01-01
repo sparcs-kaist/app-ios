@@ -1,6 +1,6 @@
 //
 //  LiquidLensSegments.swift
-//  BuddyFeatureTaxi
+//  BuddyFeatureShared
 //
 //  Created by Soongyu Kwon on 30/10/2026.
 //

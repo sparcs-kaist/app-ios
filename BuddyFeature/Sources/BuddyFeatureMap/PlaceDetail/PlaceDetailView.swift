@@ -40,10 +40,9 @@ struct PlaceDetailView: View {
         .geometryGroup()
         .animation(.snappy, value: place.openingHours)
       }
-      if let menu = viewModel.cafeteriaMenu(for: place) {
-        PlaceDetailSection(title: String(localized: "Today's Menu", bundle: .module)) {
-          CafeteriaMenuView(menu: menu)
-        }
+      if place.cafeteriaID != nil {
+        CafeteriaWeekSection(place: place, viewModel: viewModel)
+          .id(place.id)
       }
       if let menu = viewModel.restaurantMenu(for: place) {
         PlaceDetailSection(title: String(localized: "Menu", bundle: .module)) {

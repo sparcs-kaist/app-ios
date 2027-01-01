@@ -455,10 +455,10 @@ struct CampusCafeteriaMenuDTO: Decodable {
   let cafeteria: Cafeteria
   let meals: [Meal]
 
-  func toModel(placeID: String) -> CafeteriaMenu {
+  func toModel(placeID: String, date: Date) -> CafeteriaMenu {
     CafeteriaMenu(
       placeID: placeID,
-      date: .now,
+      date: date,
       meals: meals.compactMap { meal in
         guard let kind = MealKind(rawValue: meal.type), !meal.menus.isEmpty || !meal.notes.isEmpty else { return nil }
         return CafeteriaMeal(

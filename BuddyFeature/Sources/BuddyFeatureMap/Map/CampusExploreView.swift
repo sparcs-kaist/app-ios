@@ -7,6 +7,7 @@
 
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 
 /// The Map tab: the campus map fills the screen, with a search bar and the location button over its
 /// top, category chips under them, a row of place cards along the bottom and a sheet for the place
@@ -585,16 +586,5 @@ private extension View {
       .presentationBackgroundInteraction(.enabled(upThrough: .fraction(CampusPlaceSheet.cardFraction)))
       .presentationDragIndicator(.visible)
       .leadingPresentationPlacement()
-  }
-
-  /// Places a sheet on the leading side where the screen is wide enough; before iOS 27 there is
-  /// no such placement and the sheet stays where the system puts it.
-  @ViewBuilder
-  func leadingPresentationPlacement() -> some View {
-    if #available(iOS 27.0, *) {
-      presentationPlacement(.leading)
-    } else {
-      self
-    }
   }
 }

@@ -46,6 +46,16 @@
         }
       }
     },
+    "Couldn’t load the menu." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메뉴를 불러오지 못했습니다."
+          }
+        }
+      }
+    },
     "Couldn’t load reviews." : {
       "localizations" : {
         "ko" : {
@@ -72,6 +82,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "공휴일 운영 시간"
+          }
+        }
+      }
+    },
+    "It isn’t posted yet, or the cafeteria is closed." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 올라오지 않았거나 운영하지 않는 날입니다."
           }
         }
       }
@@ -1042,6 +1062,16 @@
         }
       }
     },
+    "No Menu" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "등록된 메뉴 없음"
+          }
+        }
+      }
+    },
     "No OLEV for this trip" : {
       "localizations" : {
         "ko" : {
@@ -1655,16 +1685,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 정류장"
-          }
-        }
-      }
-    },
-    "Today's Menu" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오늘의 메뉴"
           }
         }
       }

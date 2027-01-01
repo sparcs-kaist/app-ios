@@ -26,6 +26,6 @@ public protocol CampusMapRepositoryProtocol: Sendable {
   /// The quickest drive between two points, found on this device without regard to traffic. Nil where
   /// there is none, or where the map doesn't reach.
   func fetchDrive(from start: CampusRoute.Point, to end: CampusRoute.Point) async throws -> CampusRoute?
-  /// Today's menus of the cafeterias among `places`.
-  func fetchCafeteriaMenus(for places: [CampusPlace]) async throws -> [CafeteriaMenu]
+  /// A day's menus at the cafeterias among `places`, without those that have nothing up for it.
+  func fetchCafeteriaMenus(for places: [CampusPlace], on date: Date) async throws -> [CafeteriaMenu]
 }
