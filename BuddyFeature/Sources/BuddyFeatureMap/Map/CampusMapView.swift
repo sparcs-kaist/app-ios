@@ -87,7 +87,7 @@ public struct CampusMapView: View {
   viewModel.places = CampusPlace.mockList
   viewModel.state = .loaded
   return ScrollView {
-    PlaceDetailView(place: .mock, viewModel: viewModel, onClose: {})
+    PlaceDetailView(place: .mock, viewModel: viewModel)
       .padding()
   }
 }

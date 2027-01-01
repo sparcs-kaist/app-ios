@@ -488,6 +488,7 @@ private struct CampusPlaceSheet: View {
   let onClose: () -> Void
 
   static let cardFraction: CGFloat = 0.42
+  private static let closeButtonSize: CGFloat = 44
 
   @State private var selectedDetent: PresentationDetent = .fraction(Self.cardFraction)
   @State private var hasScrolledDetails = false
@@ -498,7 +499,6 @@ private struct CampusPlaceSheet: View {
         PlaceDetailView(
           place: place,
           viewModel: viewModel,
-          showsHeader: false,
           showsDepartureEdgePeeks: selectedDetent == .large,
           onSelectPlace: onSelectPlace,
           onDirections: onDirections
@@ -542,38 +542,26 @@ private struct CampusPlaceSheet: View {
 
   private var header: some View {
     HStack(spacing: 12) {
+      Button(role: .close, action: onClose) {
+        Image(systemName: "xmark")
+          .font(.system(size: 17, weight: .semibold))
+          .foregroundStyle(.primary)
+          .frame(width: Self.closeButtonSize, height: Self.closeButtonSize)
+          .glassEffect(.regular.interactive(), in: .circle)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(Text("Close", bundle: .module))
+
       PlaceSheetTitle(title: place.displayName, subtitle: place.subtitle, floor: place.displayFloor)
-        .padding(.leading, 8)
-        .padding(.top, 8)
-        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .id(place.id)
 
-      GlassEffectContainer(spacing: 8) {
-        HStack(spacing: 8) {
-          ShareLink(item: place.shareText) {
-            Image(systemName: "square.and.arrow.up")
-              .font(.system(size: 17, weight: .medium))
-              .foregroundStyle(.primary)
-              .frame(width: 44, height: 44)
-              .glassEffect(.regular.interactive(), in: .circle)
-          }
-          .accessibilityLabel(Text("Share", bundle: .module))
-
-          Button(role: .close, action: onClose) {
-            Image(systemName: "xmark")
-              .font(.system(size: 17, weight: .semibold))
-              .foregroundStyle(.primary)
-              .frame(width: 44, height: 44)
-              .glassEffect(.regular.interactive(), in: .circle)
-          }
-          .accessibilityLabel(Text("Close", bundle: .module))
-        }
-        .buttonStyle(.plain)
-        .fixedSize()
-      }
+      // As wide as the button, so that the title sits in the middle of the sheet.
+      Color.clear
+        .frame(width: Self.closeButtonSize, height: 0)
     }
     .padding(.horizontal)
-    .padding(.top, 12)
+    // Clear of the grabber, which is right above the title.
+    .padding(.top, 20)
     .padding(.bottom, 12)
   }
 

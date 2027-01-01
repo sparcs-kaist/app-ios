@@ -12,11 +12,9 @@ import BuddyDomain
 struct PlaceDetailView: View {
   let place: CampusPlace
   let viewModel: CampusMapViewModelProtocol
-  var showsHeader: Bool = true
   var showsDepartureEdgePeeks = false
   var onSelectPlace: ((CampusPlace) -> Void)?
   var onDirections: (() -> Void)?
-  var onClose: (() -> Void)?
 
   @State private var showsAllHours = false
   /// The way there on foot, once found.
@@ -24,10 +22,6 @@ struct PlaceDetailView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 24) {
-      if showsHeader {
-        PlaceDetailHeader(place: place, onClose: onClose)
-      }
-
       actions
 
       if place.category == .olevStop {
@@ -409,59 +403,6 @@ struct PlaceDetailView: View {
     }
     .font(.subheadline)
     .frame(maxWidth: .infinity, alignment: .leading)
-  }
-}
-
-/// Name, category line and the round close/share buttons at the top of a place card.
-struct PlaceDetailHeader: View {
-  let place: CampusPlace
-  var onClose: (() -> Void)?
-
-  var body: some View {
-    HStack(alignment: .top, spacing: 12) {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(place.displayName)
-          .font(.title.weight(.bold))
-          .lineLimit(2)
-          .minimumScaleFactor(0.75)
-        PlaceSubtitle(subtitle: place.subtitle, floor: place.displayFloor)
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-      }
-      Spacer(minLength: 0)
-      ShareLink(item: place.shareText) {
-        Image(systemName: "square.and.arrow.up")
-          .font(.system(size: 14, weight: .medium))
-          .foregroundStyle(.secondary)
-          .frame(width: 34, height: 34)
-          .background(.fill.tertiary, in: .circle)
-          .contentShape(.circle)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(Text("Share", bundle: .module))
-      if let onClose {
-        CloseButton(action: onClose)
-      }
-    }
-  }
-}
-
-/// The round grey ✕ Apple Maps puts in a place card's corner. It is filled rather than glass: it
-/// sits on the sheet, which is glass already.
-struct CloseButton: View {
-  let action: () -> Void
-
-  var body: some View {
-    Button(action: action) {
-      Image(systemName: "xmark")
-        .font(.system(size: 14, weight: .bold))
-        .foregroundStyle(.secondary)
-        .frame(width: 34, height: 34)
-        .background(.fill.tertiary, in: .circle)
-        .contentShape(.circle)
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(Text("Close", bundle: .module))
   }
 }
 

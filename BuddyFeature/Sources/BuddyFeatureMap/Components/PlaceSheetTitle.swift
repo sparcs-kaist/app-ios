@@ -1,12 +1,13 @@
 import SwiftUI
 
+/// A place's name over what it is, both centred. A name too long to fit scrolls by.
 struct PlaceSheetTitle: View {
   let title: String
   let subtitle: String
   var floor: String?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 1) {
+    VStack(spacing: 1) {
       ScrollingPlaceTitle(title: title)
         .font(.title2.weight(.bold))
         .accessibilityAddTraits(.isHeader)
@@ -14,7 +15,7 @@ struct PlaceSheetTitle: View {
         .font(.subheadline.weight(.medium))
         .foregroundStyle(.secondary)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(maxWidth: .infinity)
   }
 }
 
@@ -64,7 +65,7 @@ private struct ScrollingPlaceTitle: View {
           } else {
             Text(title)
               .lineLimit(1)
-              .frame(width: proxy.size.width, alignment: .leading)
+              .frame(width: proxy.size.width)
           }
         }
       }

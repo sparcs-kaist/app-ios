@@ -1519,16 +1519,6 @@
         }
       }
     },
-    "Share" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공유"
-          }
-        }
-      }
-    },
     "Share your thoughts on %@..." : {
       "localizations" : {
         "ko" : {
