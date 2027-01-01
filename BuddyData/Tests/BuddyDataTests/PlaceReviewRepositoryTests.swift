@@ -101,6 +101,18 @@ struct PlaceReviewRepositoryTests {
     #expect(!reviews.canWriteAnother)
   }
 
+  @Test func onlyABareRatingCanBeChanged() {
+    func review(_ id: String, text: String = "", photos: [PlacePhoto] = []) -> PlaceReview {
+      PlaceReview(id: id, placeID: "p1", authorName: "A", rating: 3, text: text, createdAt: .now, photos: photos, isMine: true)
+    }
+    var reviews = PlaceReviews()
+    #expect(reviews.changeableRating == nil)
+    reviews.mine = [review("words", text: "Hi"), review("photo", photos: [PlacePhoto(id: "i1")])]
+    #expect(reviews.changeableRating == nil)
+    reviews.mine = [review("words", text: "Hi"), review("stars")]
+    #expect(reviews.changeableRating?.id == "stars")
+  }
+
   // MARK: - Writing
 
   @Test func sendsANewReview() async throws {
@@ -115,6 +127,18 @@ struct PlaceReviewRepositoryTests {
       let body = try JSONSerialization.jsonObject(with: #require(request.httpBody)) as? NSDictionary
       #expect(body == ["rating": 4, "content": "Good noodles", "image_ids": ["i2", "i1"]])
     }
+  }
+
+  @Test func changesOnlyTheStars() async throws {
+    let stub = ReviewAPIStub(200, Self.review)
+
+    #expect(try await stub.repository.changeRating(reviewID: "r1", to: 2).id == "r1")
+
+    let request = try #require(stub.requests.first)
+    #expect(request.httpMethod == "PATCH")
+    #expect(request.url?.path == "/v1/reviews/r1")
+    let body = try JSONSerialization.jsonObject(with: #require(request.httpBody)) as? NSDictionary
+    #expect(body == ["rating": 2])
   }
 
   @Test func saysWhyAReviewWasRefused() async throws {

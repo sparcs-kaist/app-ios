@@ -16,9 +16,12 @@ public protocol PlaceReviewRepositoryProtocol: Sendable {
     sort: PlaceReviewSort,
     cursor: String?
   ) async throws -> PlaceReviewPage
-  /// Throws a `PlaceReviewError` when the user may not leave another. A review can't be changed
-  /// afterwards, only deleted.
+  /// Throws a `PlaceReviewError` when the user may not leave another. Its words and photos
+  /// can't be changed afterwards.
   func createReview(placeID: String, draft: PlaceReviewDraft) async throws -> PlaceReview
+  /// Changes the stars of one of the user's reviews that has nothing but stars. The server refuses
+  /// it for any other.
+  func changeRating(reviewID: String, to rating: Int) async throws -> PlaceReview
   func deleteReview(id: String) async throws
   /// Adds or takes back the user's upvote. Returns how many there are now.
   func setUpvote(reviewID: String, isUpvoted: Bool) async throws -> Int

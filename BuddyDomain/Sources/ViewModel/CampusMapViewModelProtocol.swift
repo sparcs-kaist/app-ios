@@ -54,13 +54,15 @@ public protocol CampusMapViewModelProtocol: Observable {
   func toggleUpvote(_ review: PlaceReview) async
   /// Reports someone else's review to the admins.
   func reportReview(_ review: PlaceReview, reason: FeedReportType) async throws
-  /// Posts a review of a place: 1...5 stars and, optionally, a few words and photos. There is no
-  /// changing it afterwards, only deleting it.
+  /// Posts a review of a place: 1...5 stars and, optionally, a few words and photos. Those
+  /// can't be changed afterwards, only deleted.
   func writeReview(
     for place: CampusPlace,
     rating: Int,
     text: String,
     photos: [PlacePhoto]
   ) async throws
+  /// Gives a place 1...5 stars and nothing else, or changes the ones the user gave it that way.
+  func rate(_ place: CampusPlace, stars: Int) async throws
   func deleteReview(_ review: PlaceReview, for place: CampusPlace) async throws
 }

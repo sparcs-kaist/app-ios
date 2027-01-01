@@ -20,7 +20,7 @@ struct PlaceReviewComposeView: View {
   let viewModel: CampusMapViewModelProtocol
 
   @Environment(\.dismiss) private var dismiss
-  @State private var rating: Int
+  @State private var rating = 0
   @State private var text = ""
   @State private var photos: [PlacePhoto] = []
 
@@ -41,11 +41,9 @@ struct PlaceReviewComposeView: View {
     return remaining <= 40 ? remaining : nil
   }
 
-  /// `rating` is how many stars to start from; 0 for none yet.
-  init(place: CampusPlace, viewModel: CampusMapViewModelProtocol, rating: Int = 0) {
+  init(place: CampusPlace, viewModel: CampusMapViewModelProtocol) {
     self.place = place
     self.viewModel = viewModel
-    self._rating = State(initialValue: rating)
   }
 
   var body: some View {

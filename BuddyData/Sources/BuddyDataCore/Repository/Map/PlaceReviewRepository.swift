@@ -39,6 +39,10 @@ public final class PlaceReviewRepository: PlaceReviewRepositoryProtocol {
     try await write(.create(placeID: placeID, request: PlaceReviewRequestDTO(draft)))
   }
 
+  public func changeRating(reviewID: String, to rating: Int) async throws -> PlaceReview {
+    try await write(.changeRating(reviewID: reviewID, rating: rating))
+  }
+
   public func deleteReview(id: String) async throws {
     _ = try await provider.request(.delete(reviewID: id))
   }

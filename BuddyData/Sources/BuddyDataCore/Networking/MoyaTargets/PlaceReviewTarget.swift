@@ -14,6 +14,7 @@ public enum PlaceReviewTarget: Sendable {
   case summary(placeID: String)
   case reviews(placeID: String, filter: PlaceReviewFilter, sort: PlaceReviewSort, cursor: String?)
   case create(placeID: String, request: PlaceReviewRequestDTO)
+  case changeRating(reviewID: String, rating: Int)
   case delete(reviewID: String)
   case setUpvote(reviewID: String, isUpvoted: Bool)
   case report(reviewID: String, reason: String)
@@ -31,7 +32,7 @@ extension PlaceReviewTarget: TargetType, AccessTokenAuthorizable {
       "/locations/\(placeID)/reviews/summary"
     case .reviews(let placeID, _, _, _), .create(let placeID, _):
       "/locations/\(placeID)/reviews"
-    case .delete(let reviewID):
+    case .changeRating(let reviewID, _), .delete(let reviewID):
       "/reviews/\(reviewID)"
     case .setUpvote(let reviewID, _):
       "/reviews/\(reviewID)/upvote"
@@ -46,6 +47,7 @@ extension PlaceReviewTarget: TargetType, AccessTokenAuthorizable {
     switch self {
     case .summary, .reviews: .get
     case .create, .uploadPhoto, .report: .post
+    case .changeRating: .patch
     case .delete: .delete
     case .setUpvote(_, let isUpvoted): isUpvoted ? .put : .delete
     }
@@ -66,6 +68,8 @@ extension PlaceReviewTarget: TargetType, AccessTokenAuthorizable {
       return .requestParameters(parameters: parameters, encoding: URLEncoding.queryString)
     case .create(_, let request):
       return .requestJSONEncodable(request)
+    case .changeRating(_, let rating):
+      return .requestParameters(parameters: ["rating": rating], encoding: JSONEncoding.default)
     case .report(_, let reason):
       return .requestParameters(parameters: ["reason": reason, "detail": ""], encoding: JSONEncoding.default)
     case .uploadPhoto(let jpeg):

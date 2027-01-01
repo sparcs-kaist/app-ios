@@ -443,6 +443,19 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     await loadReviews(for: place, sort: nil)
   }
 
+  public func rate(_ place: CampusPlace, stars: Int) async throws {
+    guard let existing = reviewsByPlaceID[place.id]?.changeableRating else {
+      return try await writeReview(for: place, rating: stars, text: "", photos: [])
+    }
+    guard stars != existing.rating else { return }
+    guard let placeReviewRepository else { throw CocoaError(.featureUnsupported) }
+    let changed = try await placeReviewRepository.changeRating(reviewID: existing.id, to: stars)
+    if let index = reviewsByPlaceID[place.id]?.mine.firstIndex(where: { $0.id == changed.id }) {
+      reviewsByPlaceID[place.id]?.mine[index] = changed
+    }
+    await loadReviews(for: place, sort: nil)
+  }
+
   public func deleteReview(_ review: PlaceReview, for place: CampusPlace) async throws {
     guard let placeReviewRepository else { throw CocoaError(.featureUnsupported) }
     try await placeReviewRepository.deleteReview(id: review.id)

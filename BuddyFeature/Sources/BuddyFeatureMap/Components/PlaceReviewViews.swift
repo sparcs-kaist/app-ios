@@ -36,8 +36,29 @@ struct StarRatingView: View {
 struct StarRatingPicker: View {
   @Binding var rating: Int
   var size: CGFloat = 34
+  /// Whether VoiceOver sets the stars as one value, by swiping through them. Without it each star is
+  /// a button of its own, for where choosing one has an effect at once.
+  var isAdjustable = true
 
   var body: some View {
+    if isAdjustable {
+      stars
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Rating", bundle: .module))
+        .accessibilityValue(Text("\(rating) out of 5 stars", bundle: .module))
+        .accessibilityAdjustableAction { direction in
+          switch direction {
+          case .increment: rating = min(rating + 1, 5)
+          case .decrement: rating = max(rating - 1, 1)
+          @unknown default: break
+          }
+        }
+    } else {
+      stars
+    }
+  }
+
+  private var stars: some View {
     HStack(spacing: size / 3) {
       ForEach(1...5, id: \.self) { star in
         Button {
@@ -49,19 +70,11 @@ struct StarRatingPicker: View {
             .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text("\(star) out of 5 stars", bundle: .module))
+        .accessibilityAddTraits(star == rating ? .isSelected : [])
       }
     }
     .sensoryFeedback(.selection, trigger: rating)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text("Rating", bundle: .module))
-    .accessibilityValue(Text("\(rating) out of 5 stars", bundle: .module))
-    .accessibilityAdjustableAction { direction in
-      switch direction {
-      case .increment: rating = min(rating + 1, 5)
-      case .decrement: rating = max(rating - 1, 1)
-      @unknown default: break
-      }
-    }
   }
 }
 
@@ -333,30 +346,50 @@ private struct PlaceReviewsRetryRow: View {
   }
 }
 
-/// "Tap to Rate" over five stars, then a button to write a review. Both open the sheet for writing
-/// one, the stars with the rating tapped: a review can't be changed once posted, so a slip of the
-/// finger mustn't post one. Shows nothing once the user has no reviews left to write here.
+/// "Tap to Rate" over five stars, then a button to write a review. Tapping a star posts that rating
+/// at once, without a word, and tapping another changes it. For a user who only wrote a review, which
+/// can't be changed, the stars show its rating and can't be tapped.
 private struct PlaceRateControls: View {
   let place: CampusPlace
   let viewModel: CampusMapViewModelProtocol
 
-  @State private var composing: Composing?
+  @State private var isComposing = false
+  /// The stars just tapped, until the server has them.
+  @State private var pendingRating: Int?
+  @State private var errorMessage: String?
 
   var body: some View {
-    if viewModel.reviews(for: place).canWriteAnother {
-      VStack(spacing: 10) {
-        Text("Tap to Rate", bundle: .module)
-          .font(.footnote.weight(.semibold))
-          .foregroundStyle(.secondary)
+    let reviews = viewModel.reviews(for: place)
+    VStack(spacing: 10) {
+      let given = reviews.changeableRating ?? reviews.mine.first
+      Group {
+        if given == nil {
+          Text("Tap to Rate", bundle: .module)
+        } else {
+          Text("Your Rating", bundle: .module)
+        }
+      }
+      .font(.footnote.weight(.semibold))
+      .foregroundStyle(.secondary)
 
+      if let given, !given.isOnlyStars {
+        StarRatingPicker(rating: .constant(given.rating), size: 26)
+          .allowsHitTesting(false)
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(Text("Your Rating", bundle: .module))
+          .accessibilityValue(Text("\(given.rating) out of 5 stars", bundle: .module))
+      } else {
         StarRatingPicker(
-          rating: Binding(get: { composing?.rating ?? 0 }, set: { composing = Composing(rating: $0) }),
-          size: 26
+          rating: Binding(get: { pendingRating ?? given?.rating ?? 0 }, set: { rate($0) }),
+          size: 26,
+          isAdjustable: false
         )
-        .padding(.bottom, 6)
+        .allowsHitTesting(pendingRating == nil)
+      }
 
+      if reviews.canWriteAnother {
         Button {
-          composing = Composing(rating: 0)
+          isComposing = true
         } label: {
           Label(String(localized: "Write a Review", bundle: .module), systemImage: "square.and.pencil")
             .font(.subheadline.weight(.semibold))
@@ -366,18 +399,28 @@ private struct PlaceRateControls: View {
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
         .tint(.primary)
-      }
-      .frame(maxWidth: .infinity)
-      .sheet(item: $composing) { composing in
-        PlaceReviewComposeView(place: place, viewModel: viewModel, rating: composing.rating)
+        .disabled(pendingRating != nil)
+        .padding(.top, 6)
       }
     }
+    .frame(maxWidth: .infinity)
+    .sheet(isPresented: $isComposing) {
+      PlaceReviewComposeView(place: place, viewModel: viewModel)
+    }
+    .reviewErrorAlert($errorMessage)
   }
 
-  private struct Composing: Identifiable {
-    /// The stars to start from; 0 for none yet.
-    let rating: Int
-    let id = UUID()
+  private func rate(_ rating: Int) {
+    guard pendingRating == nil else { return }
+    pendingRating = rating
+    Task {
+      do {
+        try await viewModel.rate(place, stars: rating)
+      } catch {
+        errorMessage = error.localizedDescription
+      }
+      pendingRating = nil
+    }
   }
 }
 

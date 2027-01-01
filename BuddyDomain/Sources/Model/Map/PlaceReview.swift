@@ -48,6 +48,11 @@ public struct PlaceReview: Identifiable, Hashable, Sendable {
     self.isUpvoted = isUpvoted
     self.isMine = isMine
   }
+
+  /// Whether it is a rating without a word or a photo. Only the stars of such a one can be changed.
+  public var isOnlyStars: Bool {
+    text.isEmpty && photos.isEmpty
+  }
 }
 
 /// A photo attached to a review. Mock photos carry no URL; the UI draws a placeholder tinted by `hue`.
@@ -164,6 +169,11 @@ public struct PlaceReviews: Sendable {
   public var photos: [PlacePhoto] = []
   public var sort: PlaceReviewSort = .recent
   public var nextCursor: String?
+
+  /// The rating the user left without a word, which they can still change.
+  public var changeableRating: PlaceReview? {
+    mine.first(where: \.isOnlyStars)
+  }
 
   /// Whether the user has a review left to write here.
   public var canWriteAnother: Bool {

@@ -1800,6 +1800,16 @@
         }
       }
     },
+    "Your Rating" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 평가"
+          }
+        }
+      }
+    },
     "Your rating, review, and attached photos will be removed." : {
       "localizations" : {
         "ko" : {
