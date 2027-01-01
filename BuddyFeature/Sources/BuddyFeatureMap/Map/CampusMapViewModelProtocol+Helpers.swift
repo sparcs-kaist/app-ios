@@ -53,6 +53,7 @@ extension CampusMapViewModelProtocol {
   }
 
   /// Matches names in either language, codes and keywords, so "카마", "N11" and "Kaimaru" all work.
+  /// A Korean word matches at every step of typing it.
   /// The best matches come first, and the nearest of those equally good.
   func search(_ query: String) -> [CampusPlace] {
     let query = query.trimmingCharacters(in: .whitespaces)
@@ -119,6 +120,8 @@ private enum SearchMatch: Int, Comparable {
   case prefix
   /// Somewhere inside, or part of a keyword.
   case partial
+  /// Only once its last Korean syllable is finished: "도서고" for 도서관.
+  case beingTyped
 
   static func < (lhs: Self, rhs: Self) -> Bool {
     lhs.rawValue < rhs.rawValue
@@ -141,6 +144,7 @@ private extension CampusPlace {
       if keyword.range(of: query, options: options, locale: .current)?.upperBound == keyword.endIndex { return .leadingWords }
       return keyword.localizedStandardContains(query) ? .partial : nil
     }
-    return (titleMatches + keywordMatches).min()
+    if let match = (titleMatches + keywordMatches).min() { return match }
+    return (titles + keywords).contains { $0.containsHangul(beingTyped: query) } ? .beingTyped : nil
   }
 }
