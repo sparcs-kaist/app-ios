@@ -665,7 +665,8 @@ extension CampusLandmarkLayer {
     struct Ground { float4x4 transform; float4 depth; };
     vertex float4 buildingVertex(uint id [[vertex_id]], const device float3 *vertices [[buffer(0)]], constant Ground &ground [[buffer(1)]]) {
         float4 position = ground.transform * float4(vertices[id], 1);
-        if (ground.depth.x >= 0) position.z = ground.depth.x * position.w;
+        // Measured as the landmarks are, or the two can't be told apart.
+        position.z = ground.depth.x >= 0 ? ground.depth.x * position.w : 0.125;
         return position;
     }
     """
