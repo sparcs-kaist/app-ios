@@ -18,19 +18,16 @@ struct PlaceReviewComposeView: View {
 
   let place: CampusPlace
   let viewModel: CampusMapViewModelProtocol
-  /// The user's own review to edit; nil to write a new one.
-  let review: PlaceReview?
 
   @Environment(\.dismiss) private var dismiss
   @State private var rating: Int
-  @State private var text: String
-  @State private var photos: [PlacePhoto]
+  @State private var text = ""
+  @State private var photos: [PlacePhoto] = []
 
   @State private var pickedItems: [PhotosPickerItem] = []
   @State private var showsLibrary = false
   @State private var showsCamera = false
   @State private var isLoadingPhotos = false
-  @State private var showsDeleteConfirmation = false
   @State private var isSaving = false
   @State private var errorMessage: String?
 
@@ -44,13 +41,11 @@ struct PlaceReviewComposeView: View {
     return remaining <= 40 ? remaining : nil
   }
 
-  init(place: CampusPlace, viewModel: CampusMapViewModelProtocol, review: PlaceReview?) {
+  /// `rating` is how many stars to start from; 0 for none yet.
+  init(place: CampusPlace, viewModel: CampusMapViewModelProtocol, rating: Int = 0) {
     self.place = place
     self.viewModel = viewModel
-    self.review = review
-    self._rating = State(initialValue: review?.rating ?? 0)
-    self._text = State(initialValue: review?.text ?? "")
-    self._photos = State(initialValue: review?.photos ?? [])
+    self._rating = State(initialValue: rating)
   }
 
   var body: some View {
@@ -87,43 +82,23 @@ struct PlaceReviewComposeView: View {
           }
 
           photoRow
+
+          Text("You can’t edit a review after posting it, only delete it.", bundle: .module)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(isSaving)
         .padding()
         .contentWidth()
       }
       .scrollDismissesKeyboard(.interactively)
-      .navigationTitle(
-        review == nil
-          ? String(localized: "Write a Review", bundle: .module)
-          : String(localized: "Edit Your Review", bundle: .module)
-      )
+      .navigationTitle(String(localized: "Write a Review", bundle: .module))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItemGroup(placement: .cancellationAction) {
+        ToolbarItem(placement: .cancellationAction) {
           Button(role: .close) {
             dismiss()
-          }
-          if let review {
-            Button(role: .destructive) {
-              showsDeleteConfirmation = true
-            } label: {
-              Label(String(localized: "Delete", bundle: .module), systemImage: "trash")
-            }
-            .labelStyle(.iconOnly)
-            .disabled(isSaving)
-            .confirmationDialog(
-              String(localized: "Delete Review", bundle: .module),
-              isPresented: $showsDeleteConfirmation,
-              titleVisibility: .visible
-            ) {
-              Button(String(localized: "Delete", bundle: .module), role: .destructive) {
-                save { try await viewModel.deleteReview(review, for: place) }
-              }
-              Button(String(localized: "Cancel", bundle: .module), role: .cancel) { }
-            } message: {
-              Text("Your rating, review, and attached photos will be removed.", bundle: .module)
-            }
           }
         }
         ToolbarItem(placement: .confirmationAction) {
@@ -131,14 +106,9 @@ struct PlaceReviewComposeView: View {
             ProgressView()
           } else {
             Button(role: .confirm) {
-              save {
-                try await viewModel.writeReview(for: place, replacing: review, rating: rating, text: text, photos: photos)
-              }
+              post()
             } label: {
-              Label(
-                String(localized: "Done", bundle: .module),
-                systemImage: review == nil ? "arrow.up" : "checkmark"
-              )
+              Label(String(localized: "Done", bundle: .module), systemImage: "arrow.up")
             }
             .disabled(rating == 0 || isLoadingPhotos || (remainingCharacters ?? 0) < 0)
           }
@@ -167,12 +137,12 @@ struct PlaceReviewComposeView: View {
     }
   }
 
-  /// Closes the sheet once `action` is through, or says why it isn't.
-  private func save(_ action: @escaping () async throws -> Void) {
+  /// Closes the sheet once the review is posted, or says why it isn't.
+  private func post() {
     isSaving = true
     Task {
       do {
-        try await action()
+        try await viewModel.writeReview(for: place, rating: rating, text: text, photos: photos)
         dismiss()
       } catch {
         errorMessage = error.localizedDescription
@@ -318,5 +288,5 @@ private struct CameraPicker: UIViewControllerRepresentable {
 }
 
 #Preview {
-  PlaceReviewComposeView(place: .mock, viewModel: CampusMapViewModel(), review: nil)
+  PlaceReviewComposeView(place: .mock, viewModel: CampusMapViewModel())
 }

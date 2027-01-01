@@ -39,10 +39,6 @@ public final class PlaceReviewRepository: PlaceReviewRepositoryProtocol {
     try await write(.create(placeID: placeID, request: PlaceReviewRequestDTO(draft)))
   }
 
-  public func updateReview(id: String, draft: PlaceReviewDraft) async throws -> PlaceReview {
-    try await write(.update(reviewID: id, request: PlaceReviewRequestDTO(draft)))
-  }
-
   public func deleteReview(id: String) async throws {
     _ = try await provider.request(.delete(reviewID: id))
   }
@@ -52,6 +48,10 @@ public final class PlaceReviewRepository: PlaceReviewRepositoryProtocol {
       .request(.setUpvote(reviewID: reviewID, isUpvoted: isUpvoted))
       .map(PlaceReviewUpvoteDTO.self)
       .upvotes
+  }
+
+  public func reportReview(id: String, reason: FeedReportType) async throws {
+    _ = try await provider.request(.report(reviewID: id, reason: reason.rawValue))
   }
 
   public func uploadPhoto(_ jpeg: Data) async throws -> String {

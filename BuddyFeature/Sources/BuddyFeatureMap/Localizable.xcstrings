@@ -66,16 +66,6 @@
         }
       }
     },
-    "Edit" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수정"
-          }
-        }
-      }
-    },
     "Holiday hours" : {
       "localizations" : {
         "ko" : {
@@ -96,12 +86,52 @@
         }
       }
     },
+    "My Review" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 리뷰"
+          }
+        }
+      }
+    },
+    "My Reviews" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 리뷰"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "확인"
+          }
+        }
+      }
+    },
+    "Report" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "신고"
+          }
+        }
+      }
+    },
+    "Report Submitted" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "신고 제출됨"
           }
         }
       }
@@ -172,12 +202,12 @@
         }
       }
     },
-    "Write Another Review" : {
+    "Unable to submit report." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "리뷰 하나 더 작성"
+            "value" : "신고할 수 없습니다."
           }
         }
       }
@@ -730,16 +760,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "확인"
-          }
-        }
-      }
-    },
-    "Edit Your Review" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "내 리뷰 수정"
           }
         }
       }
@@ -1770,6 +1790,16 @@
         }
       }
     },
+    "You can’t edit a review after posting it, only delete it." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "게시한 리뷰는 수정할 수 없고 삭제만 할 수 있습니다."
+          }
+        }
+      }
+    },
     "Your rating, review, and attached photos will be removed." : {
       "localizations" : {
         "ko" : {
@@ -1862,6 +1892,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@에서 %2$@까지의 지도"
+          }
+        }
+      }
+    },
+    "Your report has been submitted successfully." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "신고가 성공적으로 접수되었습니다."
           }
         }
       }

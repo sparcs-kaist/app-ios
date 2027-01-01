@@ -14,9 +14,9 @@ public enum PlaceReviewTarget: Sendable {
   case summary(placeID: String)
   case reviews(placeID: String, filter: PlaceReviewFilter, sort: PlaceReviewSort, cursor: String?)
   case create(placeID: String, request: PlaceReviewRequestDTO)
-  case update(reviewID: String, request: PlaceReviewRequestDTO)
   case delete(reviewID: String)
   case setUpvote(reviewID: String, isUpvoted: Bool)
+  case report(reviewID: String, reason: String)
   case uploadPhoto(Data)
 }
 
@@ -31,10 +31,12 @@ extension PlaceReviewTarget: TargetType, AccessTokenAuthorizable {
       "/locations/\(placeID)/reviews/summary"
     case .reviews(let placeID, _, _, _), .create(let placeID, _):
       "/locations/\(placeID)/reviews"
-    case .update(let reviewID, _), .delete(let reviewID):
+    case .delete(let reviewID):
       "/reviews/\(reviewID)"
     case .setUpvote(let reviewID, _):
       "/reviews/\(reviewID)/upvote"
+    case .report(let reviewID, _):
+      "/reviews/\(reviewID)/report"
     case .uploadPhoto:
       "/images"
     }
@@ -43,8 +45,7 @@ extension PlaceReviewTarget: TargetType, AccessTokenAuthorizable {
   public var method: Moya.Method {
     switch self {
     case .summary, .reviews: .get
-    case .create, .uploadPhoto: .post
-    case .update: .patch
+    case .create, .uploadPhoto, .report: .post
     case .delete: .delete
     case .setUpvote(_, let isUpvoted): isUpvoted ? .put : .delete
     }
@@ -63,8 +64,10 @@ extension PlaceReviewTarget: TargetType, AccessTokenAuthorizable {
       }
       parameters["cursor"] = cursor
       return .requestParameters(parameters: parameters, encoding: URLEncoding.queryString)
-    case .create(_, let request), .update(_, let request):
+    case .create(_, let request):
       return .requestJSONEncodable(request)
+    case .report(_, let reason):
+      return .requestParameters(parameters: ["reason": reason, "detail": ""], encoding: JSONEncoding.default)
     case .uploadPhoto(let jpeg):
       return .uploadMultipart([
         MultipartFormData(provider: .data(jpeg), name: "file", fileName: "photo.jpg", mimeType: "image/jpeg")

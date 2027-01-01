@@ -20,7 +20,7 @@ public enum PlaceReviewError: Error, LocalizedError, SourcedError, Sendable, Equ
   public var errorDescription: String? {
     switch self {
     case .limitReached:
-      String(localized: "You’ve already left as many reviews as you can here. Edit or delete one instead.", bundle: .module)
+      String(localized: "You’ve already left as many reviews as you can here.", bundle: .module)
     case .tooSoon(let retryAfter):
       if let retryAfter, retryAfter > 0 {
         String(localized: "You’ve reviewed too often. Try again in \(Self.formattedWait(retryAfter)).", bundle: .module)

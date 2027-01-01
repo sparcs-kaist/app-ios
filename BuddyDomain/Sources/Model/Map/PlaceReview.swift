@@ -25,11 +25,6 @@ public struct PlaceReview: Identifiable, Hashable, Sendable {
   /// Whether the signed-in user wrote it.
   public let isMine: Bool
 
-  /// Whether there is something to read or look at besides the stars.
-  public var isWritten: Bool {
-    !text.isEmpty || !photos.isEmpty
-  }
-
   public init(
     id: String,
     placeID: String,
@@ -169,6 +164,11 @@ public struct PlaceReviews: Sendable {
   public var photos: [PlacePhoto] = []
   public var sort: PlaceReviewSort = .recent
   public var nextCursor: String?
+
+  /// Whether the user has a review left to write here.
+  public var canWriteAnother: Bool {
+    mine.count < Self.limitPerUser
+  }
 
   public init() {}
 

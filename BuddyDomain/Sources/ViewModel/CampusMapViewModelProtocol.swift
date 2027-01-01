@@ -52,11 +52,12 @@ public protocol CampusMapViewModelProtocol: Observable {
   func loadMoreReviews(for place: CampusPlace) async
   /// Adds the user's upvote to a review, or takes it back.
   func toggleUpvote(_ review: PlaceReview) async
-  /// Posts a review of a place: 1...5 stars and, optionally, a few words and photos. With
-  /// `existing`, one of the user's own, it replaces that one, photos included.
+  /// Reports someone else's review to the admins.
+  func reportReview(_ review: PlaceReview, reason: FeedReportType) async throws
+  /// Posts a review of a place: 1...5 stars and, optionally, a few words and photos. There is no
+  /// changing it afterwards, only deleting it.
   func writeReview(
     for place: CampusPlace,
-    replacing existing: PlaceReview?,
     rating: Int,
     text: String,
     photos: [PlacePhoto]

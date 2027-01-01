@@ -415,9 +415,18 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     reviewsByPlaceID[review.placeID] = reviews
   }
 
+  public func reportReview(_ review: PlaceReview, reason: FeedReportType) async throws {
+    guard let placeReviewRepository else { throw CocoaError(.featureUnsupported) }
+    do {
+      try await placeReviewRepository.reportReview(id: review.id, reason: reason)
+    } catch {
+      logger.error("Review not reported: \(error.localizedDescription, privacy: .public)")
+      throw error
+    }
+  }
+
   public func writeReview(
     for place: CampusPlace,
-    replacing existing: PlaceReview?,
     rating: Int,
     text: String,
     photos: [PlacePhoto]
@@ -428,19 +437,9 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
       text: text.trimmingCharacters(in: .whitespacesAndNewlines),
       photoIDs: try await upload(photos)
     )
-    let review = if let existing {
-      try await placeReviewRepository.updateReview(id: existing.id, draft: draft)
-    } else {
-      try await placeReviewRepository.createReview(placeID: place.id, draft: draft)
-    }
+    let review = try await placeReviewRepository.createReview(placeID: place.id, draft: draft)
     // Known to be saved, even if the rest can't be loaded again.
-    var mine = reviewsByPlaceID[place.id]?.mine ?? []
-    if let index = mine.firstIndex(where: { $0.id == review.id }) {
-      mine[index] = review
-    } else {
-      mine.insert(review, at: 0)
-    }
-    reviewsByPlaceID[place.id]?.mine = mine
+    reviewsByPlaceID[place.id]?.mine.insert(review, at: 0)
     await loadReviews(for: place, sort: nil)
   }
 

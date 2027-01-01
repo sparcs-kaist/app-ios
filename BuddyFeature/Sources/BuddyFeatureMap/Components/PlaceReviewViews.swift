@@ -186,7 +186,8 @@ struct PlaceReviewsSection: View {
     let title = Text("Ratings & Reviews", bundle: .module)
       .font(.title3.weight(.bold))
 
-    if reviews.listed.isEmpty {
+    // A rating without words isn't among the listed ones, but its author can find it there.
+    if reviews.listed.isEmpty && reviews.mine.isEmpty {
       title
     } else {
       Button {
@@ -208,12 +209,13 @@ struct PlaceReviewsSection: View {
 
 /// Every review of a place on a page of its own, as the App Store's "Ratings & Reviews": the
 /// average beside a bar for each number of stars, stars to tap, a button to write, then the reviews
-/// in the order picked from the menu.
+/// in the order picked from the menu, or only the user's own.
 struct PlaceReviewsView: View {
   let place: CampusPlace
   let viewModel: CampusMapViewModelProtocol
 
   @Environment(\.dismiss) private var dismiss
+  @State private var wantsOnlyMine = false
 
   private var sort: Binding<PlaceReviewSort> {
     Binding(
@@ -224,6 +226,9 @@ struct PlaceReviewsView: View {
 
   var body: some View {
     let reviews = viewModel.reviews(for: place)
+    // Back to everyone's once the last of the user's own is deleted.
+    let showsOnlyMine = wantsOnlyMine && !reviews.mine.isEmpty
+    let shown = showsOnlyMine ? reviews.mine : reviews.listed
     NavigationStack {
       ScrollView {
         VStack(spacing: 16) {
@@ -236,31 +241,38 @@ struct PlaceReviewsView: View {
             PlaceRateControls(place: place, viewModel: viewModel)
           }
 
-          Menu {
-            Picker(String(localized: "Sort", bundle: .module), selection: sort) {
-              ForEach(PlaceReviewSort.allCases, id: \.self) { sort in
-                Text(sort.title).tag(sort)
+          HStack {
+            if !reviews.mine.isEmpty {
+              myReviewsFilter(isOn: showsOnlyMine)
+            }
+            Spacer()
+            Menu {
+              Picker(String(localized: "Sort", bundle: .module), selection: sort) {
+                ForEach(PlaceReviewSort.allCases, id: \.self) { sort in
+                  Text(sort.title).tag(sort)
+                }
               }
+            } label: {
+              HStack(spacing: 4) {
+                Text(reviews.sort.title)
+                Image(systemName: "chevron.down")
+                  .imageScale(.small)
+              }
+              .font(.footnote.weight(.semibold))
             }
-          } label: {
-            HStack(spacing: 4) {
-              Text(reviews.sort.title)
-              Image(systemName: "chevron.down")
-                .imageScale(.small)
-            }
-            .font(.footnote.weight(.semibold))
+            // The user's own are few, and always newest first.
+            .disabled(showsOnlyMine)
           }
-          .frame(maxWidth: .infinity, alignment: .trailing)
 
           if reviews.phase == .failed {
             PlaceReviewsRetryRow(place: place, viewModel: viewModel)
           }
 
           LazyVStack(spacing: 12) {
-            ForEach(reviews.listed) { review in
+            ForEach(shown) { review in
               PlaceReviewCard(review: review, place: place, viewModel: viewModel, lineLimit: nil)
             }
-            if let cursor = reviews.nextCursor {
+            if !showsOnlyMine, let cursor = reviews.nextCursor {
               ProgressView()
                 .padding()
                 .task(id: cursor) {
@@ -269,7 +281,7 @@ struct PlaceReviewsView: View {
                 }
             }
           }
-          .animation(.snappy, value: reviews.listed.map(\.id))
+          .animation(.snappy, value: shown.map(\.id))
         }
         .padding()
         .contentWidth()
@@ -283,6 +295,23 @@ struct PlaceReviewsView: View {
         }
       }
     }
+  }
+
+  /// Narrows the list to the user's own reviews, bare star ratings included, or widens it again.
+  private func myReviewsFilter(isOn: Bool) -> some View {
+    Button {
+      wantsOnlyMine = !isOn
+    } label: {
+      Text("My Reviews", bundle: .module)
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.fill.tertiary), in: .capsule)
+    }
+    .buttonStyle(.plain)
+    .sensoryFeedback(.selection, trigger: isOn)
+    .accessibilityAddTraits(isOn ? .isSelected : [])
   }
 }
 
@@ -304,96 +333,56 @@ private struct PlaceReviewsRetryRow: View {
   }
 }
 
-/// "Tap to Rate" over five stars, then the button that opens the sheet for writing a review. Both
-/// are about the user's latest review of the place, if they have one: tapping a star changes its
-/// rating there and then, keeping its words and photos.
+/// "Tap to Rate" over five stars, then a button to write a review. Both open the sheet for writing
+/// one, the stars with the rating tapped: a review can't be changed once posted, so a slip of the
+/// finger mustn't post one. Shows nothing once the user has no reviews left to write here.
 private struct PlaceRateControls: View {
   let place: CampusPlace
   let viewModel: CampusMapViewModelProtocol
 
   @State private var composing: Composing?
-  /// The stars just tapped, until the server has them.
-  @State private var pendingRating: Int?
-  @State private var errorMessage: String?
-
-  private var mine: [PlaceReview] {
-    viewModel.reviews(for: place).mine
-  }
 
   var body: some View {
-    let latest = mine.first
-    VStack(spacing: 10) {
-      Text("Tap to Rate", bundle: .module)
-        .font(.footnote.weight(.semibold))
-        .foregroundStyle(.secondary)
+    if viewModel.reviews(for: place).canWriteAnother {
+      VStack(spacing: 10) {
+        Text("Tap to Rate", bundle: .module)
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(.secondary)
 
-      StarRatingPicker(
-        rating: Binding(get: { pendingRating ?? latest?.rating ?? 0 }, set: { rate($0, latest) }),
-        size: 26
-      )
-      .disabled(pendingRating != nil)
-      .padding(.bottom, 6)
-
-      composeButton(
-        latest?.isWritten == true
-          ? String(localized: "Edit Your Review", bundle: .module)
-          : String(localized: "Write a Review", bundle: .module),
-        systemImage: "square.and.pencil"
-      ) {
-        composing = Composing(review: latest)
-      }
-
-      if let latest, latest.isWritten, mine.count < PlaceReviews.limitPerUser {
-        composeButton(String(localized: "Write Another Review", bundle: .module), systemImage: "plus") {
-          composing = Composing(review: nil)
-        }
-      }
-    }
-    .frame(maxWidth: .infinity)
-    .sheet(item: $composing) { composing in
-      PlaceReviewComposeView(place: place, viewModel: viewModel, review: composing.review)
-    }
-    .reviewErrorAlert($errorMessage)
-  }
-
-  private func composeButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Label(title, systemImage: systemImage)
-        .font(.subheadline.weight(.semibold))
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
-    }
-    .buttonStyle(.bordered)
-    .buttonBorderShape(.capsule)
-    .tint(.primary)
-    // The latest review may be about to change.
-    .disabled(pendingRating != nil)
-  }
-
-  private func rate(_ rating: Int, _ latest: PlaceReview?) {
-    guard pendingRating == nil, rating != latest?.rating else { return }
-    pendingRating = rating
-    Task {
-      do {
-        try await viewModel.writeReview(
-          for: place, replacing: latest, rating: rating, text: latest?.text ?? "", photos: latest?.photos ?? []
+        StarRatingPicker(
+          rating: Binding(get: { composing?.rating ?? 0 }, set: { composing = Composing(rating: $0) }),
+          size: 26
         )
-      } catch {
-        errorMessage = error.localizedDescription
+        .padding(.bottom, 6)
+
+        Button {
+          composing = Composing(rating: 0)
+        } label: {
+          Label(String(localized: "Write a Review", bundle: .module), systemImage: "square.and.pencil")
+            .font(.subheadline.weight(.semibold))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .tint(.primary)
       }
-      pendingRating = nil
+      .frame(maxWidth: .infinity)
+      .sheet(item: $composing) { composing in
+        PlaceReviewComposeView(place: place, viewModel: viewModel, rating: composing.rating)
+      }
     }
   }
 
   private struct Composing: Identifiable {
-    /// The one to edit; nil to write a new one.
-    let review: PlaceReview?
+    /// The stars to start from; 0 for none yet.
+    let rating: Int
     let id = UUID()
   }
 }
 
 extension View {
-  /// Says why a review couldn't be saved or deleted.
+  /// Says why a review couldn't be posted or deleted.
   func reviewErrorAlert(_ message: Binding<String?>) -> some View {
     alert(
       String(localized: "Something went wrong.", bundle: .module),
@@ -452,7 +441,8 @@ private struct RatingBreakdown: View {
 }
 
 /// One review as the App Store shows one: who wrote it in bold, their stars and when, then what
-/// they wrote, any photos they attached and the upvote button.
+/// they wrote, any photos they attached and the upvote button. The user's own is tagged and can be
+/// deleted, anyone else's reported.
 private struct PlaceReviewCard: View {
   let review: PlaceReview
   let place: CampusPlace
@@ -460,7 +450,11 @@ private struct PlaceReviewCard: View {
   /// How many lines of the text to show; nil for all of it.
   let lineLimit: Int?
 
-  @State private var isEditing = false
+  @State private var showsDeleteConfirmation = false
+  @State private var isDeleting = false
+  @State private var deleteError: String?
+  /// What came of reporting the review, to tell the user.
+  @State private var reportResult: ReportResult?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -468,13 +462,17 @@ private struct PlaceReviewCard: View {
         HStack {
           Text(review.authorName)
             .font(.subheadline.weight(.semibold))
-          Spacer()
           if review.isMine {
-            Button(String(localized: "Edit", bundle: .module)) {
-              isEditing = true
-            }
-            .font(.subheadline)
+            Text("My Review", bundle: .module)
+              .font(.caption2.weight(.semibold))
+              .foregroundStyle(.tint)
+              .padding(.horizontal, 7)
+              .padding(.vertical, 2)
+              .background(.tint.opacity(0.15), in: .capsule)
+              .fixedSize()
           }
+          Spacer()
+          moreMenu
         }
         HStack(spacing: 6) {
           StarRatingView(rating: Double(review.rating))
@@ -531,9 +529,90 @@ private struct PlaceReviewCard: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .padding(16)
     .background(.fill.quaternary, in: .rect(cornerRadius: 20, style: .continuous))
-    .sheet(isPresented: $isEditing) {
-      PlaceReviewComposeView(place: place, viewModel: viewModel, review: review)
+    .alert(
+      reportResult?.title ?? "",
+      isPresented: Binding(get: { reportResult != nil }, set: { if !$0 { reportResult = nil } }),
+      presenting: reportResult
+    ) { _ in
+      Button(String(localized: "OK", bundle: .module), role: .cancel) {}
+    } message: { result in
+      Text(result.message)
     }
+  }
+
+  private func delete() {
+    isDeleting = true
+    Task {
+      do {
+        try await viewModel.deleteReview(review, for: place)
+      } catch {
+        deleteError = error.localizedDescription
+      }
+      isDeleting = false
+    }
+  }
+
+  private var moreMenu: some View {
+    Menu {
+      if review.isMine {
+        Button(String(localized: "Delete", bundle: .module), systemImage: "trash", role: .destructive) {
+          showsDeleteConfirmation = true
+        }
+      } else {
+        Menu(String(localized: "Report", bundle: .module), systemImage: "exclamationmark.triangle.fill") {
+          ForEach(FeedReportType.allCases) { reason in
+            Button(reason.description) {
+              report(for: reason)
+            }
+          }
+        }
+      }
+    } label: {
+      Label(String(localized: "More", bundle: .module), systemImage: "ellipsis")
+        .labelStyle(.iconOnly)
+        .font(.subheadline)
+        .padding(12)
+        .contentShape(.rect)
+    }
+    .tint(.secondary)
+    // Room to tap without making the row any taller or the dots sit further in.
+    .padding(-12)
+    .disabled(isDeleting)
+    .confirmationDialog(
+      String(localized: "Delete Review", bundle: .module),
+      isPresented: $showsDeleteConfirmation,
+      titleVisibility: .visible
+    ) {
+      Button(String(localized: "Delete", bundle: .module), role: .destructive) {
+        delete()
+      }
+      Button(String(localized: "Cancel", bundle: .module), role: .cancel) { }
+    } message: {
+      Text("Your rating, review, and attached photos will be removed.", bundle: .module)
+    }
+    .reviewErrorAlert($deleteError)
+  }
+
+  private func report(for reason: FeedReportType) {
+    Task {
+      do {
+        try await viewModel.reportReview(review, reason: reason)
+        reportResult = ReportResult(
+          title: String(localized: "Report Submitted", bundle: .module),
+          message: String(localized: "Your report has been submitted successfully.", bundle: .module)
+        )
+      } catch {
+        reportResult = ReportResult(
+          title: String(localized: "Unable to submit report.", bundle: .module),
+          message: error.localizedDescription
+        )
+      }
+    }
+  }
+
+  private struct ReportResult {
+    let title: String
+    let message: String
   }
 }
 

@@ -89,17 +89,28 @@ struct PlaceReviewRepositoryTests {
     #expect(try await stub.repository.fetchSummary(placeID: "p1") == nil)
   }
 
+  @Test func letsTheUserWriteUpToTheLimit() {
+    func review(_ id: String) -> PlaceReview {
+      PlaceReview(id: id, placeID: "p1", authorName: "A", rating: 3, text: "", createdAt: .now, isMine: true)
+    }
+    var reviews = PlaceReviews()
+    #expect(reviews.canWriteAnother)
+    reviews.mine = [review("a")]
+    #expect(reviews.canWriteAnother)
+    reviews.mine.append(review("b"))
+    #expect(!reviews.canWriteAnother)
+  }
+
   // MARK: - Writing
 
-  @Test func sendsANewReviewAndAnEdit() async throws {
+  @Test func sendsANewReview() async throws {
     let stub = ReviewAPIStub(201, Self.review)
     let draft = PlaceReviewDraft(rating: 4, text: "Good noodles", photoIDs: ["i2", "i1"])
 
     #expect(try await stub.repository.createReview(placeID: "p1", draft: draft).id == "r1")
-    _ = try await stub.repository.updateReview(id: "r1", draft: draft)
 
-    #expect(stub.requests.map(\.httpMethod) == ["POST", "PATCH"])
-    #expect(stub.requests.map { $0.url?.path } == ["/v1/locations/p1/reviews", "/v1/reviews/r1"])
+    #expect(stub.requests.map(\.httpMethod) == ["POST"])
+    #expect(stub.requests.map { $0.url?.path } == ["/v1/locations/p1/reviews"])
     for request in stub.requests {
       let body = try JSONSerialization.jsonObject(with: #require(request.httpBody)) as? NSDictionary
       #expect(body == ["rating": 4, "content": "Good noodles", "image_ids": ["i2", "i1"]])
@@ -116,7 +127,7 @@ struct PlaceReviewRepositoryTests {
       try await ReviewAPIStub(429, "{}", headers: ["Retry-After": "90"]).repository.createReview(placeID: "p1", draft: draft)
     }
     await #expect(throws: PlaceReviewError.tooSoon(retryAfter: nil)) {
-      try await ReviewAPIStub(429, "{}").repository.updateReview(id: "r1", draft: draft)
+      try await ReviewAPIStub(429, "{}").repository.createReview(placeID: "p1", draft: draft)
     }
     await #expect(throws: NetworkError.self) {
       try await ReviewAPIStub(500, "{}").repository.createReview(placeID: "p1", draft: draft)
@@ -131,6 +142,18 @@ struct PlaceReviewRepositoryTests {
 
     #expect(stub.requests.map(\.httpMethod) == ["PUT", "DELETE"])
     #expect(stub.requests.allSatisfy { $0.url?.path == "/v1/reviews/r1/upvote" })
+  }
+
+  @Test func reportsAReview() async throws {
+    let stub = ReviewAPIStub(202, #"{"message":"Report submitted successfully"}"#)
+
+    try await stub.repository.reportReview(id: "r1", reason: .commercialAd)
+
+    let request = try #require(stub.requests.first)
+    #expect(request.httpMethod == "POST")
+    #expect(request.url?.path == "/v1/reviews/r1/report")
+    let body = try JSONSerialization.jsonObject(with: #require(request.httpBody)) as? NSDictionary
+    #expect(body == ["reason": "COMMERCIAL_AD", "detail": ""])
   }
 
   @Test func deletesAReview() async throws {
