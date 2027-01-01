@@ -16,8 +16,8 @@ private let logger = Logger(subsystem: "org.sparcs.soap", category: "CampusMap")
 /// Draws the 3D landmarks with MapLibre's own camera.
 ///
 /// MapLibre's buildings leave no depth another layer can test against, so this one clears the depth
-/// around its models, sorts them out among themselves, and clears it again for the layers above.
-/// They are therefore always in front of the plain buildings.
+/// around its models, draws the plain buildings into it once more, sorts the models out against those
+/// and among themselves, and clears it again for the layers above.
 final class CampusLandmarkLayer: MLNCustomStyleLayer {
   /// What a style makes of the models' real colours.
   struct Tint {
@@ -47,6 +47,8 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
   var models: [Model] = []
   /// The textures of brick, stone and the like, by name.
   var materials: [String: any MTLTexture] = [:]
+  /// What can stand in front of them.
+  var plainBuildings: CampusPlainBuildings.Mesh?
 
   var isNight: Bool { tint.isNight }
   private let tint: Tint
@@ -54,7 +56,7 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
   private var pipelines: Pipelines?
 
   private struct Pipelines {
-    let solid, glass, depth, screenDepth, clear: any MTLRenderPipelineState
+    let solid, glass, depth, screenDepth, clear, building: any MTLRenderPipelineState
     let nearest, same, always: any MTLDepthStencilState
     let sampler: any MTLSamplerState
     /// For a part without a texture, and for a landmark without light in its windows.
@@ -82,6 +84,7 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
   override func willMove(from mapView: MLNMapView) {
     models = []
     materials = [:]
+    plainBuildings = nil
     pipelines = nil
   }
 
@@ -138,6 +141,7 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
       depth: try pipeline(vertex: "landmarkVertex", fragment: nil),
       screenDepth: try pipeline(vertex: "landmarkVertex", fragment: "screenDepthFragment"),
       clear: try pipeline(vertex: "clearVertex", fragment: nil),
+      building: try pipeline(vertex: "buildingVertex", fragment: nil),
       nearest: nearest, same: same, always: always, sampler: sampler, white: white, unlit: unlit
     )
   }
@@ -169,6 +173,12 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
     var lower: SIMD4<Float>
     /// The upper corner, then the depth to clear to.
     var upper: SIMD4<Float>
+  }
+
+  private struct Ground {
+    var transform: simd_float4x4
+    /// The depth to draw at, or less than 0 for their own.
+    var depth: SIMD4<Float>
   }
 
   /// A landmark in sight.
@@ -207,6 +217,16 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
         encoder.setVertexBytes(&box, length: MemoryLayout<Box>.stride, index: 1)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 36)
       }
+    }
+
+    func drawPlainBuildings(at depth: Float? = nil) {
+      guard let plainBuildings else { return }
+      var ground = Ground(transform: ground(projection: projection, zoom: context.zoomLevel), depth: [depth ?? -1, 0, 0, 0])
+      encoder.setRenderPipelineState(pipelines.building)
+      encoder.setDepthStencilState(depth == nil ? pipelines.nearest : pipelines.always)
+      encoder.setVertexBuffer(plainBuildings.vertices, offset: 0, index: 0)
+      encoder.setVertexBytes(&ground, length: MemoryLayout<Ground>.stride, index: 1)
+      encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: plainBuildings.count)
     }
 
     func draw(glass: Bool, inColor: Bool) {
@@ -260,6 +280,7 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
     encoder.setFrontFacing(.counterClockwise)
     encoder.setFragmentSamplerState(pipelines.sampler, index: 0)
     clear(to: 0)
+    drawPlainBuildings()
     draw(glass: false, inColor: false)
     draw(glass: false, inColor: true)
     // Only the nearest pane shows, so that they need no sorting. One lying flat on a wall wins over it.
@@ -268,7 +289,23 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
     draw(glass: true, inColor: true)
     encoder.setDepthBias(0, slopeScale: 0, clamp: 0)
     clear(to: 1)
+    drawPlainBuildings(at: 1)
     encoder.setFrontFacing(.clockwise)
+  }
+
+  /// How much of its height everything has: the plain buildings rise from the ground as they appear.
+  private func growth(at zoom: Double) -> Double {
+    min((zoom - minimumZoom) / 0.4, 1)
+  }
+
+  /// From `CampusPlainBuildings`' metres to the screen.
+  private func ground(projection: simd_double4x4, zoom: Double) -> simd_float4x4 {
+    let worldSize = 512 * pow(2, zoom)
+    let scale = worldSize / CampusPlainBuildings.metresPerWorld
+    let origin = CampusPlainBuildings.origin * worldSize
+    return simd_float4x4(projection * simd_double4x4(columns: (
+      SIMD4(scale, 0, 0, 0), SIMD4(0, scale, 0, 0), SIMD4(0, 0, growth(at: zoom), 0), SIMD4(origin.x, origin.y, 0, 1)
+    )))
   }
 
   /// Nil for a landmark out of sight. In double precision: the world is 10^8 points wide up close.
@@ -280,8 +317,7 @@ final class CampusLandmarkLayer: MLNCustomStyleLayer {
     let x = (landmark.longitude + 180) / 360 * worldSize
     let y = (0.5 - log((1 + sin(latitude)) / (1 - sin(latitude))) / (4 * .pi)) * worldSize
     let pointsPerMetre = worldSize / (40_075_016.686 * cos(latitude)) * landmark.scale
-    // Rises from the ground as the plain buildings do.
-    let height = landmark.scale * min((zoom - minimumZoom) / 0.4, 1)
+    let height = landmark.scale * growth(at: zoom)
     let angle = landmark.bearing * .pi / 180
     let (c, s) = (cos(angle), sin(angle))
     let transform = projection * simd_double4x4(columns: (
