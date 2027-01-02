@@ -173,7 +173,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
         try await taxiChatUseCase.sendChat(message, type: type)
       } catch {
         logger.error("Failed to send chat: \(error.localizedDescription, privacy: .public)")
-        alertState = AlertState(title: "Error", message: error.localizedDescription)
+        alertState = AlertState(title: String(localized: "Error", bundle: .module), message: error.localizedDescription)
         isAlertPresented = true
       }
     }
@@ -208,7 +208,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
         self.room = room
       } catch {
         logger.error("Failed to commit settlement: \(error.localizedDescription, privacy: .public)")
-        alertState = AlertState(title: "Error", message: error.localizedDescription)
+        alertState = AlertState(title: String(localized: "Error", bundle: .module), message: error.localizedDescription)
         isAlertPresented = true
         return
       }
@@ -274,7 +274,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
         self.room = room
       } catch {
         logger.error("Failed to commit payment: \(error.localizedDescription, privacy: .public)")
-        alertState = AlertState(title: "Error", message: error.localizedDescription)
+        alertState = AlertState(title: String(localized: "Error", bundle: .module), message: error.localizedDescription)
         isAlertPresented = true
       }
     }
@@ -313,7 +313,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
         room = try await taxiRoomRepository.updateArrival(id: room.id, isArrived: isArrived)
       } catch {
         logger.error("Failed to update arrival: \(error.localizedDescription, privacy: .public)")
-        alertState = AlertState(title: "Error", message: error.localizedDescription)
+        alertState = AlertState(title: String(localized: "Error", bundle: .module), message: error.localizedDescription)
         isAlertPresented = true
       }
       if generation == arrivalGeneration {
@@ -335,7 +335,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
         room = try await taxiRoomRepository.updateCarrier(id: room.id, hasCarrier: hasCarrier)
       } catch {
         logger.error("Failed to update carrier: \(error.localizedDescription, privacy: .public)")
-        alertState = AlertState(title: "Error", message: error.localizedDescription)
+        alertState = AlertState(title: String(localized: "Error", bundle: .module), message: error.localizedDescription)
         isAlertPresented = true
       }
       if generation == carrierGeneration {

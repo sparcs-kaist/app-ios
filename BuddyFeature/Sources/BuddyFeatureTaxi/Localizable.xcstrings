@@ -1049,9 +1049,14 @@
             "state" : "translated",
             "value" : "Notice"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알림"
+          }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
     "Okay" : {
       "localizations" : {
