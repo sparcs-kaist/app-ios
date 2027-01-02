@@ -162,6 +162,10 @@ let package = Package(
             .product(name: "MapLibre", package: "maplibre-gl-native-distribution"),
             .product(name: "Nuke", package: "Nuke"),
             .product(name: "NukeUI", package: "Nuke"),
+            .product(
+              name: "FirebaseAnalytics",
+              package: "firebase-ios-sdk"
+            ),
           ],
           resources: [
             // Copied, not processed: the styles name fonts and sprites by path.

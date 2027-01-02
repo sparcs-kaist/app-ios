@@ -9,7 +9,7 @@ import CoreLocation
 import Foundation
 import BuddyDomain
 
-enum CampusTravelMode: CaseIterable, Hashable {
+enum CampusTravelMode: String, CaseIterable {
   case walk
   case olev
 

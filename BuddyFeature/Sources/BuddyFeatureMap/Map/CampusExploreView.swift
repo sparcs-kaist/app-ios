@@ -8,6 +8,7 @@
 import SwiftUI
 import BuddyDomain
 import BuddyFeatureShared
+import Factory
 
 /// The Map tab: the campus map fills the screen, with a search bar and the location button over its
 /// top, category chips under them, a row of place cards along the bottom and a sheet for the place
@@ -55,6 +56,7 @@ struct CampusExploreView: View {
   @Environment(\.openURL) private var openURL
   @AppStorage(CampusMapAppearance.storageKey) private var appearance: CampusMapAppearance = .standard
   @AppStorage(CampusMapStyle.storageKey) private var style: CampusMapStyle = .standard
+  @Injected(\.analyticsService) private var analyticsService: AnalyticsServiceProtocol?
 
   var body: some View {
     GeometryReader { proxy in
@@ -99,6 +101,7 @@ struct CampusExploreView: View {
     .toolbarColorScheme(appearance.colorScheme(in: style), for: .navigationBar)
     .toolbar(.hidden, for: .navigationBar)
     .onChange(of: filter) { _, filter in
+      if let filter { analyticsService?.logEvent(CampusMapViewEvent.filterSelected(filter)) }
       camera = filter.map { .fitting(places(in: $0)) } ?? .campus
     }
     // Another semester or timetable was picked, or this one arrived, with its classes on the map.
@@ -253,6 +256,7 @@ struct CampusExploreView: View {
   }
 
   private func show(_ place: CampusPlace) {
+    if place.id != selectedPlaceID { analyticsService?.logEvent(CampusMapViewEvent.placeOpened(place.category)) }
     closeSearch()
     // One already open may have been dragged out of sight.
     withAnimation {
@@ -290,6 +294,7 @@ struct CampusExploreView: View {
   }
 
   private func showDirections(to place: CampusPlace) {
+    analyticsService?.logEvent(CampusMapViewEvent.directionsOpened)
     itineraryState = .finding
     withAnimation { directions = CampusDirections(destination: .place(place.id)) }
   }
@@ -312,7 +317,10 @@ struct CampusExploreView: View {
       // The user may have asked for something else, or closed the directions, by now.
       guard !Task.isCancelled else { return }
       itineraryState = state
-      if isFirst, let itinerary = state.itinerary { camera = .fitting(viewModel.lines(of: itinerary)) }
+      if isFirst, let itinerary = state.itinerary {
+        analyticsService?.logEvent(CampusMapViewEvent.directionsFound(directions.mode))
+        camera = .fitting(viewModel.lines(of: itinerary))
+      }
       isFirst = false
 
       guard case .olev(let trip) = state.itinerary else { return }
@@ -344,6 +352,7 @@ struct CampusExploreView: View {
     GlassEffectContainer(spacing: 10) {
       HStack(spacing: 10) {
         Button {
+          analyticsService?.logEvent(CampusMapViewEvent.searchOpened)
           withAnimation(.snappy) { isSearching = true }
         } label: {
           HStack(spacing: 8) {
@@ -361,7 +370,10 @@ struct CampusExploreView: View {
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .capsule)
 
-        Button(action: showMyLocation) {
+        Button {
+          analyticsService?.logEvent(CampusMapViewEvent.locationButtonTapped)
+          showMyLocation()
+        } label: {
           Image(systemName: "location.fill")
             .font(.system(size: 17, weight: .medium))
             .frame(width: Self.searchBarHeight, height: Self.searchBarHeight)
@@ -488,7 +500,10 @@ struct CampusExploreView: View {
     ScrollView {
       Group {
         if !searchText.isEmpty {
-          PlaceSearchResults(viewModel: viewModel, query: searchText) { show($0) }
+          PlaceSearchResults(viewModel: viewModel, query: searchText) { place in
+            analyticsService?.logEvent(CampusMapViewEvent.searchResultOpened)
+            show(place)
+          }
         } else if !viewModel.pinnedPlaces.isEmpty {
           VStack(alignment: .leading, spacing: 12) {
             MapSectionHeader(title: String(localized: "Pinned", bundle: .module))

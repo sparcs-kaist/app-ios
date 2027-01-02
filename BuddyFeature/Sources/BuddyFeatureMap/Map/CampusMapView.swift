@@ -7,6 +7,7 @@
 
 import SwiftUI
 import BuddyDomain
+import FirebaseAnalytics
 import TimetableUI
 
 public struct CampusMapView: View {
@@ -78,6 +79,7 @@ public struct CampusMapView: View {
       guard phase == .active else { return }
       Task { await viewModel.refreshIfNeeded() }
     }
+    .analyticsScreen(name: "Campus Map", class: String(describing: Self.self))
   }
 }
 

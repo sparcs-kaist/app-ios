@@ -8,6 +8,7 @@
 import SwiftUI
 import BuddyDomain
 import Factory
+import FirebaseAnalytics
 
 /// Chooses how the campus map is drawn, showing the map itself in each style, and whether it is
 /// light or dark.
@@ -63,6 +64,7 @@ public struct CampusMapStyleSettingsView: View {
       // Without the tiles the styles can still be chosen by name.
       tiles = try? await campusMapRepository?.fetchTiles()
     }
+    .analyticsScreen(name: "Map Style", class: String(describing: Self.self))
   }
 
   private func option(_ style: CampusMapStyle) -> some View {

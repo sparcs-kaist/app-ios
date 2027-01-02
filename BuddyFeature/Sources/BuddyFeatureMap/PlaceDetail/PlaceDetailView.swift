@@ -9,6 +9,7 @@ import SwiftUI
 import UIKit
 import BuddyDomain
 import BuddyFeatureShared
+import Factory
 
 struct PlaceDetailView: View {
   let place: CampusPlace
@@ -22,6 +23,7 @@ struct PlaceDetailView: View {
   @State private var openedWebsite: URL?
   /// The way there on foot, once found.
   @State private var walk: CampusRoute?
+  @Injected(\.analyticsService) private var analyticsService: AnalyticsServiceProtocol?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 24) {
@@ -134,16 +136,23 @@ struct PlaceDetailView: View {
           title: String(localized: "Call", bundle: .module), systemImage: "phone.fill",
           isAvailable: place.phoneURL != nil
         ) {
-          if let url = place.phoneURL { openURL(url) }
+          guard let url = place.phoneURL else { return }
+          analyticsService?.logEvent(CampusMapViewEvent.phoneTapped)
+          openURL(url)
         }
         contactButton(
           title: String(localized: "Website", bundle: .module), systemImage: "safari.fill",
           isAvailable: place.website != nil
         ) {
-          openedWebsite = place.website
+          if let website = place.website { open(website) }
         }
       }
     }
+  }
+
+  private func open(_ website: URL) {
+    analyticsService?.logEvent(CampusMapViewEvent.websiteOpened)
+    openedWebsite = website
   }
 
   private func contactButton(
@@ -393,7 +402,10 @@ struct PlaceDetailView: View {
       PlaceDetailSection(title: String(localized: "Details", bundle: .module)) {
         DividedRows {
           if let phoneNumber = place.phoneNumber, let url = place.phoneURL {
-            Link(destination: url) {
+            Button {
+              analyticsService?.logEvent(CampusMapViewEvent.phoneTapped)
+              openURL(url)
+            } label: {
               detailRow(title: String(localized: "Phone", bundle: .module), value: phoneNumber, systemImage: "phone.fill")
             }
             .contextMenu { copyButton(phoneNumber) }
@@ -401,7 +413,7 @@ struct PlaceDetailView: View {
 
           if let website = place.website, let text = place.websiteText {
             Button {
-              openedWebsite = website
+              open(website)
             } label: {
               detailRow(title: String(localized: "Website", bundle: .module), value: text, systemImage: "safari.fill")
             }
