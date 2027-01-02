@@ -112,7 +112,76 @@ struct TaxiChatViewModelTests {
     #expect(useCase.fetchOlderChatsCallCount == 3)
   }
 
+  @Test("An account sent before the chats shown is looked for, and not offered to be sent again meanwhile")
+  func accountInOlderChats() async {
+    let viewModel = await makeSettledViewModel()
+    defer { tearDown() }
+    let latest = chat(roomID: viewModel.room.id)
+    let account = chat(roomID: viewModel.room.id, type: .account, authorID: TaxiUser.mock.oid)
+
+    var wasOffered = false
+    useCase.olderChatsResults = [.success(true), .success(true)]
+    useCase.onFetchOlderChats = { [useCase] in
+      wasOffered = wasOffered || viewModel.isSendBankAccountAvailable
+      if useCase.fetchOlderChatsCallCount == 2 {
+        useCase.deliver([account, latest])
+        _ = await eventually { viewModel.account != nil }
+      }
+    }
+    useCase.deliver([latest])
+
+    #expect(await eventually { viewModel.account == account.content })
+    #expect(!wasOffered)
+    #expect(!viewModel.isSendBankAccountAvailable)
+    #expect(useCase.fetchOlderChatsCallCount == 2)
+  }
+
+  @Test("An account isn't looked for before the settlement it goes with")
+  func accountNeverSent() async {
+    let viewModel = await makeSettledViewModel()
+    defer { tearDown() }
+
+    useCase.olderChatsResults = [.success(true)]
+    useCase.deliver([chat(roomID: viewModel.room.id, type: .settlement, authorID: TaxiUser.mock.oid)])
+
+    #expect(await eventually { viewModel.isSendBankAccountAvailable })
+    #expect(viewModel.account == nil)
+    #expect(!viewModel.isAccountUnknown)
+    #expect(useCase.fetchOlderChatsCallCount == 0)
+  }
+
+  @Test("An account that can't be looked for stays unknown until older chats are asked for again")
+  func accountSearchFails() async {
+    let viewModel = await makeSettledViewModel()
+    defer { tearDown() }
+
+    useCase.olderChatsResults = [.failure(NetworkError.timeout), .success(true), .success(false)]
+    useCase.deliver([chat(roomID: viewModel.room.id)])
+    #expect(await eventually { viewModel.hasOlderChatsFailed })
+    #expect(viewModel.isAccountUnknown)
+    #expect(!viewModel.isSendBankAccountAvailable)
+
+    // Another chat arriving doesn't ask again by itself.
+    useCase.deliver([chat(roomID: viewModel.room.id), chat(roomID: viewModel.room.id)])
+    #expect(await !eventually(within: .milliseconds(200)) { useCase.fetchOlderChatsCallCount > 1 })
+
+    await viewModel.retryOlderChats()
+    #expect(useCase.fetchOlderChatsCallCount == 3)
+    #expect(!viewModel.isAccountUnknown)
+    #expect(viewModel.isSendBankAccountAvailable)
+  }
+
   // MARK: - Helpers
+
+  /// The chat of a ride whose money the signed-in user has asked for.
+  private func makeSettledViewModel() async -> TaxiChatViewModel {
+    let user = TaxiUser.mock
+    let users = MockUserUseCase()
+    users.taxiUser = user
+    let rides = MockTaxiRoomRepository()
+    rides.room = settledRoom(requestedBy: user)
+    return await makeViewModel(users: users, rides: rides)
+  }
 
   private func settledRoom(requestedBy user: TaxiUser) -> TaxiRoom {
     let room = TaxiRoom.mock

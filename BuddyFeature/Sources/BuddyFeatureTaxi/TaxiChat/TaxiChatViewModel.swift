@@ -45,8 +45,12 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
   private(set) var isLoadingOlderChats = false
   private(set) var hasOlderChatsFailed = false
   /// Whether there may be chats before those shown, until the server has none left.
-  @ObservationIgnored private var hasOlderChats = true
+  private var hasOlderChats = true
   private var accountChats: [TaxiChat] = []
+  /// Who asked for the money, in the chats loaded so far.
+  private var settlementAuthorIDs: Set<String> = []
+  /// Whether you asked for the money just now, so no account can have been sent before.
+  private var hasJustRequestedSettlement = false
 
   var room: TaxiRoom
   @ObservationIgnored private var observationTasks: [Task<Void, Never>] = []
@@ -115,8 +119,10 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
         let filtered = chats.filter { $0.roomID == self.room.id }
         self.renderItems = self.renderItemBuilder.build(chats: filtered, myUserID: self.taxiUser?.oid)
         self.accountChats = filtered.filter { $0.type == .account }
+        self.settlementAuthorIDs = Set(filtered.filter { $0.type == .settlement }.compactMap(\.authorID))
         // Chats in another of your rides say nothing about whether this one's have arrived.
         if chats.isEmpty || !filtered.isEmpty { self.state = .loaded }
+        self.findAccount()
       }
     })
 
@@ -125,6 +131,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
         guard let self else { return }
         self.room = updatedRoom
         self.syncOwnStatus()
+        self.findAccount()
       }
     })
   }
@@ -140,7 +147,10 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
     isLoadingOlderChats = true
     defer { isLoadingOlderChats = false }
     do {
-      hasOlderChats = try await taxiChatUseCase.fetchOlderChats()
+      // On until the account turns up, if it may be further back.
+      repeat {
+        hasOlderChats = try await taxiChatUseCase.fetchOlderChats()
+      } while isAccountUnknown
     } catch {
       hasOlderChatsFailed = true
     }
@@ -209,6 +219,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
           id: self.room.id,
           settlementAmount: settlementAmount
         )
+        hasJustRequestedSettlement = true
         self.room = room
       } catch {
         logger.error("Failed to commit settlement: \(error.localizedDescription, privacy: .public)")
@@ -228,7 +239,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
 
   /// Once you have asked for the money, until your account is in the chat.
   var isSendBankAccountAvailable: Bool {
-    guard (room.settlementTotal ?? 0) > 0,
+    guard (room.settlementTotal ?? 0) > 0, !isAccountUnknown,
           let me = currentParticipant, me.isSettlement == .requestedSettlement else { return false }
     return !accountChats.contains { $0.authorID == me.id }
   }
@@ -362,11 +373,26 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
   }
 
   var account: String? {
-    guard let paidParticiapnt = room.participants.first(where: { $0.isSettlement == .requestedSettlement }) else {
-      return nil
-    }
+    guard let payer else { return nil }
+    return accountChats.last(where: { $0.authorID == payer.id })?.content
+  }
 
-    return accountChats.last(where: { $0.authorID == paidParticiapnt.id })?.content
+  /// A chat opens at its latest messages, so the account may be further back. It is sent after the
+  /// settlement it goes with, so once that is loaded there is nothing more to look for.
+  var isAccountUnknown: Bool {
+    guard let payer, hasOlderChats, !hasJustRequestedSettlement else { return false }
+    return account == nil && !settlementAuthorIDs.contains(payer.id)
+  }
+
+  /// Loads older chats until the account turns up, if it may be among them.
+  private func findAccount() {
+    guard isAccountUnknown else { return }
+    Task { [weak self] in await self?.loadOlderChats() }
+  }
+
+  /// Whoever paid for the taxi and asked for the money.
+  private var payer: TaxiParticipant? {
+    room.participants.first { $0.isSettlement == .requestedSettlement }
   }
 
   func sendImage(_ image: UIImage) async throws {

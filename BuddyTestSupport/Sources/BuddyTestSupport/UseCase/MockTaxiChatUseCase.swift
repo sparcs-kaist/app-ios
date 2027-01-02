@@ -38,9 +38,12 @@ public final class MockTaxiChatUseCase: TaxiChatUseCaseProtocol, @unchecked Send
   /// What each `fetchOlderChats` returns in turn, or throws; false once there are none left.
   public var olderChatsResults: [Result<Bool, Error>] = []
   public var fetchOlderChatsCallCount = 0
+  /// Called by `fetchOlderChats` before it returns, such as to deliver the older chats.
+  public var onFetchOlderChats: (() async -> Void)?
 
   public func fetchOlderChats() async throws -> Bool {
     fetchOlderChatsCallCount += 1
+    await onFetchOlderChats?()
     return olderChatsResults.isEmpty ? false : try olderChatsResults.removeFirst().get()
   }
   public func sendChat(_ content: String?, type: TaxiChat.ChatType) async throws {

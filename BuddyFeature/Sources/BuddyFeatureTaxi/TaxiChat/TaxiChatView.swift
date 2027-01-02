@@ -181,7 +181,9 @@ public struct TaxiChatView: View {
         Button(String(localized: "Cancel", bundle: .module), role: .cancel) { }
       },
       message: {
-        if viewModel.account == nil {
+        if viewModel.isAccountUnknown {
+          Text("The bank account may be in older messages that haven't loaded yet. Try again once they have, or tap Already Sent if you've completed the transfer.", bundle: .module)
+        } else if viewModel.account == nil {
           Text("There's no bank account in this chat. Ask whoever paid where to send the money, and tap Already Sent once you've completed the transfer.", bundle: .module)
         } else {
           Text("Select the app to send your payment. Tap Already Sent once you've completed the transfer.", bundle: .module)

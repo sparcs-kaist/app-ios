@@ -1687,6 +1687,22 @@
         }
       }
     },
+    "The bank account may be in older messages that haven't loaded yet. Try again once they have, or tap Already Sent if you've completed the transfer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bank account may be in older messages that haven't loaded yet. Try again once they have, or tap Already Sent if you've completed the transfer."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계좌 번호가 아직 불러오지 않은 이전 메시지에 있을 수 있습니다. 메시지를 불러온 후 다시 시도하거나, 이미 송금했다면 ‘이미 송금함’을 탭해 주세요."
+          }
+        }
+      }
+    },
     "The others won't see where to send the money. Add your bank account in Settings, under Taxi, first." : {
       "localizations" : {
         "en" : {

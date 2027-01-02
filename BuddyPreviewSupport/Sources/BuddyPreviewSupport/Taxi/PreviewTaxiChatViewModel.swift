@@ -33,6 +33,7 @@ public final class PreviewTaxiChatViewModel: TaxiChatViewModelProtocol {
   public var hasCarrier: Bool = true
   public var arrivedCount: Int = 1
   public var account: String? = TaxiUser.mock.account
+  public var isAccountUnknown: Bool = false
   public var isLoadingOlderChats: Bool = false
   public var hasOlderChatsFailed: Bool = false
   

@@ -33,6 +33,8 @@ public protocol TaxiChatViewModelProtocol: Observable {
   var hasCarrier: Bool { get set }
   var arrivedCount: Int { get }
   var account: String? { get }
+  /// Whether the bank account to pay into may be in older chats that haven't been loaded.
+  var isAccountUnknown: Bool { get }
   var isLoadingOlderChats: Bool { get }
   /// Whether the last request for older chats failed; they're then loaded only when asked again.
   var hasOlderChatsFailed: Bool { get }
