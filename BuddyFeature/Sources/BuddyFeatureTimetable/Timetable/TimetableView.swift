@@ -568,6 +568,7 @@ public struct TimetableView: View {
   private var lectureListCard: some View {
     LectureList(
       lectures: viewModel.timetable?.lectures,
+      isLoading: viewModel.loadError == nil,
       activities: viewModel.timetable?.activities,
       selectedLecture: { selectedLecture in
         showLectureDetail(selectedLecture)
