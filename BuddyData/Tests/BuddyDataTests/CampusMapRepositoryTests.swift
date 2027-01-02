@@ -267,6 +267,27 @@ struct CampusMapRepositoryTests {
     #expect(try await stub.repository.fetchPlaces().first?.category == category)
   }
 
+  /// One without a position, one without an ID, one that is no place at all.
+  @Test func skipsOnlyThePlacesItCantRead() async throws {
+    let stub = try MapAPIStub(files: [:])
+    let bad = #"""
+      {"type":"Feature","geometry":null,"properties":{"id":"x","name_ko":"가","category":"CAFE","priority":3}},
+      {"type":"Feature","geometry":{"type":"Point","coordinates":[127.3593,36.3737]},"properties":{"name_ko":"나","category":"CAFE","priority":3}},
+      null
+      """#
+    stub.respond { _ in (200, #"""
+      {"type":"FeatureCollection","features":[\#(bad),
+        {"type":"Feature","geometry":{"type":"Point","coordinates":[127.3593,36.3737]},"properties":
+          {"id":"a","name_ko":"장소","category":"CAFE","priority":3}}
+      ]}
+      """#) }
+    #expect(try await stub.repository.fetchPlaces().map(\.id) == ["a"])
+
+    // Nothing but those is no campus: the places seen last are better.
+    stub.respond { _ in (200, #"{"type":"FeatureCollection","features":[\#(bad)]}"#) }
+    #expect(try await stub.repository.fetchPlaces().map(\.id) == ["a"])
+  }
+
   @Test func usesTheSavedPlacesOffline() async throws {
     let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles"])
     let manifest = stub.manifest

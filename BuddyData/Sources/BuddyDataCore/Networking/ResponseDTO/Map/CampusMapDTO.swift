@@ -7,6 +7,9 @@
 
 import Foundation
 import BuddyDomain
+import os
+
+private let logger = Logger(subsystem: "org.sparcs.soap", category: "CampusMap")
 
 /// Names and notes come in both languages; the domain keeps the one the user reads.
 private var prefersKorean: Bool {
@@ -138,7 +141,35 @@ struct CampusPlacesDTO: Decodable {
     let properties: Properties
   }
 
+  /// A feature, or nil where it can't be read: one bad entry is no reason to lose the other places.
+  private struct ReadableFeature: Decodable {
+    let feature: Feature?
+
+    init(from decoder: any Decoder) {
+      do {
+        feature = try Feature(from: decoder)
+      } catch {
+        logger.error("Skipped a place: \(String(describing: error), privacy: .public)")
+        feature = nil
+      }
+    }
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case features
+  }
+
   let features: [Feature]
+
+  init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    let entries = try container.decode([ReadableFeature].self, forKey: .features)
+    features = entries.compactMap(\.feature)
+    // Not a bad entry, but another format: better the places seen last than none at all.
+    guard entries.isEmpty || !features.isEmpty else {
+      throw DecodingError.dataCorruptedError(forKey: .features, in: container, debugDescription: "No readable place")
+    }
+  }
 
   func toModel() -> [CampusPlace] {
     let codes = features.reduce(into: [String: String]()) { $0[$1.properties.id] = $1.properties.code }
