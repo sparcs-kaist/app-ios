@@ -12,17 +12,23 @@ public struct CampusPlaceDetails: Hashable, Sendable {
   public let keywords: [String]
   public let openingHours: OpeningHours?
   public let hoursNote: String?
+  public let phoneNumber: String?
+  public let website: URL?
   public let menu: RestaurantMenu?
 
   public init(
     keywords: [String] = [],
     openingHours: OpeningHours? = nil,
     hoursNote: String? = nil,
+    phoneNumber: String? = nil,
+    website: URL? = nil,
     menu: RestaurantMenu? = nil
   ) {
     self.keywords = keywords
     self.openingHours = openingHours
     self.hoursNote = hoursNote
+    self.phoneNumber = phoneNumber
+    self.website = website
     self.menu = menu
   }
 }
@@ -36,7 +42,7 @@ public extension CampusPlace {
       buildingID: buildingID, buildingCode: buildingCode, cafeteriaID: cafeteriaID, priority: priority,
       keywords: details.keywords, ratingDistribution: ratingDistribution, summary: summary,
       openingHours: details.openingHours, hoursNote: details.hoursNote,
-      phoneNumber: phoneNumber, floor: floor
+      phoneNumber: details.phoneNumber ?? phoneNumber, website: details.website ?? website, floor: floor
     )
   }
 }

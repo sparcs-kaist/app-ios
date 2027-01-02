@@ -10,7 +10,7 @@ import Foundation
 /// A point of interest on the KAIST campus map: a building, a facility inside one, or an OLEV stop.
 ///
 /// Shaped after `LocationDetailResponse` in sparcsapp-back (`/v1/locations/{id}`), with the
-/// presentation fields the map needs (summary, phone) that the backend keeps in `notes`.
+/// presentation fields the map needs (summary, phone, website) that the backend keeps in `notes`.
 public struct CampusPlace: Identifiable, Hashable, Sendable {
   public let id: String
   /// Campus map code such as `E11` or `N11`. Facilities inside a building have none.
@@ -39,6 +39,7 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
   public let openingHours: OpeningHours?
   public let hoursNote: String?
   public let phoneNumber: String?
+  public let website: URL?
   public let floor: String?
 
   public init(
@@ -61,6 +62,7 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
     openingHours: OpeningHours? = nil,
     hoursNote: String? = nil,
     phoneNumber: String? = nil,
+    website: URL? = nil,
     floor: String? = nil
   ) {
     self.id = id
@@ -83,6 +85,7 @@ public struct CampusPlace: Identifiable, Hashable, Sendable {
     self.openingHours = openingHours
     self.hoursNote = hoursNote
     self.phoneNumber = phoneNumber
+    self.website = website
     self.floor = floor
   }
 }

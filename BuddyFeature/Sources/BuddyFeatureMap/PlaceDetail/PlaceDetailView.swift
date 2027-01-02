@@ -8,6 +8,7 @@
 import SwiftUI
 import UIKit
 import BuddyDomain
+import BuddyFeatureShared
 
 struct PlaceDetailView: View {
   let place: CampusPlace
@@ -16,7 +17,9 @@ struct PlaceDetailView: View {
   var onSelectPlace: ((CampusPlace) -> Void)?
   var onDirections: (() -> Void)?
 
+  @Environment(\.openURL) private var openURL
   @State private var showsAllHours = false
+  @State private var openedWebsite: URL?
   /// The way there on foot, once found.
   @State private var walk: CampusRoute?
 
@@ -71,6 +74,7 @@ struct PlaceDetailView: View {
     .task(id: place.id) {
       if place.category.acceptsReviews { await viewModel.loadReviews(for: place, sort: nil) }
     }
+    .safariSheet(url: $openedWebsite)
   }
 
   private struct WalkRequest: Equatable {
@@ -111,26 +115,36 @@ struct PlaceDetailView: View {
       }
       .buttonStyle(PlaceActionButtonStyle(isProminent: true))
 
-      if let url = place.phoneURL {
-        Link(destination: url) {
-          actionLabel(title: String(localized: "Call", bundle: .module), systemImage: "phone.fill")
+      // There from the start, greyed out until the place turns out to have them: coming in as the
+      // sheet opens, they would squeeze Directions every time.
+      if place.category.hasContacts || place.phoneURL != nil || place.website != nil {
+        contactButton(
+          title: String(localized: "Call", bundle: .module), systemImage: "phone.fill",
+          isAvailable: place.phoneURL != nil
+        ) {
+          if let url = place.phoneURL { openURL(url) }
         }
-        .buttonStyle(PlaceActionButtonStyle())
+        contactButton(
+          title: String(localized: "Website", bundle: .module), systemImage: "safari.fill",
+          isAvailable: place.website != nil
+        ) {
+          openedWebsite = place.website
+        }
       }
-
-      Button {
-        withAnimation(.snappy) { viewModel.togglePin(place) }
-      } label: {
-        actionLabel(
-          title: viewModel.isPinned(place)
-            ? String(localized: "Unpin", bundle: .module)
-            : String(localized: "Pin", bundle: .module),
-          systemImage: viewModel.isPinned(place) ? "pin.fill" : "pin"
-        )
-      }
-      .buttonStyle(PlaceActionButtonStyle())
-      .sensoryFeedback(.selection, trigger: viewModel.isPinned(place))
     }
+  }
+
+  private func contactButton(
+    title: String, systemImage: String, isAvailable: Bool, action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      actionLabel(title: title, systemImage: systemImage)
+        .opacity(isAvailable ? 1 : 0.3)
+        .grayscale(isAvailable ? 0 : 1)
+        .animation(.smooth(duration: 0.2), value: isAvailable)
+    }
+    .buttonStyle(PlaceActionButtonStyle())
+    .disabled(!isAvailable)
   }
 
   private func actionLabel(title: String, systemImage: String) -> some View {
@@ -365,44 +379,80 @@ struct PlaceDetailView: View {
   @ViewBuilder
   private var details: some View {
     let building = viewModel.building(of: place)
-    if building != nil || place.phoneNumber != nil {
+    if building != nil || place.phoneURL != nil || place.website != nil {
       PlaceDetailSection(title: String(localized: "Details", bundle: .module)) {
         DividedRows {
-          if let building {
-            detailRow(title: String(localized: "Located In", bundle: .module)) {
-              Button {
-                onSelectPlace?(building)
-              } label: {
-                Text(verbatim: [building.displayName, building.code.map { "(\($0))" }].compactMap { $0 }.joined(separator: " "))
-              }
-              .disabled(onSelectPlace == nil)
+          if let phoneNumber = place.phoneNumber, let url = place.phoneURL {
+            Link(destination: url) {
+              detailRow(title: String(localized: "Phone", bundle: .module), value: phoneNumber, systemImage: "phone.fill")
             }
+            .contextMenu { copyButton(phoneNumber) }
           }
 
-          if let phoneNumber = place.phoneNumber {
-            detailRow(title: String(localized: "Phone", bundle: .module)) {
-              if let url = place.phoneURL {
-                Link(phoneNumber, destination: url)
-              } else {
-                Text(phoneNumber)
-              }
+          if let website = place.website, let text = place.websiteText {
+            Button {
+              openedWebsite = website
+            } label: {
+              detailRow(title: String(localized: "Website", bundle: .module), value: text, systemImage: "safari.fill")
             }
+            .contextMenu { copyButton(website.absoluteString) }
+          }
+
+          if let building {
+            Button {
+              onSelectPlace?(building)
+            } label: {
+              detailRow(
+                title: String(localized: "Located In", bundle: .module),
+                value: [building.displayName, building.code.map { "(\($0))" }].compactMap { $0 }.joined(separator: " "),
+                systemImage: "building.2.fill"
+              )
+            }
+            .disabled(onSelectPlace == nil)
           }
         }
+        .buttonStyle(.plain)
       }
     }
   }
 
-  private func detailRow<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
-    LabeledContent {
-      content()
-        .multilineTextAlignment(.trailing)
+  private func copyButton(_ text: String) -> some View {
+    Button {
+      UIPasteboard.general.string = text
     } label: {
-      Text(title)
-        .foregroundStyle(.secondary)
+      Label(String(localized: "Copy", bundle: .module), systemImage: "doc.on.doc")
     }
-    .font(.subheadline)
-    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  /// What it is over its value, with the whole row to tap.
+  private func detailRow(title: String, value: String, systemImage: String) -> some View {
+    HStack(spacing: 12) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+        Text(value)
+          .font(.body)
+          .foregroundStyle(.indigo)
+          .multilineTextAlignment(.leading)
+      }
+      Spacer(minLength: 0)
+      Image(systemName: systemImage)
+        .foregroundStyle(.indigo)
+        .accessibilityHidden(true)
+    }
+    .contentShape(.rect)
+    .accessibilityElement(children: .combine)
+  }
+}
+
+private extension CampusPlaceCategory {
+  /// Whether such a place may have a phone number or a website. Stops, gates and car parks have neither.
+  var hasContacts: Bool {
+    switch self {
+    case .olevStop, .gate, .parking, .smokingArea: false
+    default: true
+    }
   }
 }
 

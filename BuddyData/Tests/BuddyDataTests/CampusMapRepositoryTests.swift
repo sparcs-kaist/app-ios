@@ -354,6 +354,25 @@ struct CampusMapRepositoryTests {
     #expect(details.menu?.sections.flatMap(\.items).map(\.price) == [3000, 2000])
   }
 
+  @Test func readsPhoneAndWebsite() async throws {
+    let stub = try MapAPIStub(files: [:])
+    func details(_ notes: String) async throws -> CampusPlaceDetails {
+      stub.respond { _ in (200, #"{"id":"a","keywords":null,"hours":null,"menu":null,"notes":\#(notes)}"#) }
+      return try await stub.repository.fetchPlaceDetails(id: "a")
+    }
+
+    let both = try await details(#"{"phone":"042-350-2221","website":"https://library.kaist.ac.kr/","description":{"ko":"책"}}"#)
+    #expect(both.phoneNumber == "042-350-2221")
+    #expect(both.website?.absoluteString == "https://library.kaist.ac.kr/")
+
+    let none = try await details("null")
+    #expect(none.phoneNumber == nil && none.website == nil)
+    #expect(try await details(#"{"website":"tel:0423502221"}"#).website == nil)
+
+    let place = CampusPlace(id: "a", name: "A", nameKo: "가", category: .library, latitude: 0, longitude: 0)
+    #expect(place.adding(both).phoneNumber == "042-350-2221" && place.adding(both).website == both.website)
+  }
+
   @Test func readsSpecialDays() async throws {
     let stub = try MapAPIStub(files: [:])
     stub.respond { _ in (200, #"""

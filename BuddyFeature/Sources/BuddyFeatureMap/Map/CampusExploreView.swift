@@ -488,7 +488,7 @@ private struct CampusPlaceSheet: View {
   let onClose: () -> Void
 
   static let cardFraction: CGFloat = 0.42
-  private static let closeButtonSize: CGFloat = 44
+  private static let headerButtonSize: CGFloat = 44
 
   @State private var selectedDetent: PresentationDetent = .fraction(Self.cardFraction)
   @State private var hasScrolledDetails = false
@@ -511,7 +511,7 @@ private struct CampusPlaceSheet: View {
         .padding(.bottom, 16)
       }
       .scrollDisabled(selectedDetent != .large)
-      .scrollEdgeEffectStyle(.hard, for: .top)
+      .scrollEdgeEffectStyle(.soft, for: .top)
       .scrollEdgeEffectHidden(selectedDetent != .large || !hasScrolledDetails, for: .top)
       .scrollEdgeEffectStyle(.soft, for: .bottom)
       .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -543,28 +543,46 @@ private struct CampusPlaceSheet: View {
   private var header: some View {
     HStack(spacing: 12) {
       Button(role: .close, action: onClose) {
-        Image(systemName: "xmark")
-          .font(.system(size: 17, weight: .semibold))
-          .foregroundStyle(.primary)
-          .frame(width: Self.closeButtonSize, height: Self.closeButtonSize)
-          .glassEffect(.regular.interactive(), in: .circle)
+        headerIcon("xmark")
       }
-      .buttonStyle(.plain)
       .accessibilityLabel(Text("Close", bundle: .module))
 
       PlaceSheetTitle(title: place.displayName, subtitle: place.subtitle, floor: place.displayFloor)
         .id(place.id)
 
-      // As wide as the button, so that the title sits in the middle of the sheet.
-      Color.clear
-        .frame(width: Self.closeButtonSize, height: 0)
+      Button {
+        withAnimation(.snappy) { viewModel.togglePin(place) }
+      } label: {
+        headerIcon(isPinned ? "pin.fill" : "pin", fill: isPinned ? .indigo : nil)
+          .contentTransition(.symbolEffect(.replace))
+      }
+      .accessibilityLabel(isPinned ? Text("Unpin", bundle: .module) : Text("Pin", bundle: .module))
+      .sensoryFeedback(trigger: PinState(placeID: place.id, isPinned: isPinned)) { old, new in
+        // Not for moving on to another place.
+        old.placeID == new.placeID ? .selection : nil
+      }
     }
+    .buttonStyle(.plain)
     .padding(.horizontal)
     // Clear of the grabber, which is right above the title.
     .padding(.top, 20)
     .padding(.bottom, 12)
   }
 
+  private var isPinned: Bool { viewModel.isPinned(place) }
+
+  private struct PinState: Equatable {
+    let placeID: String
+    let isPinned: Bool
+  }
+
+  private func headerIcon(_ systemImage: String, fill: Color? = nil) -> some View {
+    Image(systemName: systemImage)
+      .font(.system(size: 17, weight: .semibold))
+      .foregroundStyle(fill == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.white))
+      .frame(width: Self.headerButtonSize, height: Self.headerButtonSize)
+      .glassEffect(.regular.tint(fill).interactive(), in: .circle)
+  }
 }
 
 private extension View {

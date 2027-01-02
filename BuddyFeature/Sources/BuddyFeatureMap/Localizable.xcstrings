@@ -623,6 +623,16 @@
         }
       }
     },
+    "Copy" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "복사"
+          }
+        }
+      }
+    },
     "Copy Location" : {
       "localizations" : {
         "ko" : {
@@ -1755,6 +1765,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "도보 %@"
+          }
+        }
+      }
+    },
+    "Website" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "웹사이트"
           }
         }
       }

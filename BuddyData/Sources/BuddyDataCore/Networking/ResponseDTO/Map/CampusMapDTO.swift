@@ -235,9 +235,15 @@ struct CampusPlaceDetailsDTO: Decodable {
     }
   }
 
+  struct Notes: Decodable {
+    let phone: String?
+    let website: String?
+  }
+
   let id: String
   let keywords: String?
   let hours: Hours?
+  let notes: Notes?
   let menu: [MenuItem]?
 
   func toModel() -> CampusPlaceDetails {
@@ -245,8 +251,17 @@ struct CampusPlaceDetailsDTO: Decodable {
       keywords: splitKeywords(keywords),
       openingHours: hours.flatMap(openingHours),
       hoursNote: hours?.note.flatMap(localized),
+      phoneNumber: notes?.phone,
+      website: website,
       menu: restaurantMenu
     )
+  }
+
+  /// Only a web page: a tap on it opens whatever the address says.
+  private var website: URL? {
+    guard let url = notes?.website.flatMap({ URL(string: $0) }),
+      ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { return nil }
+    return url
   }
 
   /// Nil when only a note is known, which must not read as closed all week. The server sends every

@@ -75,6 +75,12 @@ extension CampusPlace {
     return URL(string: "tel:\(number)")
   }
 
+  /// The website as people say it, "library.kaist.ac.kr", however long the address is.
+  var websiteText: String? {
+    guard let host = website?.host() else { return nil }
+    return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+  }
+
   var issueReportURL: URL? {
     var components = URLComponents()
     components.scheme = "mailto"
