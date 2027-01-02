@@ -39,8 +39,15 @@ struct NotificationsView: View {
             }
           }
           ToolbarItem(placement: .primaryAction) {
-            Button(String(localized: "Mark All as Read", bundle: .module), systemImage: "checkmark.circle") {
+            Button {
               Task { await viewModel.markAllRead() }
+            } label: {
+              // Not a `Label`: the toolbar shows only its icon, even with `.titleAndIcon`.
+              HStack(spacing: 4) {
+                Image(systemName: "checkmark")
+                  .accessibilityHidden(true)
+                Text("Read All", bundle: .module)
+              }
             }
             .disabled(!viewModel.hasUnread)
           }

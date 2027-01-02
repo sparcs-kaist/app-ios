@@ -420,22 +420,6 @@
         }
       }
     },
-    "Mark All as Read" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mark All as Read"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모두 읽음으로 표시"
-          }
-        }
-      }
-    },
     "Mark as Read" : {
       "localizations" : {
         "en" : {
@@ -608,6 +592,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "게시글"
+          }
+        }
+      }
+    },
+    "Read All" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read All"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "읽음으로 표시"
           }
         }
       }
