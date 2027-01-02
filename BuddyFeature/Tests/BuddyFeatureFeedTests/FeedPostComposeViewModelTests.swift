@@ -54,6 +54,20 @@ struct FeedPostComposeViewModelTests {
     #expect(!viewModel.isLoadingImages)
   }
 
+  @Test("Only something written or picked counts as a draft")
+  func draft() {
+    defer { tearDown() }
+    let viewModel = FeedPostComposeViewModel { _ in nil }
+    #expect(!viewModel.hasDraft)
+    viewModel.text = " \n"
+    #expect(!viewModel.hasDraft)
+    viewModel.text = "Hello"
+    #expect(viewModel.hasDraft)
+    viewModel.text = ""
+    viewModel.selectedItems = [first]
+    #expect(viewModel.hasDraft)
+  }
+
   private func tearDown() {
     tearDownFeedTestDependencies()
     Container.shared.userUseCase.reset()

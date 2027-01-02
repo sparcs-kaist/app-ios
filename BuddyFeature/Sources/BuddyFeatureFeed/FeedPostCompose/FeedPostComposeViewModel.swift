@@ -27,6 +27,8 @@ protocol FeedPostComposeViewModelProtocol: Observable {
   var isUploading: Bool { get }
   /// Whether photos that were picked are still being loaded, and would be missing from a post.
   var isLoadingImages: Bool { get }
+  /// Whether anything has been written or picked that closing would lose.
+  var hasDraft: Bool { get }
 
   func fetchFeedUser() async
   func writePost() async throws
@@ -68,6 +70,10 @@ class FeedPostComposeViewModel: FeedPostComposeViewModelProtocol {
   var isAlertPresented: Bool = false
   var isUploading: Bool = false
   private(set) var isLoadingImages: Bool = false
+
+  var hasDraft: Bool {
+    !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !selectedItems.isEmpty
+  }
 
   @ObservationIgnored private var imageLoading: Task<Void, Never>?
   @ObservationIgnored private var isRemovingFailedItems = false

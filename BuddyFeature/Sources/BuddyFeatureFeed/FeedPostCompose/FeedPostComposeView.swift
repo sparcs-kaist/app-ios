@@ -18,6 +18,7 @@ struct FeedPostComposeView: View {
   @Environment(\.openURL) private var openURL
 
   @State private var showPhotosPicker: Bool = false
+  @State private var showDiscardConfirmation: Bool = false
 
   @FocusState private var isFocused: Bool
 
@@ -71,7 +72,20 @@ struct FeedPostComposeView: View {
         // their roles when the bar moves to the side on iPhone Duo.
         ToolbarItem(placement: .cancellationAction) {
           Button(String(localized: "Close", bundle: .module), systemImage: "xmark") {
-            dismiss()
+            if viewModel.hasDraft {
+              showDiscardConfirmation = true
+            } else {
+              dismiss()
+            }
+          }
+          .confirmationDialog(
+            String(localized: "Are you sure you want to discard this post?", bundle: .module),
+            isPresented: $showDiscardConfirmation,
+            titleVisibility: .visible
+          ) {
+            Button(String(localized: "Discard Post", bundle: .module), role: .destructive) {
+              dismiss()
+            }
           }
           .disabled(viewModel.isUploading)
         }
