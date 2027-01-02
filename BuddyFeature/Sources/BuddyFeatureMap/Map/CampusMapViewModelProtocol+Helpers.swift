@@ -48,12 +48,10 @@ extension CampusMapViewModelProtocol {
   /// Places in the given categories, nearest first.
   func nearby(_ categories: Set<CampusPlaceCategory>? = nil, limit: Int = 10) -> [CampusPlace] {
     let origin = vantagePoint
-    return places
-      .filter { categories?.contains($0.category) ?? true }
-      .map { (place: $0, distance: origin.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude))) }
-      .sorted { $0.distance < $1.distance }
-      .prefix(limit)
-      .map(\.place)
+    let places = self.places.filter { categories?.contains($0.category) ?? true }
+    let distances = places.map { origin.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) }
+    // By index: the screen asks for these at every update, and whole places are slow to shuffle.
+    return places.indices.sorted { distances[$0] < distances[$1] }.prefix(limit).map { places[$0] }
   }
 
   /// The lectures held in each building, by its ID, in the timetable's order.
