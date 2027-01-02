@@ -67,7 +67,7 @@ struct MessageView<Content: View>: View {
               .buttonStyle(.plain)
               .accessibilityLabel(Text("Phone Verified", bundle: .module))
               .popover(isPresented: $showPopover) {
-                Text("Members with this badge can resolve issues through SPARCS mediation when problems arise.", bundle: .module)
+                Text("If a problem comes up with someone who has this badge, SPARCS can help resolve it.", bundle: .module)
                   .font(.caption)
                   .padding()
                   .frame(width: 250)

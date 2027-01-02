@@ -418,7 +418,7 @@ struct ChatCollectionView: UIViewRepresentable {
           case .share:
             ChatShareBubble(room: self.room)
           default:
-            Text("not supported", bundle: .module)
+            Text("Unsupported message", bundle: .module)
           }
         }
         .padding(.horizontal, ChatCollectionView.rowPadding)

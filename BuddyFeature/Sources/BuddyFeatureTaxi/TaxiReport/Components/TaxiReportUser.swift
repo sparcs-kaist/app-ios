@@ -27,8 +27,8 @@ struct TaxiReportUser: View {
         }
         if user.isSettlement != .notDeparted {
           Text(
-            user.isSettlement == .requestedSettlement ? "Requested settlement" :
-            user.isSettlement == .paymentSent ? "Paid" : "Not paid"
+            user.isSettlement == .requestedSettlement ? "Settlement Requested" :
+            user.isSettlement == .paymentSent ? "Payment Settled" : "Not Settled"
           )
             .font(.caption)
             .foregroundStyle(.secondary)

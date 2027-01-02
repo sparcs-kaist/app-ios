@@ -121,7 +121,7 @@ struct TaxiRoomWeekList: View {
   private var emptyResult: some View {
     ContentUnavailableView(
       label: {
-        Label(String(localized: "No Rides Found", bundle: .module), systemImage: "car.2.fill")
+        Label(String(localized: "No Groups Found", bundle: .module), systemImage: "car.2.fill")
       },
       description: {
         Text(emptyDescription)

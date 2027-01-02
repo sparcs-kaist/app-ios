@@ -77,13 +77,13 @@ public struct TaxiListView: View {
   var description: String {
     switch (viewModel.source, viewModel.destination) {
     case let (source?, destination?):
-      return String(localized: "No rooms found from \(source.title.localized()) to \(destination.title.localized()). Be the first one to create one!", bundle: .module)
+      return String(localized: "There are no groups from \(source.title.localized()) to \(destination.title.localized()). Be the first to create one.", bundle: .module)
     case let (source?, nil):
-      return String(localized: "No rooms found from \(source.title.localized()) to any destination. Be the first one to create one!", bundle: .module)
+      return String(localized: "There are no groups leaving from \(source.title.localized()). Be the first to create one.", bundle: .module)
     case let (nil, destination?):
-      return String(localized: "No rooms found heading to \(destination.title.localized()). Be the first one to create one!", bundle: .module)
+      return String(localized: "There are no groups going to \(destination.title.localized()). Be the first to create one.", bundle: .module)
     case (nil, nil):
-      return String(localized: "There are no groups in the next two weeks. Be the first to create one!", bundle: .module)
+      return String(localized: "There are no groups in the next two weeks. Be the first to create one.", bundle: .module)
     }
   }
 
@@ -360,7 +360,7 @@ public struct TaxiListView: View {
       case .empty:
         emptyView()
       case .error(let message):
-        LoadFailedView(String(localized: "Unable to Load Rides", bundle: .module), message: message) {
+        LoadFailedView(String(localized: "Unable to Load Groups", bundle: .module), message: message) {
           await viewModel.fetchData()
         }
       }
@@ -388,7 +388,7 @@ public struct TaxiListView: View {
   }
 
   private func emptyView() -> some View {
-    ContentUnavailableView(String(localized: "No Upcoming Rides", bundle: .module), systemImage: "car.2.fill", description: Text("There are no groups in the next two weeks. Be the first to create one!", bundle: .module))
+    ContentUnavailableView(String(localized: "No Upcoming Groups", bundle: .module), systemImage: "car.2.fill", description: Text("There are no groups in the next two weeks. Be the first to create one.", bundle: .module))
   }
 }
 

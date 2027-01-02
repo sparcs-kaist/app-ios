@@ -61,7 +61,7 @@ public class TaxiListViewModel: TaxiListViewModelProtocol, ContentLoading {
     guard let taxiRoomRepository, let taxiLocationUseCase else { return }
 
     await load(
-      failureTitle: String(localized: "Unable to Load Rides", bundle: .module),
+      failureTitle: String(localized: "Unable to Load Groups", bundle: .module),
       alerts: alerts,
       retry: { [weak self] in await self?.refresh() }
     ) {

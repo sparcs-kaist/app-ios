@@ -123,7 +123,7 @@ struct TaxiRiderCard: View {
             Image(systemName: "phone.circle.fill")
               .foregroundStyle(Color.accentColor)
           }
-          Text("Members with this badge can resolve issues through SPARCS mediation when problems arise.", bundle: .module)
+          Text("If a problem comes up with someone who has this badge, SPARCS can help resolve it.", bundle: .module)
             .font(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

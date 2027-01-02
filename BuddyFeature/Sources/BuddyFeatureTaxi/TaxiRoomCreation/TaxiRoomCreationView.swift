@@ -40,7 +40,7 @@ struct TaxiRoomCreationView: View {
       Form {
         if roomCreationViewModel.hasCheckFailed {
           Section {
-            LoadFailedNote(String(localized: "Couldn't check whether you can create a group.", bundle: .module)) {
+            LoadFailedNote(String(localized: "Unable to check whether you can create a group.", bundle: .module)) {
               await checkBlockStatus()
             }
           }
@@ -148,9 +148,9 @@ struct TaxiRoomCreationView: View {
     await roomCreationViewModel.fetchBlockStatus()
     switch roomCreationViewModel.blockStatus {
     case .notPaid:
-      showAlert(title: String(localized: "Notice", bundle: .module), message: String(localized: "There are rooms for which settlement has not been completed. To create a room, please settle an existing room.", bundle: .module))
+      showAlert(title: String(localized: "Notice", bundle: .module), message: String(localized: "You have a group that hasn't been settled. Settle it before creating a new one.", bundle: .module))
     case .tooManyRooms:
-      showAlert(title: String(localized: "Notice", bundle: .module), message: String(localized: "You are participating in more than 5 rooms. To create a room, please settle an existing room.", bundle: .module))
+      showAlert(title: String(localized: "Notice", bundle: .module), message: String(localized: "You're already in the maximum of 5 groups. Settle one before creating a new one.", bundle: .module))
     case .allow, .error:
       // The form says so itself when the check failed.
       break

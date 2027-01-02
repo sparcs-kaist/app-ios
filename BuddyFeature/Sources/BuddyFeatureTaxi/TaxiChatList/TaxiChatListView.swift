@@ -62,7 +62,7 @@ struct TaxiChatListView: View {
           .id(selectedRoom.id)
       } else {
         ContentUnavailableView {
-          Label(String(localized: "Select a room", bundle: .module), systemImage: "bubble.left.and.text.bubble.right")
+          Label(String(localized: "Select a Chat", bundle: .module), systemImage: "bubble.left.and.text.bubble.right")
         }
       }
     }

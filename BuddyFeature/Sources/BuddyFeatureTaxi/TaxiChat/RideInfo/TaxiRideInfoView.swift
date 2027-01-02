@@ -87,14 +87,14 @@ struct TaxiRideInfoView: View {
         }
         .disabled(!viewModel.isLeaveRoomAvailable)
         .confirmationDialog(
-          String(localized: "Leave this room?", bundle: .module),
+          String(localized: "Leave this group?", bundle: .module),
           isPresented: $showLeaveConfirmation,
           titleVisibility: .visible
         ) {
           Button(String(localized: "Leave", bundle: .module), role: .destructive, action: onLeave)
           Button(String(localized: "Cancel", bundle: .module), role: .cancel) { }
         } message: {
-          Text("You'll give up your seat in this ride.", bundle: .module)
+          Text("You'll give up your seat in this group.", bundle: .module)
         }
       }
     }
@@ -130,7 +130,7 @@ struct TaxiRideInfoView: View {
       },
       message: {
         Text(
-          String(localized: "You can launch the taxi app with the departure and destination already set. Once everyone has gathered at the departure point, press the button to call a taxi from \(room.source.title.localized()) to \(room.destination.title.localized()).", bundle: .module)
+          String(localized: "The taxi app opens with your route from \(room.source.title.localized()) to \(room.destination.title.localized()) already set. Call the taxi once everyone has gathered.", bundle: .module)
         )
       }
     )
@@ -169,7 +169,7 @@ struct TaxiRideInfoView: View {
       ShareLink(
         // The production or development service's invite link, whichever this build talks to.
         item: Constants.taxiInviteURL.appending(path: room.id),
-        message: Text("🚕 Looking for someone to ride with on \(room.departAt.formattedString(in: .korea)) from \(room.source.title) to \(room.destination.title)! 🚕", bundle: .module)
+        message: room.invitation
       ) {
         actionLabel(Text("Share", bundle: .module), systemImage: "square.and.arrow.up")
       }

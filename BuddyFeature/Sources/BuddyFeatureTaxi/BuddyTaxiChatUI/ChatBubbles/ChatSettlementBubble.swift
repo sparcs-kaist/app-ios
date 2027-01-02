@@ -24,7 +24,7 @@ struct ChatSettlementBubble: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Label(String(localized: "I paid for the taxi!", bundle: .module), systemImage: "creditcard.fill")
+      Label(String(localized: "I paid for the taxi", bundle: .module), systemImage: "creditcard.fill")
 
       if let settlementMeta {
         HStack(alignment: .top, spacing: 20) {

@@ -39,7 +39,7 @@ struct TaxiReportView: View {
   var body: some View {
     NavigationStack {
       Form {
-        Section(String(localized: "Who?", bundle: .module)) {
+        Section(String(localized: "User to Report", bundle: .module)) {
           Picker(String(localized: "Select", bundle: .module), selection: $viewModel.selectedUser) {
             ForEach(otherParticipants) { part in
               TaxiReportUser(user: part).tag(part)
@@ -59,13 +59,13 @@ struct TaxiReportView: View {
             Text("Select", bundle: .module)
               .tag(TaxiReport.Reason?.none)
               .selectionDisabled()
-            Text("Didn't send money", bundle: .module)
+            Text("Didn't Send Payment", bundle: .module)
               .tag(TaxiReport.Reason.noSettlement)
               .selectionDisabled(!room.isDeparted)
-            Text("Didn't come on time", bundle: .module)
+            Text("Didn't Show Up", bundle: .module)
               .tag(TaxiReport.Reason.noShow)
               .selectionDisabled(!room.isDeparted)
-            Text("ETC", bundle: .module).tag(TaxiReport.Reason.etcReason)
+            Text("Other", bundle: .module).tag(TaxiReport.Reason.etcReason)
           }
           
           if viewModel.selectedReason == .etcReason {
@@ -76,14 +76,14 @@ struct TaxiReportView: View {
             }
           }
         } header: {
-          Text("Why?", bundle: .module)
+          Text("Reason for Report", bundle: .module)
         } footer: {
           VStack(alignment: .leading, spacing: 8) {
             if !room.isDeparted {
-              Text("Reports for unsettled payments and no-shows can only be submitted after the departure time.", bundle: .module)
+              Text("You can report a missing payment or a no-show only after the departure time.", bundle: .module)
             }
             if viewModel.selectedReason == .noSettlement {
-              Text("An email will be sent asking them to send you the money.", bundle: .module)
+              Text("They'll get an email with the group's details, asking them to send you the money.", bundle: .module)
             }
           }
         }

@@ -14,8 +14,8 @@ struct ChatShareBubble: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text("Share now and create a pleasant taxi-sharing experience!", bundle: .module)
-      ShareLink(item: Constants.taxiInviteURL.appending(path: room.id), message: Text("🚕 Looking for someone to ride with on \(room.departAt.formattedString(in: .korea)) from \(room.source.title) to \(room.destination.title)! 🚕", bundle: .module)) {
+      Text("Share this group to find more people to ride with.", bundle: .module)
+      ShareLink(item: Constants.taxiInviteURL.appending(path: room.id), message: room.invitation) {
         Label(String(localized: "Share", bundle: .module), systemImage: "square.and.arrow.up")
           .frame(maxWidth: .infinity)
       }

@@ -42,7 +42,7 @@ struct ChatAccountBubble: View {
         .minimumScaleFactor(0.75)
         .scaledToFit()
       } else {
-        Text("Failed to parse account information.", bundle: .module)
+        Text("Unable to load bank account.", bundle: .module)
       }
 
       Button(action: {

@@ -26,7 +26,7 @@ struct TaxiDestinationPicker: View {
     HStack(spacing: 12) {
       VStack(spacing: 0) {
         LocationRow(
-          placeholder: String(localized: "meeting point", bundle: .module),
+          placeholder: String(localized: "Departure", bundle: .module),
           isOrigin: true,
           selection: $source,
           // The other end of the route can't be this end too.
@@ -39,7 +39,7 @@ struct TaxiDestinationPicker: View {
           .padding(.leading, markerSize + 12)
 
         LocationRow(
-          placeholder: String(localized: "where to?", bundle: .module),
+          placeholder: String(localized: "Destination", bundle: .module),
           isOrigin: false,
           selection: $destination,
           locations: locations.filter { $0 != source },
@@ -57,7 +57,7 @@ struct TaxiDestinationPicker: View {
       }
 
       Button(action: swapLocations) {
-        Label(String(localized: "swap", bundle: .module), systemImage: "arrow.up.arrow.down")
+        Label(String(localized: "Swap", bundle: .module), systemImage: "arrow.up.arrow.down")
           .labelStyle(.iconOnly)
           .font(.body.weight(.semibold))
           .frame(width: 40, height: 40)
