@@ -7,6 +7,7 @@
 
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 
 /// A board's topics as a row of chips, "All" first, narrowing the list to one of them.
 struct TopicFilterBar: View {
@@ -18,12 +19,12 @@ struct TopicFilterBar: View {
 
   var body: some View {
     ScrollView(.horizontal) {
-      HStack(spacing: 8) {
-        chip(String(localized: "All", bundle: .module), isSelected: selection == nil) {
+      FilterChipRow {
+        FilterChip(String(localized: "All", bundle: .module), isSelected: selection == nil) {
           selection = nil
         }
         ForEach(topics) { topic in
-          chip(topic.name.localized(), isSelected: selection == topic) {
+          FilterChip(topic.name.localized(), isSelected: selection == topic) {
             selection = topic
           }
         }
@@ -35,24 +36,5 @@ struct TopicFilterBar: View {
     // The chips start where the posts below do, and still scroll out to the screen's edges.
     .scrollContentWidth(isEnabled: isAboveColumn)
     .sensoryFeedback(.selection, trigger: selection)
-  }
-
-  private func chip(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Text(title)
-        .font(.subheadline.weight(isSelected ? .semibold : .regular))
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-    }
-    .buttonStyle(.plain)
-    .foregroundStyle(isSelected ? Color.white : .primary)
-    .background {
-      if isSelected {
-        Capsule().fill(Color.accentColor)
-      }
-    }
-    .glassEffect(isSelected ? .identity : .regular.interactive(), in: .capsule)
-    .accessibilityAddTraits(isSelected ? .isSelected : [])
-    .animation(.snappy, value: isSelected)
   }
 }
