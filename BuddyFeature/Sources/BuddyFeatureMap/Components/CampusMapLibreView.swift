@@ -69,6 +69,8 @@ struct CampusMapLibreView: UIViewRepresentable {
     map.minimumZoomLevel = isRide ? 9 : 12
     map.maximumZoomLevel = 20
     map.maximumPitch = 60
+    // As smooth as the sheets and lists over it. An iPhone also needs the app's Info.plist to allow more than 60.
+    map.preferredFramesPerSecond = MLNMapViewPreferredFramesPerSecond(rawValue: 120)
     map.compassViewPosition = .topRight
     map.tintColor = .secondaryLabel
     map.setCenter(CampusMapCamera.mainCampus, zoomLevel: 14.3, animated: false)

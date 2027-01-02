@@ -4,6 +4,8 @@
 <dict>
 	<key>AraBaseURL</key>
 	<string>$(ARA_ASSOCIATED_DOMAIN)</string>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
