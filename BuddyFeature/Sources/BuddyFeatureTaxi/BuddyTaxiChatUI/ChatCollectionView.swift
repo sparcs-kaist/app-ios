@@ -116,6 +116,7 @@ struct ChatCollectionView: UIViewRepresentable {
     context.coordinator.onSendPayment = onSendPayment
     context.coordinator.onImageTap = onImageTap
     context.coordinator.onReachTop = onReachTop
+    context.coordinator.redactionReasons = context.environment.redactionReasons
 
     if shouldReload {
       // Capture whether the user is pinned to the bottom *before* the reload
@@ -313,6 +314,8 @@ struct ChatCollectionView: UIViewRepresentable {
     var onSendPayment: () -> Void
     var onImageTap: (String) -> Void
     var onReachTop: () -> Void = { }
+    /// A hosted cell doesn't inherit the environment, so it's passed on.
+    var redactionReasons: RedactionReasons = []
     var leadingInset: CGFloat = 0
     var trailingInset: CGFloat = 0
     var previousBottomInset: CGFloat = 0
@@ -364,6 +367,7 @@ struct ChatCollectionView: UIViewRepresentable {
       let item = items[indexPath.item]
       cell.contentConfiguration = UIHostingConfiguration {
         chatItem(item)
+          .redacted(reason: redactionReasons)
       }
       .margins(.all, 0)
       return cell

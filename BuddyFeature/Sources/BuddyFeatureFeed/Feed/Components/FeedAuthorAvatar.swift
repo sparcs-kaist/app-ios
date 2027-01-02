@@ -13,9 +13,12 @@ import BuddyFeatureShared
 struct FeedAuthorAvatar: View {
   let url: URL?
 
+  @Environment(\.redactionReasons) private var redactionReasons
+
   var body: some View {
     if let url {
-      LazyImage(url: url) { state in
+      // Loading placeholders use mock authors, whose pictures should not be fetched.
+      LazyImage(url: redactionReasons.contains(.placeholder) ? nil : url) { state in
         if let image = state.image {
           image
             .resizable()
