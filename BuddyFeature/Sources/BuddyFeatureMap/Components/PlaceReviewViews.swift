@@ -520,9 +520,11 @@ private struct PlaceReviewCard: View {
         HStack(spacing: 6) {
           StarRatingView(rating: Double(review.rating))
             .font(.caption2)
-          Text(review.createdAt, format: .relative(presentation: .named))
-            .font(.caption)
-            .foregroundStyle(.secondary)
+          if let createdAt = review.createdAt {
+            Text(createdAt, format: .relative(presentation: .named))
+              .font(.caption)
+              .foregroundStyle(.secondary)
+          }
         }
       }
 

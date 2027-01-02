@@ -17,7 +17,8 @@ public struct PlaceReview: Identifiable, Hashable, Sendable {
   /// Whole stars, 1...5.
   public let rating: Int
   public let text: String
-  public let createdAt: Date
+  /// Nil when the server's date couldn't be read.
+  public let createdAt: Date?
   public let photos: [PlacePhoto]
   public var upvotes: Int
   /// Whether the signed-in user has upvoted it.
@@ -31,7 +32,7 @@ public struct PlaceReview: Identifiable, Hashable, Sendable {
     authorName: String,
     rating: Int,
     text: String,
-    createdAt: Date,
+    createdAt: Date?,
     photos: [PlacePhoto] = [],
     upvotes: Int = 0,
     isUpvoted: Bool = false,

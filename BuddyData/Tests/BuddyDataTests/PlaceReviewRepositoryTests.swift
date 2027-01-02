@@ -26,7 +26,7 @@ struct PlaceReviewRepositoryTests {
     #expect(review.authorName == "넙죽이")
     #expect(review.rating == 4)
     #expect(review.text == "Good noodles")
-    #expect(abs(review.createdAt.timeIntervalSince1970 - 1_798_705_767.542) < 0.01)
+    #expect(abs(try #require(review.createdAt).timeIntervalSince1970 - 1_798_705_767.542) < 0.01)
     #expect(review.photos == [PlacePhoto(id: "i1", url: URL(string: "https://cdn.test/i1.jpg"))])
     #expect(review.upvotes == 3)
     #expect(review.isUpvoted)
@@ -37,6 +37,16 @@ struct PlaceReviewRepositoryTests {
     #expect(request.httpMethod == "GET")
     #expect(request.url?.path == "/v1/locations/p1/reviews")
     #expect(query(of: request) == ["sort": "critical", "limit": "20", "written": "true", "cursor": "here"])
+  }
+
+  @Test func aDateThatCantBeReadIsntToday() async throws {
+    let review = Self.review.replacingOccurrences(of: "2026-12-31T08:29:27.542Z", with: "yesterday")
+    let stub = ReviewAPIStub(200, #"{"items":[\#(review)],"next_cursor":null,"has_next":false}"#)
+
+    let page = try await stub.repository.fetchReviews(placeID: "p1", filter: .written, sort: .recent, cursor: nil)
+
+    #expect(page.reviews.map(\.id) == ["r1"])
+    #expect(page.reviews.first?.createdAt == nil)
   }
 
   @Test(arguments: [(PlaceReviewFilter.mine, "mine"), (.withPhotos, "has_photos")])

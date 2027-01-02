@@ -7,6 +7,9 @@
 
 import Foundation
 import BuddyDomain
+import os
+
+private let logger = Logger(subsystem: "org.sparcs.soap", category: "PlaceReview")
 
 struct PlaceReviewDTO: Decodable {
   let id: String
@@ -30,13 +33,15 @@ struct PlaceReviewDTO: Decodable {
   }
 
   func toModel() -> PlaceReview {
-    PlaceReview(
+    let date = createdAt.toDate()
+    if date == nil { logger.error("Unreadable date of a review: \(createdAt, privacy: .public)") }
+    return PlaceReview(
       id: id,
       placeID: placeID,
       authorName: authorName,
       rating: rating,
       text: content,
-      createdAt: createdAt.toDate() ?? .now,
+      createdAt: date,
       photos: images.compactMap { $0.toModel() }.map { PlacePhoto(id: $0.id, url: $0.url) },
       upvotes: upvotes,
       isUpvoted: isUpvoted,
