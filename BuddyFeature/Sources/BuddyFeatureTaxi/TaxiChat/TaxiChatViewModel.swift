@@ -113,7 +113,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
         guard let self else { return }
         let filtered = chats.filter { $0.roomID == self.room.id }
         self.renderItems = self.renderItemBuilder.build(chats: filtered, myUserID: self.taxiUser?.oid)
-        self.accountChats = chats.filter { $0.type == .account }
+        self.accountChats = filtered.filter { $0.type == .account }
         // Chats in another of your rides say nothing about whether this one's have arrived.
         if chats.isEmpty || !filtered.isEmpty { self.state = .loaded }
       }
@@ -197,7 +197,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
   }
 
   func commitSettlement(settlementAmount: Int) {
-    guard let taxiRoomRepository, let taxiChatUseCase else { return }
+    guard let taxiRoomRepository else { return }
 
     enqueueRoomUpdate { [self] in
       do {
@@ -206,16 +206,58 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
           settlementAmount: settlementAmount
         )
         self.room = room
-
-        guard let account = taxiUser?.account, !account.isEmpty else {
-          return
-        }
-        try await taxiChatUseCase.sendChat(account, type: .account)
       } catch {
         logger.error("Failed to commit settlement: \(error.localizedDescription, privacy: .public)")
         alertState = AlertState(title: "Error", message: error.localizedDescription)
         isAlertPresented = true
+        return
       }
+      // The request stands from here on, so a failure below is only about the account.
+      await refreshTaxiUser()
+      if hasBankAccount { await sendBankAccount() }
+    }
+  }
+
+  var hasBankAccount: Bool {
+    taxiUser?.account.isEmpty == false
+  }
+
+  /// Once you have asked for the money, until your account is in the chat.
+  var isSendBankAccountAvailable: Bool {
+    guard (room.settlementTotal ?? 0) > 0,
+          let me = currentParticipant, me.isSettlement == .requestedSettlement else { return false }
+    return !accountChats.contains { $0.authorID == me.id }
+  }
+
+  /// Reads your details again, as the account may have been added in Settings since.
+  func refreshTaxiUser() async {
+    guard let user = await userUseCase?.taxiUser else { return }
+    taxiUser = user
+  }
+
+  func sendBankAccount() async {
+    guard let taxiChatUseCase else { return }
+    await refreshTaxiUser()
+
+    guard let account = taxiUser?.account, !account.isEmpty else {
+      alertState = AlertState(
+        title: String(localized: "No Bank Account", bundle: .module),
+        message: String(localized: "Add your bank account in Settings, under Taxi, then send it from the + button here.", bundle: .module)
+      )
+      isAlertPresented = true
+      return
+    }
+
+    do {
+      try await taxiChatUseCase.sendChat(account, type: .account)
+    } catch {
+      logger.error("Failed to send bank account: \(error.localizedDescription, privacy: .public)")
+      alertState = AlertState(
+        title: String(localized: "Unable to Send Your Bank Account", bundle: .module),
+        message: error.localizedDescription,
+        retry: { [weak self] in await self?.sendBankAccount() }
+      )
+      isAlertPresented = true
     }
   }
 

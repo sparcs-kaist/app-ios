@@ -122,6 +122,7 @@ public struct TaxiChatView: View {
         canSendMessages: canSendMessages,
         isCommitPaymentAvailable: viewModel.isCommitPaymentAvailable,
         isCommitSettlementAvailable: viewModel.isCommitSettlementAvailable,
+        isSendBankAccountAvailable: viewModel.isSendBankAccountAvailable,
         onSendText: { message in
           viewModel.sendChat(message, type: .text)
         },
@@ -130,6 +131,9 @@ public struct TaxiChatView: View {
         },
         onCommitSettlement: {
           showSettlementAmountSheet = true
+        },
+        onSendBankAccount: {
+          Task { await viewModel.sendBankAccount() }
         },
         onShowPayMoneyAlert: {
           showPayMoneyAlert = true
@@ -154,14 +158,17 @@ public struct TaxiChatView: View {
       String(localized: "Send Payment", bundle: .module),
       isPresented: $showPayMoneyAlert,
       actions: {
-        Button(String(localized: "Open Kakao Pay", bundle: .module), role: .confirm) {
-          if let url = TaxiDeepLinkHelper.kakaoPayURL(account: viewModel.account) {
-            openURL(url)
+        // Without an account there is nowhere for them to send the money.
+        if let account = viewModel.account {
+          Button(String(localized: "Open Kakao Pay", bundle: .module), role: .confirm) {
+            if let url = TaxiDeepLinkHelper.kakaoPayURL(account: account) {
+              openURL(url)
+            }
           }
-        }
-        Button(String(localized: "Open Toss", bundle: .module), role: .confirm) {
-          if let url = TaxiDeepLinkHelper.tossURL(account: viewModel.account) {
-            openURL(url)
+          Button(String(localized: "Open Toss", bundle: .module), role: .confirm) {
+            if let url = TaxiDeepLinkHelper.tossURL(account: account) {
+              openURL(url)
+            }
           }
         }
         Button(String(localized: "Already Sent", bundle: .module), role: .confirm) {
@@ -170,16 +177,22 @@ public struct TaxiChatView: View {
         Button(String(localized: "Cancel", bundle: .module), role: .cancel) { }
       },
       message: {
-        Text(
-          String(localized: "Select the app to send your payment. Tap Already Sent once you've completed the transfer.", bundle: .module)
-        )
+        if viewModel.account == nil {
+          Text("There's no bank account in this chat. Ask whoever paid where to send the money, and tap Already Sent once you've completed the transfer.", bundle: .module)
+        } else {
+          Text("Select the app to send your payment. Tap Already Sent once you've completed the transfer.", bundle: .module)
+        }
       }
     )
     .failureAlert(viewModel.alertState, isPresented: chatAlertPresented)
     .sheet(isPresented: $showSettlementAmountSheet) {
-      TaxiSettlementAmountSheet(participantCount: viewModel.room.participants.count) { amount in
+      TaxiSettlementAmountSheet(
+        participantCount: viewModel.room.participants.count,
+        hasBankAccount: viewModel.hasBankAccount
+      ) { amount in
         viewModel.commitSettlement(settlementAmount: amount)
       }
+      .task { await viewModel.refreshTaxiUser() }
     }
     .task {
       await viewModel.setup()

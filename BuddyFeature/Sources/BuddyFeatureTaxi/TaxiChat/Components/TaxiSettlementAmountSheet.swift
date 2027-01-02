@@ -3,6 +3,8 @@ import SwiftUI
 
 struct TaxiSettlementAmountSheet: View {
   let participantCount: Int
+  /// Whether your account goes out with the request, for the others to pay into.
+  let hasBankAccount: Bool
   let onCommit: (Int) -> Void
 
   @Environment(\.dismiss) private var dismiss
@@ -57,6 +59,23 @@ struct TaxiSettlementAmountSheet: View {
           Text("Total amount", bundle: .module)
         } footer: {
           Text("The per-person amount is rounded down to whole won.", bundle: .module)
+        }
+
+        if !hasBankAccount {
+          Section {
+            Label {
+              VStack(alignment: .leading, spacing: 4) {
+                Text("No Bank Account", bundle: .module)
+                  .font(.headline)
+                Text("The others won't see where to send the money. Add your bank account in Settings, under Taxi, first.", bundle: .module)
+                  .font(.subheadline)
+                  .foregroundStyle(.secondary)
+              }
+            } icon: {
+              Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            }
+          }
         }
       }
       .navigationTitle(Text("Request Settlement", bundle: .module))

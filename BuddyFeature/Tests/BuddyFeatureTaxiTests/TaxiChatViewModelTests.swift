@@ -64,16 +64,57 @@ struct TaxiChatViewModelTests {
     #expect(await !eventually(within: .milliseconds(200)) { viewModel.state == .loaded })
   }
 
+  @Test("An account that couldn't be sent with the settlement can be sent again by itself")
+  func accountIsSentAgain() async {
+    let user = TaxiUser.mock
+    let users = MockUserUseCase()
+    users.taxiUser = user
+    let rides = MockTaxiRoomRepository()
+    rides.room = settledRoom(requestedBy: user)
+    let viewModel = await makeViewModel(users: users, rides: rides)
+    defer { tearDown() }
+
+    useCase.sendChatError = NetworkError.timeout
+    viewModel.commitSettlement(settlementAmount: 10_000)
+    #expect(await eventually { viewModel.isAlertPresented })
+    #expect(viewModel.isSendBankAccountAvailable)
+
+    useCase.sendChatError = nil
+    await viewModel.alertState?.retry?()
+    #expect(useCase.sentChats == [user.account])
+
+    useCase.deliver([chat(roomID: viewModel.room.id, type: .account, authorID: user.oid)])
+    #expect(await eventually { !viewModel.isSendBankAccountAvailable })
+  }
+
   // MARK: - Helpers
 
-  private func makeViewModel() async -> TaxiChatViewModel {
+  private func settledRoom(requestedBy user: TaxiUser) -> TaxiRoom {
+    let room = TaxiRoom.mock
+    return TaxiRoom(
+      id: room.id, title: room.title, source: room.source, destination: room.destination,
+      departAt: room.departAt,
+      participants: [
+        TaxiParticipant(
+          id: user.oid, name: user.name, nickname: user.nickname, profileImageURL: nil, withdraw: false,
+          badge: false, isSettlement: .requestedSettlement, isArrived: true, hasCarrier: false, readAt: Date()
+        )
+      ],
+      madeAt: room.madeAt, capacity: room.capacity, settlementTotal: 1, isDeparted: true, isOver: false
+    )
+  }
+
+  private func makeViewModel(
+    users: MockUserUseCase = MockUserUseCase(),
+    rides: MockTaxiRoomRepository? = nil
+  ) async -> TaxiChatViewModel {
     let useCase = useCase
     Container.shared.taxiChatUseCase.register { useCase }
-    Container.shared.userUseCase.register { MockUserUseCase() }
-    Container.shared.taxiRoomRepository.register { nil }
+    Container.shared.userUseCase.register { users }
+    Container.shared.taxiRoomRepository.register { rides }
     Container.shared.taxiUnreadStore.register { nil }
 
-    let viewModel = TaxiChatViewModel(room: .mock)
+    let viewModel = TaxiChatViewModel(room: rides?.room ?? .mock)
     await viewModel.setup()
     return viewModel
   }
@@ -85,16 +126,21 @@ struct TaxiChatViewModelTests {
     Container.shared.taxiUnreadStore.reset()
   }
 
-  private func chat(roomID: String) -> TaxiChat {
+  private func chat(
+    roomID: String,
+    type: TaxiChat.ChatType = .text,
+    authorID: String = "rider",
+    time: Date = Date()
+  ) -> TaxiChat {
     TaxiChat(
       roomID: roomID,
-      type: .text,
-      authorID: "rider",
+      type: type,
+      authorID: authorID,
       authorName: "Rider",
       authorProfileURL: nil,
       authorIsWithdrew: false,
       content: "hi",
-      time: Date(),
+      time: time,
       isValid: true,
       inOutNames: nil
     )

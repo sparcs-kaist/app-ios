@@ -20,10 +20,12 @@ struct TaxiChatInputBar: View {
   let canSendMessages: Bool
   let isCommitPaymentAvailable: Bool
   let isCommitSettlementAvailable: Bool
+  let isSendBankAccountAvailable: Bool
 
   var onSendText: (String) -> Void
   var onSendImage: (UIImage) async throws -> Void
   var onCommitSettlement: () -> Void
+  var onSendBankAccount: () -> Void
   var onShowPayMoneyAlert: () -> Void
   var onError: (String) -> Void
 
@@ -45,6 +47,11 @@ struct TaxiChatInputBar: View {
           onCommitSettlement()
         }
         .disabled(!isCommitSettlementAvailable)
+        if isSendBankAccountAvailable {
+          Button(String(localized: "Send Bank Account", bundle: .module), systemImage: "wonsign.bank.building") {
+            onSendBankAccount()
+          }
+        }
 
         Button(String(localized: "Photo Library", bundle: .module), systemImage: "photo.on.rectangle") {
           showPhotosPicker = true

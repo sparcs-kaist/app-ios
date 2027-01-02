@@ -11,6 +11,9 @@ public final class MockTaxiChatUseCase: TaxiChatUseCaseProtocol, @unchecked Send
   /// Thrown by `fetchInitialChats`.
   public var fetchInitialChatsError: Error?
   public var fetchInitialChatsCallCount = 0
+  /// Thrown by `sendChat`, whose chats sent otherwise go in `sentChats`.
+  public var sendChatError: Error?
+  public var sentChats: [String] = []
 
   private let chats = AsyncStream<[TaxiChat]>.makeStream()
 
@@ -33,6 +36,9 @@ public final class MockTaxiChatUseCase: TaxiChatUseCaseProtocol, @unchecked Send
   }
 
   public func fetchChats(before date: Date) async { }
-  public func sendChat(_ content: String?, type: TaxiChat.ChatType) async throws { }
+  public func sendChat(_ content: String?, type: TaxiChat.ChatType) async throws {
+    if let sendChatError { throw sendChatError }
+    sentChats.append(content ?? "")
+  }
   public func sendImage(_ content: UIImage) async throws { }
 }

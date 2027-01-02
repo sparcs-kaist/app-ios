@@ -24,6 +24,10 @@ public protocol TaxiChatViewModelProtocol: Observable {
   var isLeaveRoomAvailable: Bool { get }
   var isCommitSettlementAvailable: Bool { get }
   var isCommitPaymentAvailable: Bool { get }
+  /// Whether you have a bank account saved for the others to pay into.
+  var hasBankAccount: Bool { get }
+  /// Whether you asked for the money but your bank account isn't in the chat.
+  var isSendBankAccountAvailable: Bool { get }
   var isArrivalToggleEnabled: Bool { get }
   var isArrived: Bool { get set }
   var hasCarrier: Bool { get set }
@@ -43,6 +47,8 @@ public protocol TaxiChatViewModelProtocol: Observable {
   func leaveRoom() async throws
   func commitSettlement(settlementAmount: Int)
   func commitPayment()
+  func refreshTaxiUser() async
+  func sendBankAccount() async
   func updateArrival(isArrived: Bool)
   func updateCarrier(hasCarrier: Bool)
   func sendImage(_ image: UIImage) async throws

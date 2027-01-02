@@ -25,6 +25,8 @@ public final class PreviewTaxiChatViewModel: TaxiChatViewModelProtocol {
   public var isLeaveRoomAvailable: Bool = true
   public var isCommitSettlementAvailable: Bool = true
   public var isCommitPaymentAvailable: Bool = true
+  public var hasBankAccount: Bool = true
+  public var isSendBankAccountAvailable: Bool = false
   public var isArrivalToggleEnabled: Bool = true
   public var isArrived: Bool = false
   public var hasCarrier: Bool = true
@@ -45,6 +47,8 @@ public final class PreviewTaxiChatViewModel: TaxiChatViewModelProtocol {
   public func leaveRoom() async throws { }
   public func commitSettlement(settlementAmount: Int) { }
   public func commitPayment() { }
+  public func refreshTaxiUser() async { }
+  public func sendBankAccount() async { }
   public func updateArrival(isArrived: Bool) {
     self.isArrived = isArrived
   }
