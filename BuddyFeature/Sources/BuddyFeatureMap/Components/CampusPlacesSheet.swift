@@ -20,43 +20,49 @@ struct CampusPlacesSheet: View {
 
   var body: some View {
     let pinned = viewModel.pinnedPlaces
-    List {
-      Section {
-        ForEach(pinned) { row(for: $0) }
-          .onMove { source, destination in
-            var ids = pinned.map(\.id)
-            ids.move(fromOffsets: source, toOffset: destination)
-            viewModel.reorderPins(ids)
-          }
-        if pinned.isEmpty {
-          Text("Places you pin appear here.", bundle: .module)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .listRowBackground(rowBackground)
-        }
-      } header: {
-        HStack {
-          sectionTitle(Text("Pinned", bundle: .module))
-          Spacer()
-          if pinned.count > 1 {
-            EditButton()
+    NavigationStack {
+      List {
+        Section {
+          ForEach(pinned) { row(for: $0) }
+            .onMove { source, destination in
+              var ids = pinned.map(\.id)
+              ids.move(fromOffsets: source, toOffset: destination)
+              viewModel.reorderPins(ids)
+            }
+          if pinned.isEmpty {
+            Text("Places you pin appear here.", bundle: .module)
               .font(.subheadline)
+              .foregroundStyle(.secondary)
+              .listRowBackground(rowBackground)
+          }
+        } header: {
+          HStack {
+            sectionTitle(Text("Pinned", bundle: .module))
+            Spacer()
+            if pinned.count > 1 {
+              EditButton()
+                .font(.subheadline)
+            }
           }
         }
-      }
 
-      Section {
-        ForEach(nearby(besides: pinned)) { row(for: $0) }
-      } header: {
-        sectionTitle(Text("Nearby", bundle: .module))
+        Section {
+          ForEach(nearby(besides: pinned)) { row(for: $0) }
+        } header: {
+          sectionTitle(Text("Nearby", bundle: .module))
+        }
       }
-    }
-    .listStyle(.insetGrouped)
-    .scrollContentBackground(.hidden)
-    .contentMargins(.top, 0, for: .scrollContent)
-    .environment(\.editMode, $editMode)
-    .safeAreaBar(edge: .top, spacing: 0) {
-      MapSheetHeader(title: Text("Places", bundle: .module), onClose: onClose)
+      .listStyle(.insetGrouped)
+      .scrollContentBackground(.hidden)
+      .contentMargins(.top, 0, for: .scrollContent)
+      .environment(\.editMode, $editMode)
+      .navigationTitle(Text("Places", bundle: .module))
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(String(localized: "Close", bundle: .module), systemImage: "xmark", role: .close, action: onClose)
+        }
+      }
     }
     .onChange(of: pinned.count) { _, count in
       // The button that ends it is gone.

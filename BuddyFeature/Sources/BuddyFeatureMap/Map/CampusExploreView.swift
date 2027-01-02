@@ -528,10 +528,10 @@ private struct CampusPlaceSheet: View {
   let onClose: () -> Void
 
   static let cardFraction: CGFloat = 0.42
-  private static let headerButtonSize: CGFloat = 44
 
   @State private var selectedDetent: PresentationDetent = .fraction(Self.cardFraction)
   @State private var hasScrolledDetails = false
+  @State private var scrollPosition = ScrollPosition(edge: .top)
 
   var body: some View {
     NavigationStack {
@@ -550,7 +550,11 @@ private struct CampusPlaceSheet: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
         .contentWidth()
+        // Another place starts afresh. Not around the scroll view: with buttons in the bar, the
+        // sheet would then stop telling its height, and never let its content scroll.
+        .id(place.id)
       }
+      .scrollPosition($scrollPosition)
       .scrollDisabled(selectedDetent != .large)
       .scrollEdgeEffectStyle(.soft, for: .top)
       .scrollEdgeEffectHidden(selectedDetent != .large || !hasScrolledDetails, for: .top)
@@ -560,19 +564,27 @@ private struct CampusPlaceSheet: View {
       } action: { _, isScrolled in
         hasScrolledDetails = isScrolled
       }
-      .safeAreaBar(edge: .top, spacing: 0) {
-        header
-          .environment(\.backgroundMaterial, nil)
-      }
       // Let the system manage the lower edge as the sheet and its safe area resize.
       .safeAreaBar(edge: .bottom, spacing: 0) {
         Color.clear.frame(height: 12).allowsHitTesting(false)
       }
-      .id(place.id)
-      .toolbar(.hidden, for: .navigationBar)
+      .navigationTitle(place.displayName)
+      .navigationSubtitle(subtitle)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(String(localized: "Close", bundle: .module), systemImage: "xmark", role: .close, action: onClose)
+        }
+        ToolbarItem(placement: .topBarTrailing) { pinButton }
+      }
     }
     .onChange(of: place.id) { _, _ in
+      scrollPosition.scrollTo(edge: .top)
       hasScrolledDetails = false
+    }
+    .sensoryFeedback(trigger: PinState(placeID: place.id, isPinned: isPinned)) { old, new in
+      // Not for moving on to another place.
+      old.placeID == new.placeID ? .selection : nil
     }
     .presentationDetents([.fraction(Self.cardFraction), .large], selection: $selectedDetent)
     .presentationBackgroundInteraction(.enabled(upThrough: .fraction(Self.cardFraction)))
@@ -581,33 +593,27 @@ private struct CampusPlaceSheet: View {
     .leadingPresentationPlacement()
   }
 
-  private var header: some View {
-    HStack(spacing: 12) {
-      Button(role: .close, action: onClose) {
-        headerIcon("xmark")
-      }
-      .accessibilityLabel(Text("Close", bundle: .module))
+  /// What the place is, and the floor it is on.
+  private var subtitle: String {
+    [place.subtitle, place.displayFloor].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+  }
 
-      PlaceSheetTitle(title: place.displayName, subtitle: place.subtitle, floor: place.displayFloor)
-        .id(place.id)
-
-      Button {
-        withAnimation(.snappy) { viewModel.togglePin(place) }
-      } label: {
-        headerIcon(isPinned ? "pin.fill" : "pin", fill: isPinned ? .indigo : nil)
-          .contentTransition(.symbolEffect(.replace))
-      }
-      .accessibilityLabel(isPinned ? Text("Unpin", bundle: .module) : Text("Pin", bundle: .module))
-      .sensoryFeedback(trigger: PinState(placeID: place.id, isPinned: isPinned)) { old, new in
-        // Not for moving on to another place.
-        old.placeID == new.placeID ? .selection : nil
-      }
+  /// Filled while the place is pinned.
+  @ViewBuilder
+  private var pinButton: some View {
+    let button = Button(
+      isPinned ? String(localized: "Unpin", bundle: .module) : String(localized: "Pin", bundle: .module),
+      systemImage: isPinned ? "pin.fill" : "pin"
+    ) {
+      withAnimation(.snappy) { viewModel.togglePin(place) }
     }
-    .buttonStyle(.plain)
-    .padding(.horizontal)
-    // Clear of the grabber, which is right above the title.
-    .padding(.top, 20)
-    .padding(.bottom, 12)
+    if isPinned {
+      button
+        .buttonStyle(.glassProminent)
+        .tint(.indigo)
+    } else {
+      button
+    }
   }
 
   private var isPinned: Bool { viewModel.isPinned(place) }
@@ -615,14 +621,6 @@ private struct CampusPlaceSheet: View {
   private struct PinState: Equatable {
     let placeID: String
     let isPinned: Bool
-  }
-
-  private func headerIcon(_ systemImage: String, fill: Color? = nil) -> some View {
-    Image(systemName: systemImage)
-      .font(.system(size: 17, weight: .semibold))
-      .foregroundStyle(fill == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.white))
-      .frame(width: Self.headerButtonSize, height: Self.headerButtonSize)
-      .glassEffect(.regular.tint(fill).interactive(), in: .circle)
   }
 }
 

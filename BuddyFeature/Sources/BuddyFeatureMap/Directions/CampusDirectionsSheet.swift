@@ -21,25 +21,31 @@ struct CampusDirectionsSheet: View {
   @AppStorage(CampusMapStyle.storageKey) private var style: CampusMapStyle = .standard
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 14) {
-        Picker(String(localized: "Travel Mode", bundle: .module), selection: $directions.mode) {
-          ForEach(CampusTravelMode.allCases, id: \.self) { mode in
-            Text(mode.title).tag(mode)
+    NavigationStack {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          Picker(String(localized: "Travel Mode", bundle: .module), selection: $directions.mode) {
+            ForEach(CampusTravelMode.allCases, id: \.self) { mode in
+              Text(mode.title).tag(mode)
+            }
           }
-        }
-        .pickerStyle(.segmented)
+          .pickerStyle(.segmented)
 
-        ends
-        result
+          ends
+          result
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 16)
+        .contentWidth()
       }
-      .padding(.horizontal, 16)
-      .padding(.bottom, 16)
-      .contentWidth()
-    }
-    .scrollBounceBehavior(.basedOnSize)
-    .safeAreaBar(edge: .top, spacing: 0) {
-      MapSheetHeader(title: Text("Directions", bundle: .module), onClose: onClose)
+      .scrollBounceBehavior(.basedOnSize)
+      .navigationTitle(Text("Directions", bundle: .module))
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(String(localized: "Close", bundle: .module), systemImage: "xmark", role: .close, action: onClose)
+        }
+      }
     }
     .sheet(item: $editedEnd) { end in
       DirectionsStopPicker(end: end, viewModel: viewModel) { stop in
