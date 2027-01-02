@@ -278,6 +278,8 @@ private struct InspectorScreen: View {
         Task { await session.searchViewModel.toggleWishlist(lecture) }
       }
     )
+    // Prominent fills the whole button with the tint, rather than only its symbol.
+    item.style = state.isWishlisted ? .prominent : .plain
     item.tintColor = state.isWishlisted ? .systemPink : nil
     return item
   }

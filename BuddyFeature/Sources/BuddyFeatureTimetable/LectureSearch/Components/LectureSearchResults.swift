@@ -386,8 +386,11 @@ struct WishlistButton: View {
   }
 }
 
-/// The wishlist heart for a toolbar: the toolbar's own icon size and placement, pink when the
-/// lecture is wishlisted. `WishlistButton`'s size and frame suit a list row, not a bar.
+/// The wishlist heart for a bottom bar, the whole button pink when the lecture is wishlisted.
+/// `WishlistButton`'s size and frame suit a list row, not a bar.
+///
+/// It has its own glass, so hide the bar's with `sharedBackgroundVisibility(.hidden)`. The bar swaps
+/// a plain button for a filled one in a single frame, where glass of its own takes on the colour.
 struct WishlistToolbarButton: View {
   let isWishlisted: Bool
   let action: () -> Void
@@ -399,12 +402,25 @@ struct WishlistToolbarButton: View {
           ? String(localized: "Remove from Wishlist", bundle: .module)
           : String(localized: "Add to Wishlist", bundle: .module))
       } icon: {
-        Image(systemName: isWishlisted ? "heart.fill" : "heart")
-          .contentTransition(.symbolEffect(.replace))
+        // Crossfaded: replacing the symbol turns it white at once, unseen until the glass is pink.
+        ZStack {
+          Image(systemName: "heart")
+            .foregroundStyle(.primary)
+            .opacity(isWishlisted ? 0 : 1)
+          Image(systemName: "heart.fill")
+            .foregroundStyle(.white)
+            .opacity(isWishlisted ? 1 : 0)
+            .scaleEffect(isWishlisted ? 1 : 0.6)
+        }
       }
+      .labelStyle(.iconOnly)
+      .font(.body)
+      .frame(width: 48, height: 48)
+      .contentShape(.circle)
     }
-    // A bar colours its items' icons itself; the tint is what it takes the colour from.
-    .tint(isWishlisted ? .pink : nil)
+    .buttonStyle(.plain)
+    .glassEffect(.regular.tint(isWishlisted ? .pink : nil).interactive(), in: .circle)
+    .animation(.smooth(duration: 0.25), value: isWishlisted)
     .sensoryFeedback(.selection, trigger: isWishlisted)
   }
 }

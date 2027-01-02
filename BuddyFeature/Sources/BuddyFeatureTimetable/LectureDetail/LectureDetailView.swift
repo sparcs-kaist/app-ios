@@ -124,7 +124,10 @@ struct LectureDetailView: View {
       if let onToggleWishlist, !isInInspector {
         ToolbarItem(placement: .bottomBar) {
           WishlistToolbarButton(isWishlisted: isWishlisted, action: onToggleWishlist)
+            // The bar insets an item without its glass, leaving it further in than Add is.
+            .padding(.leading, -5)
         }
+        .sharedBackgroundVisibility(.hidden)
         .horizontalOnly()
       }
       if onAdd != nil, !isInInspector {

@@ -256,7 +256,9 @@ struct LectureSearchPage: View {
       isWishlisted
         ? String(localized: "Remove from Wishlist", bundle: .module)
         : String(localized: "Add to Wishlist", bundle: .module),
-      systemImage: isWishlisted ? "heart.fill" : "heart"
+      systemImage: isWishlisted ? "heart.fill" : "heart",
+      // Fills the whole button with the tint, rather than only its symbol.
+      role: isWishlisted ? .confirm : nil
     ) {
       Task { await viewModel.toggleWishlist(lecture) }
     }
