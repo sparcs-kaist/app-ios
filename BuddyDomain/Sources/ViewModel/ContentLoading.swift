@@ -23,7 +23,8 @@ public protocol ContentLoading: AnyObject {
 
 public extension ContentLoading {
   /// Runs `operation`, which sets `state` to loaded once what it fetched is there, going back to
-  /// `.loading` first if the last attempt failed.
+  /// `.loading` first if the last attempt failed. Leaving the screen cancels its load, which then
+  /// raises no alert.
   /// - Parameters:
   ///   - failureTitle: The title of the alert when there is already something on screen.
   ///   - alerts: Whether to say so when there is already something on screen. Not for a reload
@@ -40,12 +41,16 @@ public extension ContentLoading {
     let start = ContinuousClock.now
     do {
       try await operation()
+    } catch is CancellationError {
+      return
     } catch {
       if hasContent {
         guard alerts else { return }
         // Without a connection this fails at once, while the finger is still pulling to refresh.
         // An alert then cuts the pull short and leaves the list hanging below the top.
         try? await Task.sleep(until: start + .seconds(1), clock: .continuous)
+        // Left meanwhile: the alert would come up over whatever is on screen now.
+        guard !Task.isCancelled else { return }
         alertState = AlertState(title: failureTitle, message: error.localizedDescription, retry: retry)
         isAlertPresented = true
       } else {
