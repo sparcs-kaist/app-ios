@@ -99,7 +99,7 @@ private struct GradeEntryLectureList: View {
 	let grade: (Lecture) -> Binding<LectureGrade?>
 
 	var body: some View {
-		VStack(alignment: .leading) {
+		VStack(alignment: .leading, spacing: 10) {
 			Text("\(lectures.count) Lectures", bundle: .module)
 				.font(.title3)
 				.fontWeight(.bold)

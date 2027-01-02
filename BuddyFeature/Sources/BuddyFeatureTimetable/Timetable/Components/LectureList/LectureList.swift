@@ -17,7 +17,9 @@ struct LectureList: View {
 	var sharedLectureIDs: Set<Int> = []
 	
 	var body: some View {
-		VStack(alignment: .leading) {
+		// Set, as the default leaves more room under text than over it, so rows sat off-centre between
+		// their dividers.
+		VStack(alignment: .leading, spacing: 10) {
 			Text("\(lectures?.count ?? 0) Lectures", bundle: .module)
 				.font(.title3)
 				.fontWeight(.bold)
