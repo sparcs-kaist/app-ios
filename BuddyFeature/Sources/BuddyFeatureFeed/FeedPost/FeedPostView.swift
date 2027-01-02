@@ -137,6 +137,8 @@ struct FeedPostView: View {
   private func column(@ViewBuilder content: () -> some View) -> some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16, content: content)
+        // Keeps the last comment off the comment field.
+        .padding(.bottom)
         .contentWidth()
     }
   }

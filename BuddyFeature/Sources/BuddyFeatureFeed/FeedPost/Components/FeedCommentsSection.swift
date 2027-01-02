@@ -32,13 +32,16 @@ struct FeedCommentsSection: View {
           .font(.headline)
           .padding(.horizontal)
 
-        ForEach(FeedComment.mockList.prefix(4)) { comment in
+        let placeholders = FeedComment.mockList.prefix(4)
+        ForEach(placeholders) { comment in
           FeedCommentRow(comment: .constant(comment), isReply: false, onReply: nil)
             .padding(.horizontal)
             .redacted(reason: .placeholder)
 
-          Divider()
-            .padding(.horizontal)
+          if comment.id != placeholders.last?.id {
+            Divider()
+              .padding(.horizontal)
+          }
         }
       }
     case .loaded where comments.isEmpty:
@@ -85,8 +88,10 @@ struct FeedCommentsSection: View {
             }
           }
 
-          Divider()
-            .padding(.horizontal)
+          if comment.id != comments.last?.id {
+            Divider()
+              .padding(.horizontal)
+          }
         }
       }
       .animation(.spring, value: comments.map(\.id))
