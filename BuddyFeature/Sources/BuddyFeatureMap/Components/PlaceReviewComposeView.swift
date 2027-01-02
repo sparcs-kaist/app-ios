@@ -331,6 +331,8 @@ private struct CameraPicker: UIViewControllerRepresentable {
   }
 }
 
+#if DEBUG
 #Preview {
   PlaceReviewComposeView(place: .mock, viewModel: CampusMapViewModel())
 }
+#endif

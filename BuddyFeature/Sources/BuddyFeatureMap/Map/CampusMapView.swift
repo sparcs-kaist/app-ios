@@ -85,6 +85,7 @@ public struct CampusMapView: View {
 
 // MARK: - Previews
 
+#if DEBUG
 #Preview("Place Card") {
   let viewModel = CampusMapViewModel()
   viewModel.places = CampusPlace.mockList
@@ -94,3 +95,4 @@ public struct CampusMapView: View {
       .padding()
   }
 }
+#endif

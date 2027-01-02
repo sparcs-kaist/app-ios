@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 14/11/2026.
 //
 
+#if DEBUG
 import Foundation
 
 // Every review here is made up for design work. They are generated from the place's ID, so a place
@@ -139,3 +140,4 @@ private struct SeededGenerator {
     return Int(mixed % UInt64(upperBound))
   }
 }
+#endif

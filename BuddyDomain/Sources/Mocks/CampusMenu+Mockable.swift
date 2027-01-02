@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 30/10/2026.
 //
 
+#if DEBUG
 import Foundation
 
 public extension CafeteriaMenu {
@@ -129,3 +130,4 @@ public extension RestaurantMenu {
     ]
   }
 }
+#endif

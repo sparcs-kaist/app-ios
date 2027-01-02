@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import Foundation
 
 extension TaxiLocation: Mockable { }
 

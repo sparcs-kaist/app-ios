@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 30/10/2026.
 //
 
+#if DEBUG
 import Foundation
 
 // Coordinates, names, categories and the shop hours come from the KAIST POI sheet
@@ -433,3 +434,4 @@ public extension OLEVTimetable {
     ]
   ]
 }
+#endif
