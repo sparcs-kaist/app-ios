@@ -136,4 +136,8 @@ class LectureDetailViewModel {
     let loaded = reviews.first { $0.id == own.id }
     return [loaded ?? own] + reviews.filter { $0.id != own.id }
   }
+
+  func syllabusOpened() {
+    analyticsService?.logEvent(LectureDetailViewEvent.syllabusOpened)
+  }
 }

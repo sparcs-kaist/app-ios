@@ -64,7 +64,12 @@ struct FriendTimetableView: View {
     .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
     .sheet(item: $selectedLecture) { item in
       NavigationStack {
-        LectureDetailView(lecture: item.lecture, onAdd: nil, lectureClass: item.lectureClass)
+        LectureDetailView(
+          lecture: item.lecture,
+          onAdd: nil,
+          lectureClass: item.lectureClass,
+          syllabusURL: shownTerm.flatMap { item.lecture.syllabusURL(year: $0.year, semester: $0.semester) }
+        )
           .toolbar {
             ToolbarItem(placement: .cancellationAction) {
               Button(String(localized: "Close", bundle: .module), systemImage: "xmark", role: .close) {
@@ -77,6 +82,12 @@ struct FriendTimetableView: View {
       .presentationDetents([.medium, .large])
       .trailingPresentationPlacement()
     }
+  }
+
+  /// The semester of the timetable on screen, which the menu is ahead of while another loads.
+  private var shownTerm: FriendTimetableTerm? {
+    guard case .loaded(let friendTimetable) = viewModel.state else { return nil }
+    return friendTimetable.term
   }
 
   /// Whether the friend is in class, as their row in the friends list says, kept current by

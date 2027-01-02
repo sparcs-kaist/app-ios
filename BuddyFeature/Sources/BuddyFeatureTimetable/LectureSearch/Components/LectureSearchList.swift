@@ -263,7 +263,10 @@ struct LectureSearchDestination: View {
         isAdded: timetable?.contains(lecture) ?? false,
         isWishlisted: viewModel.isWishlisted(lecture),
         onToggleWishlist: { Task { await viewModel.toggleWishlist(lecture) } },
-        lectureClass: lecture.classes.first
+        lectureClass: lecture.classes.first,
+        syllabusURL: viewModel.selectedSemester.flatMap {
+          lecture.syllabusURL(year: $0.year, semester: $0.semesterType)
+        }
       )
     case .course(let id, let name):
       CourseView(courseID: id, name: name)

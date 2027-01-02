@@ -26,6 +26,8 @@ struct LectureDetailView: View {
   /// Shows a heart in the toolbar when set.
   let onToggleWishlist: (() -> Void)?
   let lectureClass: LectureClass?
+  /// Shows a row for the syllabus when set.
+  let syllabusURL: URL?
 
   init(
     lecture: Lecture,
@@ -35,7 +37,8 @@ struct LectureDetailView: View {
     isAdded: Bool = false,
     isWishlisted: Bool = false,
     onToggleWishlist: (() -> Void)? = nil,
-    lectureClass: LectureClass? = nil
+    lectureClass: LectureClass? = nil,
+    syllabusURL: URL? = nil
   ) {
     self.lecture = lecture
     self.onAdd = onAdd
@@ -45,6 +48,7 @@ struct LectureDetailView: View {
     self.isWishlisted = isWishlisted
     self.onToggleWishlist = onToggleWishlist
     self.lectureClass = lectureClass
+    self.syllabusURL = syllabusURL
   }
 
   private var isOverlapping: Bool { !conflicts.isEmpty }
@@ -58,6 +62,10 @@ struct LectureDetailView: View {
   @State private var isReviewSheetAttached: Bool = false
   /// The review the sheet edits; `nil` when it writes a new one.
   @State private var editingReview: LectureReview?
+
+  @State private var showSyllabus: Bool = false
+  /// As with the review sheet.
+  @State private var isSyllabusSheetAttached: Bool = false
 
   @State private var showCannotAddLectureAlert: Bool = false
   @State private var showReplaceAlert: Bool = false
@@ -79,7 +87,11 @@ struct LectureDetailView: View {
         }
 
         // Lecture Information
-        LectureInformationSection(lecture: lecture, lectureClass: lectureClass)
+        LectureInformationSection(
+          lecture: lecture,
+          lectureClass: lectureClass,
+          onOpenSyllabus: syllabusURL == nil ? nil : { presentSyllabus() }
+        )
 
         if let friends = viewModel.friends, !friends.isEmpty {
           LectureFriendsSection(friends: friends)
@@ -169,6 +181,13 @@ struct LectureDetailView: View {
               .presentationDragIndicator(.visible)
           }
       }
+      if isSyllabusSheetAttached, let syllabusURL {
+        Color.clear
+          .sheet(isPresented: $showSyllabus, onDismiss: { isSyllabusSheetAttached = false }) {
+            SyllabusView(lecture: lecture, url: syllabusURL)
+              .dismissesOnDeepLink()
+          }
+      }
     }
     // In the full-screen lecture search, the timetable preview stays a tap away.
     .lectureSearchTimetablePreview()
@@ -241,6 +260,15 @@ struct LectureDetailView: View {
     isReviewSheetAttached = true
     Task { @MainActor in
       showReviewComposeView = true
+    }
+  }
+
+  /// Attached first, then presented, as the review sheet is.
+  private func presentSyllabus() {
+    viewModel.syllabusOpened()
+    isSyllabusSheetAttached = true
+    Task { @MainActor in
+      showSyllabus = true
     }
   }
 

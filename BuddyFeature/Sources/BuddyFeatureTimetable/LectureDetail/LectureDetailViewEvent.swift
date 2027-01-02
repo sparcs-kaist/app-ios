@@ -11,6 +11,7 @@ import Foundation
 enum LectureDetailViewEvent: Event {
   case courseLoaded
   case reviewsLoaded
+  case syllabusOpened
 
   var source: String { "LectureDetailView" }
 
@@ -20,6 +21,8 @@ enum LectureDetailViewEvent: Event {
       "course_loaded"
     case .reviewsLoaded:
       "reviews_loaded"
+    case .syllabusOpened:
+      "syllabus_opened"
     }
   }
 

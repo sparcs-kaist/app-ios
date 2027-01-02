@@ -151,7 +151,10 @@ public struct TimetableView: View {
             LectureDetailView(
               lecture: item.lecture,
               onAdd: nil,
-              lectureClass: item.lectureClass
+              lectureClass: item.lectureClass,
+              syllabusURL: viewModel.selectedSemester.flatMap {
+                item.lecture.syllabusURL(year: $0.year, semester: $0.semesterType)
+              }
             )
             // On a short screen, such as a phone in landscape or iPhone Duo's outer display, the
             // sheet covers the timetable and its bar is vertical; Close leads that bar.
