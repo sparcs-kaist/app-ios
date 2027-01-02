@@ -70,7 +70,7 @@ public struct TaxiChatView: View {
           room: viewModel.room,
           user: nil,
           isCommitPaymentAvailable: false,
-          onCommitPayment: {},
+          onSendPayment: {},
           safeAreaInsets: reader.safeAreaInsets,
           scrollToBottomTrigger: 0,
           runsUnderVerticalBar: runsUnderVerticalBar
@@ -86,8 +86,8 @@ public struct TaxiChatView: View {
           room: viewModel.room,
           user: viewModel.taxiUser,
           isCommitPaymentAvailable: viewModel.isCommitPaymentAvailable,
-          onCommitPayment: {
-            viewModel.commitPayment()
+          onSendPayment: {
+            showPayMoneyAlert = true
           },
           safeAreaInsets: reader.safeAreaInsets,
           scrollToBottomTrigger: viewModel.scrollToBottomTrigger,

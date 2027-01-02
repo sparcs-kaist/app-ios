@@ -17,7 +17,7 @@ struct ChatCollectionView: UIViewRepresentable {
   let room: TaxiRoom
   let user: TaxiUser?
   let isCommitPaymentAvailable: Bool
-  let onCommitPayment: () -> Void
+  let onSendPayment: () -> Void
   let safeAreaInsets: EdgeInsets
   let scrollToBottomTrigger: Int
   /// Whether the rows run on under iPhone Duo's vertical bar, for when the bar holds nothing of
@@ -110,7 +110,7 @@ struct ChatCollectionView: UIViewRepresentable {
     context.coordinator.room = room
     context.coordinator.user = user
     context.coordinator.isCommitPaymentAvailable = isCommitPaymentAvailable
-    context.coordinator.onCommitPayment = onCommitPayment
+    context.coordinator.onSendPayment = onSendPayment
     context.coordinator.onImageTap = onImageTap
 
     if shouldReload {
@@ -172,7 +172,7 @@ struct ChatCollectionView: UIViewRepresentable {
       room: room,
       user: user,
       isCommitPaymentAvailable: isCommitPaymentAvailable,
-      onCommitPayment: onCommitPayment,
+      onSendPayment: onSendPayment,
       onImageTap: onImageTap
     )
   }
@@ -241,7 +241,7 @@ struct ChatCollectionView: UIViewRepresentable {
     var room: TaxiRoom
     var user: TaxiUser?
     var isCommitPaymentAvailable: Bool
-    var onCommitPayment: () -> Void
+    var onSendPayment: () -> Void
     var onImageTap: (String) -> Void
     var leadingInset: CGFloat = 0
     var trailingInset: CGFloat = 0
@@ -256,14 +256,14 @@ struct ChatCollectionView: UIViewRepresentable {
       room: TaxiRoom,
       user: TaxiUser?,
       isCommitPaymentAvailable: Bool,
-      onCommitPayment: @escaping () -> Void,
+      onSendPayment: @escaping () -> Void,
       onImageTap: @escaping (String) -> Void
     ) {
       self.items = items
       self.room = room
       self.user = user
       self.isCommitPaymentAvailable = isCommitPaymentAvailable
-      self.onCommitPayment = onCommitPayment
+      self.onSendPayment = onSendPayment
       self.onImageTap = onImageTap
       badgeByAuthorID = Dictionary(uniqueKeysWithValues: room.participants.map {
         ($0.id, $0.badge)
@@ -330,7 +330,7 @@ struct ChatCollectionView: UIViewRepresentable {
             ChatAccountBubble(
               content: chat.content,
               isCommitPaymentAvailable: self.isCommitPaymentAvailable,
-              markAsSent: self.onCommitPayment
+              sendPayment: self.onSendPayment
             )
           case .share:
             ChatShareBubble(room: self.room)
@@ -374,7 +374,7 @@ struct ChatCollectionView: UIViewRepresentable {
     room: TaxiRoom.mock,
     user: TaxiUser.mock,
     isCommitPaymentAvailable: false,
-    onCommitPayment: {},
+    onSendPayment: {},
     safeAreaInsets: EdgeInsets(),
     scrollToBottomTrigger: 0
   )
