@@ -159,7 +159,10 @@ let package = Package(
         ),
         .testTarget(
           name: "BuddyFeatureSettingsTests",
-          dependencies: ["BuddyFeatureSettings"]
+          dependencies: [
+            "BuddyFeatureSettings",
+            "BuddyTestSupport"
+          ]
         ),
         .testTarget(
             name: "BuddyFeatureFeedTests",
