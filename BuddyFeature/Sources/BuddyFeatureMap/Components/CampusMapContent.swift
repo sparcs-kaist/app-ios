@@ -55,7 +55,7 @@ struct CampusMapContent: View {
         currentLocation: viewModel.currentLocation?.coordinate,
         route: showsOLEVRoute ? routeCoordinates : [],
         directions: directions,
-        buses: { date in viewModel.olevTimetable.buses(at: date).map(coordinate) },
+        buses: { date in viewModel.olevTimetable.buses(at: date).compactMap(coordinate) },
         onSelect: { selection = $0 }
       )
       .ignoresSafeArea()
@@ -78,13 +78,11 @@ struct CampusMapContent: View {
     return path.roundingCorners(radius: 15)
   }
 
-  /// Places a bus the right distance along the road between its two stops.
-  private func coordinate(of bus: OLEVBusPosition) -> CLLocationCoordinate2D {
-    guard viewModel.olevTimetable.stops.indices.contains(bus.fromStopIndex) else {
-      return CampusMapCamera.mainCampus
-    }
+  /// Places a bus the right distance along the road between its two stops. Nil where neither is known.
+  private func coordinate(of bus: OLEVBusPosition) -> CLLocationCoordinate2D? {
+    guard viewModel.olevTimetable.stops.indices.contains(bus.fromStopIndex) else { return nil }
     let points = viewModel.olevRoad(from: bus.fromStopIndex)
-    guard let first = points.first else { return CampusMapCamera.mainCampus }
+    guard let first = points.first else { return nil }
 
     let lengths = zip(points, points.dropFirst()).map { $0.distance(to: $1) }
     var remaining = lengths.reduce(0, +) * bus.fraction

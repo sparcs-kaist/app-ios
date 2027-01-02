@@ -200,7 +200,7 @@ struct OLEVRouteList: View {
 
   var body: some View {
     TimelineView(.periodic(from: .now, by: 15)) { context in
-      let buses = timetable.buses(at: context.date)
+      let busStopIDs = stopsWithBusAhead(at: context.date)
 
       VStack(alignment: .leading, spacing: 0) {
         ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
@@ -214,7 +214,7 @@ struct OLEVRouteList: View {
                 isCurrent: isCurrent,
                 isFirst: index == stops.startIndex,
                 isLast: index == stops.index(before: stops.endIndex),
-                hasBusAhead: buses.contains { $0.fromStopIndex == index }
+                hasBusAhead: busStopIDs.contains(stop.id)
               )
 
               VStack(alignment: .leading, spacing: 0) {
@@ -246,6 +246,15 @@ struct OLEVRouteList: View {
         }
       }
     }
+  }
+
+  /// The listed stops that a bus last left. A stop the map has no place for isn't listed, so a bus that
+  /// left one counts for the stop before it.
+  private func stopsWithBusAhead(at date: Date) -> Set<String> {
+    let listed = Set(stops.map(\.id))
+    return Set(timetable.buses(at: date).compactMap { bus in
+      timetable.stops[...bus.fromStopIndex].last { listed.contains($0.placeID) }?.placeID
+    })
   }
 
   /// The line with this stop's dot on it, and a bus below the dot when one is on its way to the

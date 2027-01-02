@@ -432,6 +432,33 @@ struct CampusMapRepositoryTests {
     ])
   }
 
+  /// The roads stay with their own stops when one of them isn't among the places.
+  @Test(arguments: [
+    (["s2", "s3"], [[], [127.363, 127.362, 127.361], []]),
+    (["s1", "s3"], [[], [], [127.361, 127.360]]),
+    (["s1", "s2"], [[127.360, 127.361, 127.362, 127.363], [], []])
+  ] as [([String], [[Double]])])
+  func aStopMissingFromThePlacesKeepsTheOtherRoads(known: [String], roads: [[Double]]) async throws {
+    let line = #"{"features":[{"geometry":{"coordinates":[[127.360,36.370],[127.361,36.370],[127.362,36.370],[127.363,36.370],[127.362,36.370],[127.361,36.370],[127.360,36.370]]},"properties":{"route_id":"r"}}]}"#
+    let stub = try MapAPIStub(files: ["bus_routes.geojson": line])
+    let manifest = stub.manifest
+    stub.respond { target in
+      target.path == "/bus/routes" ? (200, #"""
+        [{"id":"r","kind":"OLEV","loop":true,
+          "stops":[{"location_id":"s1","minutes":0},{"location_id":"s2","minutes":4},{"location_id":"s3","minutes":10},{"location_id":"s1","minutes":15}],
+          "timetables":[]}]
+        """#) : (200, manifest)
+    }
+    let places = [("s1", 127.360), ("s2", 127.363), ("s3", 127.361)].filter { known.contains($0.0) }.map { id, longitude in
+      CampusPlace(id: id, name: id, nameKo: id, category: .olevStop, latitude: 36.3701, longitude: longitude)
+    }
+
+    let timetable = try #require(try await stub.repository.fetchOLEVTimetable(places: places))
+
+    #expect(timetable.stops.map(\.placeID) == ["s1", "s2", "s3"])
+    #expect(timetable.stops.map { $0.path.map(\.longitude) } == roads)
+  }
+
   @Test func theTimetableSurvivesAMissingLine() async throws {
     let stub = try MapAPIStub(files: [:])
     stub.respond { target in

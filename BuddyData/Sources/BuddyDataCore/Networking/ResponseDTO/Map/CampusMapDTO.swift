@@ -359,11 +359,26 @@ struct BusRouteDTO: Decodable {
     )
   }
 
+  /// The road from each stop to the next, empty on either side of one that isn't among the places: where
+  /// the line passes that one is unknown.
+  private static func legs(of line: [OLEVTimetable.PathPoint], at stops: [CampusPlace?]) -> [[OLEVTimetable.PathPoint]] {
+    let known = stops.indices.filter { stops[$0] != nil }
+    var legs = [[OLEVTimetable.PathPoint]](repeating: [], count: max(stops.count - 1, 0))
+    let cuts = cut(
+      line, at: stops.compactMap { $0 }, startsAtFirst: known.first == stops.startIndex, endsAtLast: known.last == stops.indices.last
+    )
+    for (leg, ends) in zip(cuts, zip(known, known.dropFirst())) where ends.1 == ends.0 + 1 {
+      legs[ends.0] = leg
+    }
+    return legs
+  }
+
   /// Cuts the line where it passes each stop. A road can be driven twice, so each stop is looked for
   /// past the one before it, and only as far as leaves the later stops somewhere to be: all cuts
   /// are chosen together, for the least total distance between stops and line.
-  private static func legs(of line: [OLEVTimetable.PathPoint], at stops: [CampusPlace?]) -> [[OLEVTimetable.PathPoint]] {
-    let stops = stops.compactMap { $0 }
+  private static func cut(
+    _ line: [OLEVTimetable.PathPoint], at stops: [CampusPlace], startsAtFirst: Bool, endsAtLast: Bool
+  ) -> [[OLEVTimetable.PathPoint]] {
     guard line.count >= stops.count, stops.count > 1 else { return [] }
 
     // best[i]: the least total for the stops so far with the last of them at or before point i.
@@ -378,8 +393,9 @@ struct BusRouteDTO: Decodable {
         let before = order == 0 ? 0 : index == 0 ? .infinity : best[index - 1]
         let total = before + (x * x + y * y)
         let carried = index == 0 ? .infinity : next[index - 1]
-        // The line starts at the first stop and ends at the last.
-        let isAllowed = order == 0 ? index == 0 : order < stops.count - 1 || index == line.count - 1
+        // The line starts at the route's first stop and ends at its last.
+        let isAllowed = (order > 0 || !startsAtFirst || index == 0)
+          && (order < stops.count - 1 || !endsAtLast || index == line.count - 1)
         if isAllowed, total <= carried {
           next[index] = total
           choice[index] = index
