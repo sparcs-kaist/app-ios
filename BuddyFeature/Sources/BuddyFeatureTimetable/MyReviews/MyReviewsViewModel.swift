@@ -10,9 +10,20 @@ import BuddyDomain
 
 @MainActor
 @Observable
-final class MyReviewsViewModel: MyReviewsViewModelProtocol {
+final class MyReviewsViewModel: MyReviewsViewModelProtocol, ContentLoading {
   // MARK: - Properties
-  private(set) var state: MyReviewsViewState = .loading
+  var state: MyReviewsViewState = .loading
+  var alertState: AlertState?
+  var isAlertPresented: Bool = false
+
+  /// What's shown is from before a review was saved: the lecture just reviewed would still offer
+  /// to write a review, which would replace it.
+  @ObservationIgnored private var isOutOfDate = false
+
+  var hasContent: Bool {
+    guard !isOutOfDate, case .loaded = state else { return false }
+    return true
+  }
 
   // MARK: - Dependencies
   @ObservationIgnored @Injected(\.userUseCase) private var userUseCase: UserUseCaseProtocol?
@@ -26,31 +37,35 @@ final class MyReviewsViewModel: MyReviewsViewModelProtocol {
   func load() async {
     if case .loaded = state { return }
     state = .loading
-    await fetch(keepingCurrentOnFailure: false)
+    await fetch()
   }
 
   func refresh() async {
-    await fetch(keepingCurrentOnFailure: true)
+    await fetch()
   }
 
   func reviewSaved() async {
     analyticsService?.logEvent(MyReviewsViewEvent.reviewSaved)
-    // What's shown is out of date: a lecture just reviewed would still offer to write a review,
-    // which would replace it.
-    await fetch(keepingCurrentOnFailure: false)
+    isOutOfDate = true
+    await fetch()
   }
 
   // MARK: - Private
-  private func fetch(keepingCurrentOnFailure: Bool) async {
-    do {
-      state = .loaded(try await fetchMyReviews())
-      analyticsService?.logEvent(MyReviewsViewEvent.reviewsLoaded)
-    } catch {
-      // Leaving the screen cancels its load; the next appearance starts another.
-      guard !Task.isCancelled else { return }
-      crashlyticsService?.recordException(error: error)
-      if keepingCurrentOnFailure, case .loaded = state { return }
-      state = .error(message: error.localizedDescription)
+  private func fetch() async {
+    await load(
+      failureTitle: String(localized: "Couldn’t Load Your Reviews", bundle: .module),
+      retry: { [weak self] in await self?.refresh() }
+    ) {
+      do {
+        state = .loaded(try await fetchMyReviews())
+        isOutOfDate = false
+        analyticsService?.logEvent(MyReviewsViewEvent.reviewsLoaded)
+      } catch {
+        // Leaving the screen cancels its load; the next appearance starts another.
+        guard !Task.isCancelled else { return }
+        crashlyticsService?.recordException(error: error)
+        throw error
+      }
     }
   }
 

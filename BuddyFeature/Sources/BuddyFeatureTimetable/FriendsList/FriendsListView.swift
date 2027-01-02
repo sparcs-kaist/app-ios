@@ -7,6 +7,7 @@
 
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 import FirebaseAnalytics
 import TipKit
 
@@ -58,13 +59,7 @@ struct FriendsListView: View {
           .dismissesOnDeepLink()
           .navigationTransition(.zoom(sourceID: "addFriends", in: sheetTransition))
       }
-      .alert(item: $viewModel.alertState) { state in
-        Alert(
-          title: Text(state.title),
-          message: Text(state.message),
-          dismissButton: .default(Text("OK", bundle: .module))
-        )
-      }
+      .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
       .task {
         await viewModel.load()
         await viewModel.loadMyCode()
@@ -78,21 +73,9 @@ struct FriendsListView: View {
     // start instead of setting it up again when friends arrive.
     if let friends = listedFriends {
       friendsList(friends)
-    } else if case .error(let message) = viewModel.viewState {
-      ContentUnavailableView {
-        Label {
-          Text("Couldn’t Load Friends", bundle: .module)
-        } icon: {
-          Image(systemName: "exclamationmark.triangle")
-        }
-      } description: {
-        Text(message)
-      } actions: {
-        Button {
-          Task { await viewModel.load() }
-        } label: {
-          Text("Try Again", bundle: .module)
-        }
+    } else if case .error(let message) = viewModel.state {
+      LoadFailedView(String(localized: "Couldn’t Load Friends", bundle: .module), message: message) {
+        await viewModel.load()
       }
     } else {
       ContentUnavailableView {
@@ -123,7 +106,7 @@ struct FriendsListView: View {
 
   /// The friends to list: placeholders while loading, nil when there's no list to show.
   private var listedFriends: [Friend]? {
-    switch viewModel.viewState {
+    switch viewModel.state {
     case .loading: Self.placeholderFriends
     case .loaded(let friends): friends
     case .empty, .error: nil
@@ -131,7 +114,7 @@ struct FriendsListView: View {
   }
 
   private var isLoading: Bool {
-    viewModel.viewState == .loading
+    viewModel.state == .loading
   }
 
   private func friendsList(_ friends: [Friend]) -> some View {
@@ -197,7 +180,7 @@ struct FriendsListView: View {
       prompt: Text("Search Friends", bundle: .module)
     )
     .refreshable {
-      await viewModel.load()
+      await viewModel.refresh()
     }
   }
 

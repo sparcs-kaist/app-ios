@@ -190,15 +190,8 @@ struct LectureReviewCell: View {
     case let .finished(text):
       SummarisationView(text: text)
     case let .failed(message):
-      VStack(alignment: .leading, spacing: 8) {
-        Label(message, systemImage: "exclamationmark.triangle")
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-        Button(String(localized: "Try Again", bundle: .module), systemImage: "arrow.clockwise") {
-          summaries?.summarise(review)
-        }
-        .font(.footnote)
-        .buttonStyle(.glass)
+      LoadFailedNote(message) {
+        summaries?.summarise(review)
       }
     }
   }

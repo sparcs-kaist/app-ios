@@ -40,14 +40,8 @@ struct CreditCalculationView: View {
 				.redacted(reason: .placeholder)
 				.disabled(true)
 			case .error(let message):
-				ContentUnavailableView {
-					Label(String(localized: "Error", bundle: .module), systemImage: "exclamationmark.triangle")
-				} description: {
-					Text(message)
-				} actions: {
-					Button(String(localized: "Retry", bundle: .module)) {
-						Task { await viewModel.load() }
-					}
+				LoadFailedView(String(localized: "Unable to Load Credits", bundle: .module), message: message) {
+					await viewModel.load()
 				}
 			case .loaded:
 				CreditsOverview(

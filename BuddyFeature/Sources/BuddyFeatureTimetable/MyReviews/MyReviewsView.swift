@@ -50,14 +50,8 @@ public struct MyReviewsView: View {
             .refreshable { await viewModel.refresh() }
         }
       case let .error(message):
-        ContentUnavailableView {
-          Label(String(localized: "Couldn’t Load Your Reviews", bundle: .module), systemImage: "exclamationmark.triangle")
-        } description: {
-          Text(message)
-        } actions: {
-          Button(String(localized: "Try Again", bundle: .module)) {
-            Task { await viewModel.load() }
-          }
+        LoadFailedView(String(localized: "Couldn’t Load Your Reviews", bundle: .module), message: message) {
+          await viewModel.load()
         }
       }
     }
@@ -68,6 +62,7 @@ public struct MyReviewsView: View {
     .navigationTitle(String(localized: "My Reviews", bundle: .module))
     .navigationBarTitleDisplayMode(.inline)
     .task { await viewModel.load() }
+    .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
     .sheet(item: $composition) { composition in
       ReviewComposeView(
         lectureID: composition.lecture.lectureID,

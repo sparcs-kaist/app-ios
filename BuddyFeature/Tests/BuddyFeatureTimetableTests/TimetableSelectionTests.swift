@@ -11,6 +11,7 @@ struct TimetableSelectionTests {
     Container.shared.v2TimetableUseCase.register { nil }
     Container.shared.crashlyticsService.register { nil }
     Container.shared.analyticsService.register { nil }
+    Container.shared.timetableIndexingService.register { nil }
   }
 
   private var archived: Semester {

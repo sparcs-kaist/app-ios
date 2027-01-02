@@ -131,12 +131,9 @@ struct ReviewDigestCard: View {
   private func failure(_ message: String) -> some View {
     VStack(alignment: .leading, spacing: 12) {
       header(title: String(localized: "Review Summary", bundle: .module))
-      Text(message)
-        .foregroundStyle(.secondary)
-      Button(String(localized: "Try Again", bundle: .module), systemImage: "arrow.clockwise") {
+      LoadFailedNote(message) {
         model.requestSummary(of: reviews)
       }
-      .buttonStyle(.glass)
     }
   }
 

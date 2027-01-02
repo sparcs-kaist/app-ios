@@ -12,9 +12,9 @@ import BuddyDomain
 
 @MainActor
 @Observable
-final class FriendsListViewModel {
+final class FriendsListViewModel: ContentLoading {
   // MARK: - State
-  var viewState: FriendsListViewState = .loading
+  var state: FriendsListViewState = .loading
 
   /// The user's own invite code, or `nil` while loading / when the endpoint is
   /// unavailable (it 404s on production for now).
@@ -27,6 +27,11 @@ final class FriendsListViewModel {
   var addFriendError: AlertState?
 
   var alertState: AlertState?
+  var isAlertPresented = false
+
+  var hasContent: Bool {
+    if case .loaded = state { true } else { false }
+  }
 
   // MARK: - Dependencies
   @ObservationIgnored @Injected(\.friendUseCase) private var friendUseCase: FriendUseCaseProtocol?
@@ -38,19 +43,35 @@ final class FriendsListViewModel {
   @ObservationIgnored private var loadGeneration = 0
 
   // MARK: - Loading
+  /// Loads the friends, quietly keeping the ones shown if that fails.
   func load() async {
+    await load(alerts: false)
+  }
+
+  /// Loads the friends again because you asked, and says so if that fails.
+  func refresh() async {
+    await load(alerts: true)
+  }
+
+  private func load(alerts: Bool) async {
     guard let friendUseCase else { return }
     loadGeneration += 1
     let request = loadGeneration
-    do {
-      let list = try await friendUseCase.fetchFriends()
-      guard request == loadGeneration else { return }
-      apply(friends: list.friends)
-      analyticsService?.logEvent(FriendsListViewEvent.friendsLoaded)
-    } catch {
-      guard request == loadGeneration else { return }
-      crashlyticsService?.recordException(error: error)
-      viewState = .error(message: error.localizedDescription)
+    await load(
+      failureTitle: String(localized: "Couldn’t Load Friends", bundle: .module),
+      alerts: alerts,
+      retry: { [weak self] in await self?.refresh() }
+    ) {
+      do {
+        let list = try await friendUseCase.fetchFriends()
+        guard request == loadGeneration else { return }
+        apply(friends: list.friends)
+        analyticsService?.logEvent(FriendsListViewEvent.friendsLoaded)
+      } catch {
+        guard request == loadGeneration else { return }
+        crashlyticsService?.recordException(error: error)
+        throw error
+      }
     }
   }
 
@@ -121,6 +142,10 @@ final class FriendsListViewModel {
     do {
       try await friendUseCase.deleteFriend(id: friend.id)
       analyticsService?.logEvent(FriendsListViewEvent.friendDeleted)
+      // In case the list can't be loaded again, which leaves this one on screen.
+      if case .loaded(let friends) = state {
+        apply(friends: friends.filter { $0.id != friend.id })
+      }
       await load()
     } catch {
       crashlyticsService?.recordException(error: error)
@@ -133,6 +158,13 @@ final class FriendsListViewModel {
     do {
       try await friendUseCase.setFavorite(id: friend.id, isFavorite: !friend.isFavorite)
       analyticsService?.logEvent(FriendsListViewEvent.favoriteToggled)
+      // As after a delete.
+      if case .loaded(let friends) = state {
+        apply(friends: friends.map {
+          guard $0.id == friend.id else { return $0 }
+          return Friend(id: $0.id, name: $0.name, isFavorite: !friend.isFavorite, hasScheduleNow: $0.hasScheduleNow)
+        })
+      }
       await load()
     } catch {
       crashlyticsService?.recordException(error: error)
@@ -146,14 +178,14 @@ final class FriendsListViewModel {
   /// stays stable across reloads.
   private func apply(friends: [Friend]) {
     guard !friends.isEmpty else {
-      viewState = .empty
+      state = .empty
       return
     }
     let sorted = friends.sorted { lhs, rhs in
       if lhs.isFavorite != rhs.isFavorite { return lhs.isFavorite }
       return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
     }
-    viewState = .loaded(friends: sorted)
+    state = .loaded(friends: sorted)
   }
 
   private func presentError(_ error: Error) {
@@ -161,5 +193,6 @@ final class FriendsListViewModel {
       title: String(localized: "Something Went Wrong", bundle: .module),
       message: error.localizedDescription
     )
+    isAlertPresented = true
   }
 }

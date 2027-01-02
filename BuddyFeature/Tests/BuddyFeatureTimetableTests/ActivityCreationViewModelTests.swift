@@ -1,9 +1,16 @@
 import Testing
+import Factory
 import BuddyDomain
 @testable import BuddyFeatureTimetable
 
 @MainActor
 struct ActivityCreationViewModelTests {
+  init() {
+    Container.shared.foundationModelsUseCase.register { nil }
+    Container.shared.crashlyticsService.register { nil }
+    Container.shared.analyticsService.register { nil }
+  }
+
   @Test func successfulMutationWithFailedRefreshRetriesOnlyTheFetch() async {
     let model = ActivityCreationViewModel()
     let draft = TimetableActivityDraft(title: "Study", location: "", day: .mon, begin: 660, end: 720)

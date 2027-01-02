@@ -64,14 +64,8 @@ struct LectureSearchList: View {
         case .loading:
           skeleton
         case .error(let message):
-          ContentUnavailableView {
-            Label(String(localized: "Error", bundle: .module), systemImage: "exclamationmark.circle")
-          } description: {
-            Text(message)
-          } actions: {
-            Button(String(localized: "Retry", bundle: .module)) {
-              viewModel.retry()
-            }
+          LoadFailedView(String(localized: "Unable to Search Lectures", bundle: .module), message: message) {
+            viewModel.retry()
           }
         case .loaded:
           if viewModel.courses.isEmpty {

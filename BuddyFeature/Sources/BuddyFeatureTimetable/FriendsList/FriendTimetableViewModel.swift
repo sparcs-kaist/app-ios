@@ -10,11 +10,11 @@ import BuddyDomain
 
 @MainActor
 @Observable
-final class FriendTimetableViewModel {
+final class FriendTimetableViewModel: ContentLoading {
   let friend: Friend
 
   // MARK: - State
-  var viewState: FriendTimetableViewState = .loading
+  var state: FriendTimetableViewState = .loading
   /// The semesters the friend has a timetable for, newest first.
   private(set) var terms: [FriendTimetableTerm] = []
   private(set) var selectedTerm: FriendTimetableTerm?
@@ -30,6 +30,11 @@ final class FriendTimetableViewModel {
   /// Whether the friend is in class: as opened, then as the server says on each pull to refresh.
   private(set) var hasScheduleNow: Bool?
   var alertState: AlertState?
+  var isAlertPresented = false
+
+  var hasContent: Bool {
+    if case .loaded = state { true } else { false }
+  }
 
   /// How long, once the friend's semesters are in, to keep waiting for the current semester
   /// before opening on the newest instead.
@@ -72,6 +77,7 @@ final class FriendTimetableViewModel {
         title: String(localized: "Something Went Wrong", bundle: .module),
         message: error.localizedDescription
       )
+      isAlertPresented = true
     }
   }
 
@@ -79,26 +85,31 @@ final class FriendTimetableViewModel {
   /// current semester, or else the newest, and keeps the selection across reloads.
   func load() async {
     guard let friendUseCase else { return }
-    do {
-      // Asked alongside the friend's semesters. Usually cached and so already there; when it
-      // isn't, a slow answer only gets a short grace, so it can't hold the timetable up.
-      let currentTask = selectedTerm == nil ? Task { await self.currentTerm() } : nil
-      let terms = try await friendUseCase.fetchSharedTimetableTerms(friendID: friend.id)
-      if let currentTask,
-         let current = await Self.value(of: currentTask, within: Self.currentTermGrace),
-         terms.contains(current) {
-        selectedTerm = current
+    await load(
+      failureTitle: String(localized: "Unable to Load Timetable", bundle: .module),
+      retry: { [weak self] in await self?.load() }
+    ) {
+      do {
+        // Asked alongside the friend's semesters. Usually cached and so already there; when it
+        // isn't, a slow answer only gets a short grace, so it can't hold the timetable up.
+        let currentTask = selectedTerm == nil ? Task { await self.currentTerm() } : nil
+        let terms = try await friendUseCase.fetchSharedTimetableTerms(friendID: friend.id)
+        if let currentTask,
+           let current = await Self.value(of: currentTask, within: Self.currentTermGrace),
+           terms.contains(current) {
+          selectedTerm = current
+        }
+        self.terms = terms
+        guard let term = selectedTerm.flatMap({ terms.contains($0) ? $0 : nil }) ?? terms.first else {
+          selectedTerm = nil
+          state = .empty
+          return
+        }
+        await show(term)
+      } catch {
+        crashlyticsService?.recordException(error: error)
+        throw error
       }
-      self.terms = terms
-      guard let term = selectedTerm.flatMap({ terms.contains($0) ? $0 : nil }) ?? terms.first else {
-        selectedTerm = nil
-        viewState = .empty
-        return
-      }
-      await show(term)
-    } catch {
-      crashlyticsService?.recordException(error: error)
-      viewState = .error(message: error.localizedDescription)
     }
   }
 
@@ -163,23 +174,30 @@ final class FriendTimetableViewModel {
     guard let friendUseCase else { return }
     generation += 1
     let request = generation
-    if case .loaded = viewState {} else { viewState = .loading }
+    if case .loaded = state {} else { state = .loading }
     selectedTerm = term
     isLoadingTimetable = true
-    do {
-      async let own = ownLectureIDs(in: term)
-      let timetable = try await friendUseCase.fetchSharedTimetable(friendID: friend.id, term: term)
-      let ownIDs = await own
-      guard request == generation else { return }
-      isLoadingTimetable = false
-      sharedLectureIDs = ownIDs.intersection(timetable.timetable.lectures.map(\.id))
-      viewState = .loaded(timetable)
-      analyticsService?.logEvent(FriendTimetableViewEvent.timetableLoaded)
-    } catch {
-      guard request == generation else { return }
-      isLoadingTimetable = false
-      crashlyticsService?.recordException(error: error)
-      viewState = .error(message: error.localizedDescription)
+    await load(
+      failureTitle: String(localized: "Unable to Load Timetable", bundle: .module),
+      retry: { [weak self] in await self?.show(term) }
+    ) {
+      do {
+        async let own = ownLectureIDs(in: term)
+        let timetable = try await friendUseCase.fetchSharedTimetable(friendID: friend.id, term: term)
+        let ownIDs = await own
+        guard request == generation else { return }
+        isLoadingTimetable = false
+        sharedLectureIDs = ownIDs.intersection(timetable.timetable.lectures.map(\.id))
+        state = .loaded(timetable)
+        analyticsService?.logEvent(FriendTimetableViewEvent.timetableLoaded)
+      } catch {
+        guard request == generation else { return }
+        isLoadingTimetable = false
+        // The timetable already on screen stays, so its semester is the one selected again.
+        if case .loaded(let shown) = state { selectedTerm = shown.term }
+        crashlyticsService?.recordException(error: error)
+        throw error
+      }
     }
   }
 }

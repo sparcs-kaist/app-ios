@@ -12,15 +12,9 @@ import BuddyDomain
 /// page shows in the list as soon as the user goes back.
 @MainActor
 @Observable
-final class TimetableSharingViewModel {
-  enum ListState: Equatable {
-    case loading
-    case loaded
-    case error(message: String)
-  }
-
+final class TimetableSharingViewModel: ContentLoading {
   // MARK: - State
-  private(set) var listState: ListState = .loading
+  var state: LoadState = .loading
   /// The semesters with something to share, newest first.
   private(set) var semesters: [Semester] = []
   /// Each semester's choices and which one friends see, by `Semester.id`.
@@ -30,6 +24,9 @@ final class TimetableSharingViewModel {
   /// Semesters whose choice is being saved; their choices wait until it's done.
   private(set) var savingSemesters: Set<String> = []
   var alertState: AlertState?
+  var isAlertPresented = false
+
+  var hasContent: Bool { state == .loaded }
 
   /// Per semester, bumped by every load and every change, so an answer to an older
   /// request, such as a load that began before the user chose, can't replace a newer one.
@@ -51,18 +48,23 @@ final class TimetableSharingViewModel {
   /// one even when it has neither, since that's the one friends look at most.
   func load() async {
     guard let timetableUseCase, let sharingUseCase else { return }
-    do {
-      async let all = timetableUseCase.getSemesters()
-      async let terms = sharingUseCase.fetchSharableTerms()
-      let current = try? await timetableUseCase.getCurrentSemesters()
-      let sharable = try await terms
-      semesters = try await all
-        .filter { $0 == current || sharable.contains(FriendTimetableTerm(year: $0.year, semester: $0.semesterType)) }
-        .sorted(by: >)
-      listState = .loaded
-    } catch {
-      crashlyticsService?.recordException(error: error)
-      listState = .error(message: error.localizedDescription)
+    await load(
+      failureTitle: String(localized: "Unable to Load Timetable", bundle: .module),
+      retry: { [weak self] in await self?.load() }
+    ) {
+      do {
+        async let all = timetableUseCase.getSemesters()
+        async let terms = sharingUseCase.fetchSharableTerms()
+        let current = try? await timetableUseCase.getCurrentSemesters()
+        let sharable = try await terms
+        semesters = try await all
+          .filter { $0 == current || sharable.contains(FriendTimetableTerm(year: $0.year, semester: $0.semesterType)) }
+          .sorted(by: >)
+        state = .loaded
+      } catch {
+        crashlyticsService?.recordException(error: error)
+        throw error
+      }
     }
   }
 
@@ -92,6 +94,8 @@ final class TimetableSharingViewModel {
     } catch {
       guard isLatest(request, for: semester) else { return }
       crashlyticsService?.recordException(error: error)
+      // Loads again whenever its row reappears, which nobody asked for: what's shown stays.
+      if case .loaded = sharings[semester.id] { return }
       sharings[semester.id] = .error(message: error.localizedDescription)
     }
   }
@@ -136,6 +140,7 @@ final class TimetableSharingViewModel {
         title: String(localized: "Couldn’t Change Sharing", bundle: .module),
         message: error.localizedDescription
       )
+      isAlertPresented = true
     }
   }
 
