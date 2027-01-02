@@ -92,6 +92,7 @@ struct TaxiRoomWeekList: View {
               Text(section.title)
                 .font(.title3)
                 .fontWeight(.bold)
+                .accessibilityAddTraits(.isHeader)
               Spacer()
             }
             .padding(.horizontal)
@@ -102,6 +103,7 @@ struct TaxiRoomWeekList: View {
                 .onTapGesture {
                   onSelectRoom(room)
                 }
+                .accessibilityAddTraits(.isButton)
             }
           }
           .id(section.id)

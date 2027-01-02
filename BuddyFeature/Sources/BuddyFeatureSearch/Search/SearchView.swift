@@ -192,6 +192,7 @@ public struct SearchView: View {
           .onTapGesture {
             selectedRoom = room
           }
+          .accessibilityAddTraits(.isButton)
           .redacted(reason: viewModel.state == .loading ? .placeholder : [])
           .disabled(viewModel.state == .loading)
       }

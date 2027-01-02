@@ -20,6 +20,8 @@ struct TaxiRoomStatusIndicator: View {
   var body: some View {
     HStack(spacing: 3) {
       Image(systemName: symbol)
+        // VoiceOver reads a checkmark as the whole card being selected.
+        .accessibilityHidden(true)
       title
     }
     .font(.caption.weight(.semibold))
