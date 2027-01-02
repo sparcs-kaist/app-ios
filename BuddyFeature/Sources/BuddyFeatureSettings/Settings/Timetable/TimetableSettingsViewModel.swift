@@ -54,7 +54,8 @@ final class TimetableSettingsViewModel: TimetableSettingsViewModelProtocol {
     } catch {
       logger.error("Failed to load interested departments: \(error.localizedDescription, privacy: .public)")
       crashlyticsService?.recordException(error: error)
-      state = .error(message: error.localizedDescription)
+      // Loads again whenever the screen reappears, which nobody asked for: what's shown stays.
+      if departments.isEmpty { state = .error(message: error.localizedDescription) }
     }
   }
 

@@ -15,13 +15,15 @@ private let logger = Logger(subsystem: "org.sparcs.soap", category: "Notificatio
 
 @MainActor
 @Observable
-final class NotificationSettingsViewModel: NotificationSettingsViewModelProtocol {
+final class NotificationSettingsViewModel: NotificationSettingsViewModelProtocol, ContentLoading {
   // MARK: - Properties
   var state: NotificationSettingsViewState = .loading
   var preferences: [NotificationCategory: Bool] = [:]
   var isAllowedBySystem: Bool = true
   var alertState: AlertState?
   var isAlertPresented: Bool = false
+
+  var hasContent: Bool { !preferences.isEmpty }
 
   /// The values last loaded from or saved to the server, which a failed change goes back to.
   @ObservationIgnored private var savedPreferences: [NotificationCategory: Bool] = [:]
@@ -39,19 +41,20 @@ final class NotificationSettingsViewModel: NotificationSettingsViewModelProtocol
     await refreshSystemPermission()
     guard let fcmUseCase else { return }
 
-    // Coming back from the system's Settings should not flash a spinner over switches already shown.
-    if preferences.isEmpty {
-      state = .loading
-    }
-    do {
-      let loaded = try await fcmUseCase.notificationPreferences()
-      preferences = loaded
-      savedPreferences = loaded
-      state = .loaded
-    } catch {
-      logger.error("Failed to load notification preferences: \(error.localizedDescription, privacy: .public)")
-      crashlyticsService?.recordException(error: error)
-      state = .error(message: error.localizedDescription)
+    await load(
+      failureTitle: String(localized: "Couldn’t Load Notifications", bundle: .module),
+      retry: { [weak self] in await self?.load() }
+    ) {
+      do {
+        let loaded = try await fcmUseCase.notificationPreferences()
+        preferences = loaded
+        savedPreferences = loaded
+        state = .loaded
+      } catch {
+        logger.error("Failed to load notification preferences: \(error.localizedDescription, privacy: .public)")
+        crashlyticsService?.recordException(error: error)
+        throw error
+      }
     }
   }
 
