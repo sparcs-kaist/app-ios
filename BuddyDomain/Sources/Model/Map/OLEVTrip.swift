@@ -61,7 +61,7 @@ extension OLEVTimetable {
     walksToStops: [TimeInterval?],
     walksFromStops: [TimeInterval?],
     directWalk: TimeInterval?,
-    calendar: Calendar = .current
+    calendar: Calendar = .kaist
   ) -> OLEVRide? {
     guard walksToStops.count == stops.count, walksFromStops.count == stops.count else { return nil }
     let departures = departures(on: calendar.component(.weekday, from: date))

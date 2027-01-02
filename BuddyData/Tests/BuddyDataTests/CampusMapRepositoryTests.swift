@@ -465,6 +465,27 @@ struct CampusMapRepositoryTests {
     #expect(timetable.buses(at: wednesday.addingTimeInterval(86_400), calendar: calendar).isEmpty)
   }
 
+  /// Without being told a calendar: the shuttle runs on campus time, wherever the phone is.
+  @Test func listsTheFirstDayWithABusToCome() throws {
+    let timetable = OLEVTimetable(
+      services: [.init(days: [2, 3, 4, 5, 6], departures: [600, 660])], stops: [.init(placeID: "s", offset: 5)]
+    )
+    func departures(after date: String) throws -> [String] {
+      timetable.departuresOfNextServiceDay(at: "s", after: try Date(date, strategy: .iso8601))
+        .map { $0.formatted(.iso8601) }
+    }
+    let friday = ["2027-01-08T01:05:00Z", "2027-01-08T02:05:00Z"], monday = ["2027-01-11T01:05:00Z", "2027-01-11T02:05:00Z"]
+
+    // Friday at 10:30 on campus, with one gone by.
+    #expect(try departures(after: "2027-01-08T01:30:00Z") == friday)
+    // Later that Friday, and early on Monday while it is still Sunday in London.
+    #expect(try departures(after: "2027-01-08T09:00:00Z") == monday)
+    #expect(try departures(after: "2027-01-10T16:00:00Z") == monday)
+    let early = try Date("2027-01-10T16:00:00Z", strategy: .iso8601)
+    #expect(timetable.arrivals(at: "s", around: early).next?.formatted(.iso8601) == monday[0])
+    #expect(timetable.departuresOfNextServiceDay(at: "elsewhere", after: .now).isEmpty)
+  }
+
   // MARK: - Menus
 
   @Test func readsTheMenusOfTheCafeteriasOnTheMap() async throws {

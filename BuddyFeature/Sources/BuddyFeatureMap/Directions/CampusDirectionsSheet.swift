@@ -219,7 +219,7 @@ struct CampusDirectionsSheet: View {
   }
 
   private func timeText(_ date: Date) -> String {
-    date.formatted(date: .omitted, time: .shortened)
+    date.koreaTimeString
   }
 }
 

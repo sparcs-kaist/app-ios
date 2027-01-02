@@ -28,21 +28,11 @@ struct OLEVArrivalsView: View {
     TimelineView(.periodic(from: .now, by: 15)) { context in
       switch style {
       case .full:
-        full(schedule(around: context.date), now: context.date)
+        full(timetable.departuresOfNextServiceDay(at: stop.id, after: context.date), now: context.date)
       case .compact:
         compact(timetable.arrivals(at: stop.id, around: context.date), now: context.date)
       }
     }
-  }
-
-  private func schedule(around now: Date) -> [Date] {
-    let calendar = Calendar.current
-    for dayOffset in 0...7 {
-      guard let day = calendar.date(byAdding: .day, value: dayOffset, to: now) else { continue }
-      let arrivals = timetable.scheduledArrivals(at: stop.id, on: day, calendar: calendar)
-      if !arrivals.isEmpty { return arrivals }
-    }
-    return []
   }
 
   private func full(_ arrivals: [Date], now: Date) -> some View {
@@ -54,7 +44,7 @@ struct OLEVArrivalsView: View {
           .font(.title3.weight(.bold))
         Spacer(minLength: 8)
         if let day = arrivals.first {
-          Text(day, format: .dateTime.month(.abbreviated).day().weekday(.abbreviated))
+          Text(day, format: .dateTime.month(.abbreviated).day().weekday(.abbreviated).inKorea)
             .font(.caption)
             .foregroundStyle(.secondary)
         }
@@ -107,7 +97,7 @@ struct OLEVArrivalsView: View {
       .lineLimit(1)
       .minimumScaleFactor(0.8)
 
-      Text(date, format: .dateTime.hour().minute())
+      Text(date, format: .dateTime.hour().minute().inKorea)
         .font(.headline.weight(.semibold).monospacedDigit())
         .foregroundStyle(isNext ? Color.white : isPast ? Color.secondary : Color.primary)
         .lineLimit(1)
@@ -157,7 +147,7 @@ struct OLEVArrivalsView: View {
           .fontWeight(.semibold)
           .monospacedDigit()
         if let after = arrivals.upcoming.dropFirst().first {
-          Text("· then \(after.formatted(date: .omitted, time: .shortened))", bundle: .module)
+          Text("· then \(after.koreaTimeString)", bundle: .module)
             .foregroundStyle(.secondary)
         }
       }
@@ -189,10 +179,10 @@ extension Date {
       return String(localized: "Now", bundle: .module)
     } else if minutes < 60 {
       return String(localized: "\(minutes) min", bundle: .module)
-    } else if Calendar.current.isDate(self, inSameDayAs: now) {
-      return formatted(date: .omitted, time: .shortened)
+    } else if Calendar.kaist.isDate(self, inSameDayAs: now) {
+      return koreaTimeString
     } else {
-      return formatted(.dateTime.weekday(.abbreviated).hour().minute())
+      return formatted(.dateTime.weekday(.abbreviated).hour().minute().inKorea)
     }
   }
 }

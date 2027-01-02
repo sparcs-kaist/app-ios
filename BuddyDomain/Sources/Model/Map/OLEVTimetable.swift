@@ -8,7 +8,8 @@
 import Foundation
 
 /// The OLEV campus shuttle: a one-way loop through fixed stops, departing the first stop at set times on
-/// weekdays (https://www.kaist.ac.kr/kr/html/kaist/01140203.html).
+/// weekdays (https://www.kaist.ac.kr/kr/html/kaist/01140203.html). Its times are campus time, wherever the
+/// phone's clock is set to.
 public struct OLEVTimetable: Hashable, Sendable {
   public struct Stop: Hashable, Sendable {
     public let placeID: String
@@ -75,7 +76,7 @@ public struct OLEVTimetable: Hashable, Sendable {
     stops.contains { $0.placeID == placeID }
   }
 
-  public func scheduledArrivals(at placeID: String, on date: Date, calendar: Calendar = .current) -> [Date] {
+  public func scheduledArrivals(at placeID: String, on date: Date, calendar: Calendar = .kaist) -> [Date] {
     guard let stop = stops.first(where: { $0.placeID == placeID }) else { return [] }
     let startOfDay = calendar.startOfDay(for: date)
     return departures(on: calendar.component(.weekday, from: date)).compactMap {
@@ -83,8 +84,19 @@ public struct OLEVTimetable: Hashable, Sendable {
     }
   }
 
+  /// Every bus of the first day that still has one to come, those gone by included. Empty when none is
+  /// coming within a week.
+  public func departuresOfNextServiceDay(at placeID: String, after date: Date, calendar: Calendar = .kaist) -> [Date] {
+    for dayOffset in 0...7 {
+      guard let day = calendar.date(byAdding: .day, value: dayOffset, to: date) else { continue }
+      let times = scheduledArrivals(at: placeID, on: day, calendar: calendar)
+      if times.contains(where: { $0 > date }) { return times }
+    }
+    return []
+  }
+
   /// The bus that just left `placeID`, the next one and the one after, as the stop sign shows them.
-  public func arrivals(at placeID: String, around date: Date, calendar: Calendar = .current) -> OLEVArrivals {
+  public func arrivals(at placeID: String, around date: Date, calendar: Calendar = .kaist) -> OLEVArrivals {
     guard contains(placeID: placeID) else {
       return OLEVArrivals(previous: nil, upcoming: [])
     }
@@ -105,7 +117,7 @@ public struct OLEVTimetable: Hashable, Sendable {
   }
 
   /// Where each running bus is right now, as a fraction between two consecutive stops.
-  public func buses(at date: Date, calendar: Calendar = .current) -> [OLEVBusPosition] {
+  public func buses(at date: Date, calendar: Calendar = .kaist) -> [OLEVBusPosition] {
     guard let end = loopDuration ?? stops.last?.offset else { return [] }
     let minute = Double(calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date))
       + Double(calendar.component(.second, from: date)) / 60
