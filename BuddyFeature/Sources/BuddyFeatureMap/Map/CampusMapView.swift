@@ -62,7 +62,8 @@ public struct CampusMapView: View {
     .scrollEdgeEffectStyle(.soft, for: .top)
     .timetableThemeFromSettings()
     .task {
-      if viewModel.state == .loading {
+      // One that failed is tried again on the way back to the tab.
+      if viewModel.state != .loaded {
         await viewModel.fetchPlaces()
       } else {
         await viewModel.refreshIfNeeded()

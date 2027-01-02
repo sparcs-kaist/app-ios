@@ -46,7 +46,8 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   /// What the server calls the photos already uploaded, by the ID they were attached with, so that
   /// posting again after a failure doesn't upload them twice.
   @ObservationIgnored private var uploadedPhotoIDs: [String: String] = [:]
-  @ObservationIgnored private var isFetching = false
+  /// The map's own load, and that of everything but the landmarks.
+  @ObservationIgnored private var fetching: Task<Void, Never>?
   @ObservationIgnored private var isFetchingLandmarks = false
   /// When everything last arrived, or nil if something didn't.
   @ObservationIgnored private var lastFetch: Date?
@@ -64,48 +65,60 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
 
   // MARK: - Functions
   public func fetchPlaces() async {
-    guard !isFetching else { return }
-    syncPins()
-    state = .loading
-    // A slow connection shouldn't keep a map that is already here from showing.
-    await showSavedMap()
-    do {
-      try await load()
-      state = .loaded
-    } catch {
-      guard state != .loaded else {
+    await fetch { [self] in
+      syncPins()
+      state = .loading
+      // A slow connection shouldn't keep a map that is already here from showing.
+      await showSavedMap()
+      do {
+        try await load()
+        state = .loaded
+      } catch {
+        logger.error("Map not loaded: \(error.localizedDescription, privacy: .public)")
         // What is on screen is still worth showing.
-        logger.error("Map not refreshed: \(error.localizedDescription, privacy: .public)")
-        return
+        if state != .loaded { state = .error(message: error.localizedDescription) }
+        throw error
       }
-      // Left before it loaded: still to be loaded, rather than failed.
-      guard !Task.isCancelled else { return }
-      logger.error("Map unavailable: \(error.localizedDescription, privacy: .public)")
-      state = .error(message: error.localizedDescription)
-      return
     }
-    await loadRest()
   }
 
   public func refreshIfNeeded() async {
     // Another device may have changed them at any time.
     syncPins()
-    guard state == .loaded, !isFetching else { return }
+    guard state == .loaded, fetching == nil else { return }
     if let lastFetch, Calendar.kaist.isDateInToday(lastFetch), -lastFetch.timeIntervalSinceNow < Self.refreshInterval { return }
-    do {
-      try await load()
-    } catch {
-      // What is on screen is still worth showing.
-      logger.error("Map not refreshed: \(error.localizedDescription, privacy: .public)")
-      return
+    await fetch { [self] in
+      do {
+        try await load()
+      } catch {
+        // What is on screen is still worth showing.
+        logger.error("Map not refreshed: \(error.localizedDescription, privacy: .public)")
+        throw error
+      }
     }
-    await loadRest()
+  }
+
+  /// Runs `load`, then loads what goes with the map, one at a time: asked again meanwhile, it waits for
+  /// the one under way. That one isn't tied to the view that asked, which may leave and come back.
+  private func fetch(_ load: @escaping @MainActor () async throws -> Void) async {
+    if let fetching { return await fetching.value }
+    let task = Task {
+      guard (try? await load()) != nil else {
+        fetching = nil
+        return
+      }
+      // Neither waits for the other: the landmarks are some 17 MB the first time.
+      async let landmarks: Void = loadLandmarks()
+      await loadExtras()
+      fetching = nil
+      await landmarks
+    }
+    fetching = task
+    await task.value
   }
 
   /// Shows the map as last seen, if it was, until `load()` brings what has changed.
   private func showSavedMap() async {
-    isFetching = true
-    defer { isFetching = false }
     guard let saved = await campusMapRepository?.savedMap() else { return }
     tiles = saved.tiles
     places = saved.places
@@ -116,8 +129,6 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   /// What the map can't do without.
   private func load() async throws {
     guard let campusMapRepository else { throw CocoaError(.featureUnsupported) }
-    isFetching = true
-    defer { isFetching = false }
     async let tiles = campusMapRepository.fetchTiles()
     async let places = campusMapRepository.fetchPlaces()
     let (newTiles, newPlaces) = try await (tiles, places)
@@ -130,8 +141,6 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   /// The map is worth showing without these.
   private func loadExtras() async {
     guard let campusMapRepository else { return }
-    isFetching = true
-    defer { isFetching = false }
     async let timetable = campusMapRepository.fetchOLEVTimetable(places: places)
     let today = Calendar.kaist.startOfDay(for: .now)
     freshMenuDays = []
@@ -155,13 +164,6 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     }
     // With something missing, such as offline, the next return to the map tries again.
     lastFetch = isComplete ? .now : nil
-  }
-
-  /// What goes with the map. Neither waits for the other: the landmarks are some 17 MB the first time.
-  private func loadRest() async {
-    async let extras: Void = loadExtras()
-    async let landmarks: Void = loadLandmarks()
-    _ = await (extras, landmarks)
   }
 
   private func loadLandmarks() async {
