@@ -172,6 +172,38 @@
         }
       }
     },
+    "Tap a value to change it. Your phone number can't be changed once it's set." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a value to change it. Your phone number can't be changed once it's set."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "항목의 값을 탭하면 변경할 수 있습니다. 전화 번호는 한 번 설정하면 변경할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Tap your nickname to change it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap your nickname to change it."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "닉네임을 탭하면 변경할 수 있습니다."
+          }
+        }
+      }
+    },
     "These settings apply to this device only." : {
       "localizations" : {
         "en" : {

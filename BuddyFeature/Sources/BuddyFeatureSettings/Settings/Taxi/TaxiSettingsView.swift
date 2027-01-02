@@ -99,7 +99,7 @@ struct TaxiSettingsView: View {
   @ViewBuilder
   var loadedView: some View {
     List {
-      Section(header: Text("Profile", bundle: .module)) {
+      Section {
         HStack {
           Text("Nickname", bundle: .module)
           Spacer()
@@ -158,6 +158,10 @@ struct TaxiSettingsView: View {
               vm.residence = String(vm.residence.prefix(Constants.taxiResidenceMaxLength))
             }
         }
+      } header: {
+        Text("Profile", bundle: .module)
+      } footer: {
+        Text("Tap a value to change it. Your phone number can't be changed once it's set.", bundle: .module)
       }
 
       Section(header: Text("Service", bundle: .module)) {
