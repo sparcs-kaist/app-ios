@@ -45,6 +45,11 @@ public extension Date {
     return String(localized: "just now", bundle: .module)
   }
 
+  /// The next ten-minute mark still to come, which a new ride leaves at unless changed.
+  static var nextTaxiDepartureTime: Date {
+    Date().addingTimeInterval(60).ceilToNextTenMinutes()
+  }
+
   func ceilToNextTenMinutes() -> Date {
     let calendar = Calendar.korea
     var components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: self)

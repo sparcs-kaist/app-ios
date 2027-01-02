@@ -26,6 +26,8 @@ struct TaxiRoomCreationView: View {
   @State private var alertTitle: String = ""
   /// Whether the group is being created, when it can't be created again or closed.
   @State private var isCreating: Bool = false
+  /// Kept up to date while the form is open, as the time chosen can pass meanwhile.
+  @State private var hasDepartureTimePassed: Bool = false
   /// The group was created but something about it wasn't saved, so the alert saying so closes this.
   @State private var closesAfterAlert: Bool = false
 
@@ -77,8 +79,16 @@ struct TaxiRoomCreationView: View {
           }
           Toggle(String(localized: "With Luggage", bundle: .module), isOn: $viewModel.hasCarrier)
         } footer: {
-          if TimeZone.isAwayFromKorea {
-            Text("The departure time is in Korea time.", bundle: .module)
+          if hasDepartureTimePassed || TimeZone.isAwayFromKorea {
+            VStack(alignment: .leading, spacing: 4) {
+              if hasDepartureTimePassed {
+                Text("This departure time has passed. Choose a later one.", bundle: .module)
+                  .foregroundStyle(.red)
+              }
+              if TimeZone.isAwayFromKorea {
+                Text("The departure time is in Korea time.", bundle: .module)
+              }
+            }
           }
         }
       }
@@ -107,12 +117,22 @@ struct TaxiRoomCreationView: View {
     }
     .interactiveDismissDisabled(isCreating)
     .onAppear {
+      // The list keeps the time from when it was first shown, or last chosen.
+      if viewModel.roomDepartureTime <= Date() {
+        viewModel.roomDepartureTime = .nextTaxiDepartureTime
+      }
       if let randomTitle = Constants.taxiDefaultRoomNames.randomElement() {
         title = randomTitle
       }
     }
     .task {
       await checkBlockStatus()
+    }
+    .task(id: viewModel.roomDepartureTime) {
+      let wait = viewModel.roomDepartureTime.timeIntervalSinceNow
+      hasDepartureTimePassed = wait <= 0
+      guard wait > 0, (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
+      hasDepartureTimePassed = true
     }
     .alert(alertTitle, isPresented: $showAlert, actions: {
       Button(String(localized: "Okay", bundle: .module), role: .close) {
@@ -177,6 +197,7 @@ struct TaxiRoomCreationView: View {
     && viewModel.destination != nil
     && !title.isEmpty
     && viewModel.source != viewModel.destination
+    && !hasDepartureTimePassed
     && viewModel.roomDepartureTime > Date()
     && isTitleValid(title)
     && (roomCreationViewModel.blockStatus == .allow)

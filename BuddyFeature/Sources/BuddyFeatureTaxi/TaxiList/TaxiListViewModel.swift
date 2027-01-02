@@ -38,7 +38,7 @@ public class TaxiListViewModel: TaxiListViewModelProtocol, ContentLoading {
   public var selectedDate: Date = Date()
 
   // Room Creation
-  public var roomDepartureTime: Date = Date().ceilToNextTenMinutes()
+  public var roomDepartureTime: Date = .nextTaxiDepartureTime
   public var roomCapacity: Int = 4
   public var hasCarrier: Bool = false
 

@@ -2311,6 +2311,22 @@
           }
         }
       }
+    },
+    "This departure time has passed. Choose a later one." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This departure time has passed. Choose a later one."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미 지난 출발 시각입니다. 더 늦은 시각을 선택해 주세요."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
