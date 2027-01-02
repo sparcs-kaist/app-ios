@@ -53,8 +53,8 @@ struct LectureListRow: View {
 					makeLabel(lecture.code, systemImage: "text.book.closed")
 					switch detail {
 					case .standard:
-						makeLabel(lecture.professors.first?.name ?? "Unknown", systemImage: "person")
-						makeLabel(lecture.classes.first?.location ?? "Unknown", systemImage: "mappin.and.ellipse")
+						makeLabel(firstKnown(lecture.professors.map(\.name)), systemImage: "person")
+						makeLabel(firstKnown(lecture.classes.map(\.location)), systemImage: "mappin.and.ellipse")
 					case .grading:
 						makeLabel(lecture.type.displayName.localized(), systemImage: "tag")
 					}
@@ -78,6 +78,12 @@ struct LectureListRow: View {
 		}
 	}
 	
+	/// The first value that isn't blank, as a class without a room yet has a blank location.
+	private func firstKnown(_ values: [String]) -> String {
+		values.first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+			?? String(localized: "Unknown", bundle: .module)
+	}
+
 	private func makeLabel(_ text: String, systemImage: String) -> some View {
 		HStack(alignment: .center, spacing: 4) {
 			Image(systemName: systemImage)

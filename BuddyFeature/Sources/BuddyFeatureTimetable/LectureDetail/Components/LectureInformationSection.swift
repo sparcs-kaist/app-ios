@@ -55,7 +55,10 @@ struct LectureInformationSection: View {
       if let lectureClass {
         LectureDetailRow(
           title: String(localized: "Classroom", bundle: .module),
-          description: "\(lectureClass.buildingCode) \(lectureClass.roomName)"
+          // Blank until the class is given a room.
+          description: lectureClass.location.trimmingCharacters(in: .whitespaces).isEmpty
+            ? String(localized: "Unknown", bundle: .module)
+            : lectureClass.location
         )
       }
       LectureDetailRow(title: String(localized: "Capacity", bundle: .module), description: String(lecture.capacity))
