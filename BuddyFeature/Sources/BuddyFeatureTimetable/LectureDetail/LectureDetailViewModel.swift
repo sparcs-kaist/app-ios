@@ -67,6 +67,10 @@ class LectureDetailViewModel {
   func reviewSaved(edited: LectureReview?, lecture: Lecture) async {
     if let edited {
       reviewSummaries.discardSummary(ofReview: edited.id)
+    } else {
+      // These are from before it was written: kept if they can't be loaded again, they would still
+      // offer to write a review, which would replace it.
+      writtenReviews = nil
     }
     await fetchReviews(lecture: lecture)
   }
