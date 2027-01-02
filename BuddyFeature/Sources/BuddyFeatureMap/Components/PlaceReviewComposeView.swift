@@ -8,6 +8,7 @@
 import SwiftUI
 import PhotosUI
 import BuddyDomain
+import BuddyFeatureShared
 
 /// The sheet for reviewing a place: stars to tap, room for a few words, then photos picked from
 /// the library or taken on the spot. Stars are required; words and photos are not. Stays open until
@@ -20,6 +21,7 @@ struct PlaceReviewComposeView: View {
   let viewModel: CampusMapViewModelProtocol
 
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.isDraftingReview) private var isDraftingReview
   @State private var rating = 0
   @State private var text = ""
   @State private var photos: [PlacePhoto] = []
@@ -136,6 +138,10 @@ struct PlaceReviewComposeView: View {
         }
       }
       .interactiveDismissDisabled(isSaving || hasDraft)
+      // Nothing closes the sheets under this one while it holds something.
+      .onChange(of: isSaving || hasDraft, initial: true) { _, isDrafting in
+        isDraftingReview.wrappedValue = isDrafting
+      }
       .reviewErrorAlert($errorMessage)
       .photosPicker(
         isPresented: $showsLibrary,
@@ -160,6 +166,7 @@ struct PlaceReviewComposeView: View {
         .ignoresSafeArea()
       }
     }
+    .dismissesOnDeepLink(isEnabled: !isSaving && !hasDraft)
   }
 
   /// Closes the sheet once the review is posted, or says why it isn't.

@@ -263,6 +263,7 @@ private struct DirectionsStopPicker: View {
         }
       }
     }
+    .dismissesOnDeepLink()
   }
 
   private var currentLocation: some View {

@@ -42,6 +42,8 @@ struct CampusExploreView: View {
   /// Set when the user asked to be shown before the location was known.
   @State private var isAwaitingLocation = false
   @State private var locationProblem: CampusLocationProblem?
+  /// Whether the user is in the middle of writing a review on one of the sheets.
+  @State private var isDraftingReview = false
 
   /// How much of the screen a place's sheet takes while the map stays usable behind it.
   private static let cardFraction = CampusPlaceSheet.cardFraction
@@ -105,8 +107,9 @@ struct CampusExploreView: View {
       guard old != nil, new != nil, !isSheetPresented else { return }
       camera = .fitting(places(in: .classes))
     }
-    // One the saved map lacks shows once the current places are here.
-    .onChange(of: placeToShow.flatMap(viewModel.place)?.id, initial: true) { _, id in
+    // One the saved map lacks shows once the current places are here. None takes the place of an
+    // unfinished review.
+    .onChange(of: isDraftingReview ? nil : placeToShow.flatMap(viewModel.place)?.id, initial: true) { _, id in
       guard let id, let place = viewModel.place(id: id) else { return }
       placeToShow = nil
       directions = nil
@@ -114,6 +117,16 @@ struct CampusExploreView: View {
     }
     .onChange(of: viewModel.currentLocation == nil) { _, isUnknown in
       if !isUnknown, isAwaitingLocation { showMyLocation() }
+    }
+    // A link or notification opens something under these sheets otherwise. Whatever is on top of them
+    // goes too, so not while that is an unfinished review.
+    .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
+      // A place's own link puts that place on the sheet instead.
+      if case .campusPlace = notification.object as? DeepLink { return }
+      if !isDraftingReview { closeSheet() }
+    }
+    .onChange(of: isSheetPresented) { _, isPresented in
+      if !isPresented { isDraftingReview = false }
     }
     .alert(
       locationProblem?.title ?? "",
@@ -134,29 +147,32 @@ struct CampusExploreView: View {
     }
     .task(id: directionsRequest) { await followDirections() }
     .sheet(isPresented: Binding(get: { isSheetPresented }, set: { if !$0 { closeSheet() } })) {
-      if let directions {
-        CampusDirectionsSheet(
-          directions: Binding(get: { self.directions ?? directions }, set: { self.directions = $0 }),
-          state: itineraryState,
-          viewModel: viewModel,
-          onClose: closeDirections
-        )
-        .campusSheet()
-        .preferredColorScheme(appearance.colorScheme(in: style))
-      } else if let place = selectedPlace {
-        CampusPlaceSheet(
-          place: place,
-          viewModel: viewModel,
-          onSelectPlace: { show($0) },
-          onDirections: { showDirections(to: place) },
-          onClose: closeSheet
-        )
-        .preferredColorScheme(appearance.colorScheme(in: style))
-      } else if isShowingPlaces {
-        CampusPlacesSheet(viewModel: viewModel, onSelect: { show($0) }, onClose: closeSheet)
+      Group {
+        if let directions {
+          CampusDirectionsSheet(
+            directions: Binding(get: { self.directions ?? directions }, set: { self.directions = $0 }),
+            state: itineraryState,
+            viewModel: viewModel,
+            onClose: closeDirections
+          )
           .campusSheet()
           .preferredColorScheme(appearance.colorScheme(in: style))
+        } else if let place = selectedPlace {
+          CampusPlaceSheet(
+            place: place,
+            viewModel: viewModel,
+            onSelectPlace: { show($0) },
+            onDirections: { showDirections(to: place) },
+            onClose: closeSheet
+          )
+          .preferredColorScheme(appearance.colorScheme(in: style))
+        } else if isShowingPlaces {
+          CampusPlacesSheet(viewModel: viewModel, onSelect: { show($0) }, onClose: closeSheet)
+            .campusSheet()
+            .preferredColorScheme(appearance.colorScheme(in: style))
+        }
       }
+      .environment(\.isDraftingReview, $isDraftingReview)
     }
   }
 
@@ -583,6 +599,11 @@ private struct CampusPlaceSheet: View {
       .frame(width: Self.headerButtonSize, height: Self.headerButtonSize)
       .glassEffect(.regular.tint(fill).interactive(), in: .circle)
   }
+}
+
+extension EnvironmentValues {
+  /// Set while a review has something in it that closing the sheets would lose.
+  @Entry var isDraftingReview: Binding<Bool> = .constant(false)
 }
 
 private extension View {

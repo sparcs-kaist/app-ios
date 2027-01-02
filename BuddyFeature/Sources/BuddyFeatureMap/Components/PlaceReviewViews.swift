@@ -231,6 +231,7 @@ struct PlaceReviewsView: View {
   let viewModel: CampusMapViewModelProtocol
 
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.isDraftingReview) private var isDraftingReview
   @State private var wantsOnlyMine = false
   @State private var isComposing = false
 
@@ -321,6 +322,7 @@ struct PlaceReviewsView: View {
       }
     }
     .reviewComposeSheet(isPresented: $isComposing, place: place, viewModel: viewModel)
+    .dismissesOnDeepLink(isEnabled: !isDraftingReview.wrappedValue)
   }
 
   /// Narrows the list to the user's own reviews, bare star ratings included, or widens it again.
@@ -448,8 +450,10 @@ private struct ReviewComposeSheet: ViewModifier {
   let place: CampusPlace
   let viewModel: CampusMapViewModelProtocol
 
+  @Environment(\.isDraftingReview) private var isDraftingReview
+
   func body(content: Content) -> some View {
-    content.sheet(isPresented: $isPresented) {
+    content.sheet(isPresented: $isPresented, onDismiss: { isDraftingReview.wrappedValue = false }) {
       PlaceReviewComposeView(place: place, viewModel: viewModel)
     }
   }
