@@ -27,6 +27,8 @@ struct PostCommentCellHeader: View {
   let onReport: (AraContentReportType) async -> Void
   let onDelete: () -> Void
 
+  @State private var showDeleteConfirmation: Bool = false
+
   var body: some View {
     HStack {
       PostAuthorAvatar(url: authorProfileURL)
@@ -95,7 +97,7 @@ struct PostCommentCellHeader: View {
         Divider()
 
         Button(String(localized: "Delete", bundle: .module), systemImage: "trash", role: .destructive) {
-          onDelete()
+          showDeleteConfirmation = true
         }
       }
     } label: {
@@ -105,5 +107,17 @@ struct PostCommentCellHeader: View {
     }
     .labelStyle(.iconOnly)
     .transition(.blurReplace)
+    .confirmationDialog(
+      String(localized: "Delete Comment", bundle: .module),
+      isPresented: $showDeleteConfirmation,
+      titleVisibility: .visible
+    ) {
+      Button(String(localized: "Delete", bundle: .module), role: .destructive) {
+        onDelete()
+      }
+      Button(String(localized: "Cancel", bundle: .module), role: .cancel) { }
+    } message: {
+      Text("Are you sure you want to delete this comment?", bundle: .module)
+    }
   }
 }

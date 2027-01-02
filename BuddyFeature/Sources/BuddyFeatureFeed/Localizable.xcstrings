@@ -1267,6 +1267,38 @@
           }
         }
       }
+    },
+    "Delete Comment" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Comment"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "댓글 삭제"
+          }
+        }
+      }
+    },
+    "Are you sure you want to delete this comment?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Are you sure you want to delete this comment?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 댓글을 삭제하시겠습니까?"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

@@ -27,6 +27,7 @@ struct FeedCommentRowHeader: View {
   let onReport: (FeedReportType) async -> Void
 
   @State private var showPopover: Bool = false
+  @State private var showDeleteConfirmation: Bool = false
 
   var body: some View {
     HStack {
@@ -81,9 +82,7 @@ struct FeedCommentRowHeader: View {
           Divider()
           if isMyComment {
             Button(String(localized: "Delete", bundle: .module), systemImage: "trash", role: .destructive) {
-              Task {
-                await onDelete()
-              }
+              showDeleteConfirmation = true
             }
           } else {
             Menu(String(localized: "Report", bundle: .module), systemImage: "exclamationmark.triangle.fill") {
@@ -101,6 +100,18 @@ struct FeedCommentRowHeader: View {
             .labelStyle(.iconOnly)
             .padding(8)
             .contentShape(.rect)
+        }
+        .confirmationDialog(
+          String(localized: "Delete Comment", bundle: .module),
+          isPresented: $showDeleteConfirmation,
+          titleVisibility: .visible
+        ) {
+          Button(String(localized: "Delete", bundle: .module), role: .destructive) {
+            Task { await onDelete() }
+          }
+          Button(String(localized: "Cancel", bundle: .module), role: .cancel) { }
+        } message: {
+          Text("Are you sure you want to delete this comment?", bundle: .module)
         }
       }
     }
