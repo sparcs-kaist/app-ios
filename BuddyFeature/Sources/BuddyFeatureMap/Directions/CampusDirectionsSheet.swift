@@ -82,7 +82,7 @@ struct CampusDirectionsSheet: View {
       } label: {
         Image(systemName: "arrow.up.arrow.down")
           .font(.body.weight(.semibold))
-          .foregroundStyle(.blue)
+          .foregroundStyle(.indigo)
           .frame(width: 44, height: 44)
           .contentShape(.rect)
       }
@@ -101,7 +101,7 @@ struct CampusDirectionsSheet: View {
       HStack(spacing: 12) {
         Image(systemName: stop == .currentLocation ? "location.fill" : end == .start ? "circle.circle" : "mappin")
           .font(.subheadline.weight(.semibold))
-          .foregroundStyle(.blue)
+          .foregroundStyle(.indigo)
           .frame(width: 22)
           .accessibilityHidden(true)
         Text(viewModel.name(of: stop))
@@ -187,11 +187,11 @@ struct CampusDirectionsSheet: View {
     VStack(alignment: .leading, spacing: 10) {
       step("figure.walk", String(localized: "Walk \(trip.walkToStop.duration.travelTimeText)", bundle: .module))
       step(
-        "bus.fill",
+        "bus.fill", tint: .blue,
         String(localized: "\(timeText(trip.ride.departs)) Board at \(viewModel.olevStopName(trip.ride.boardingStop))", bundle: .module)
       )
       step(
-        "arrow.down.right.circle.fill",
+        "arrow.down.right.circle.fill", tint: .blue,
         String(localized: "\(timeText(trip.ride.arrives)) Get off at \(viewModel.olevStopName(trip.ride.alightingStop))", bundle: .module)
       )
       step("figure.walk", String(localized: "Walk \(trip.walkFromStop.duration.travelTimeText)", bundle: .module))
@@ -199,10 +199,11 @@ struct CampusDirectionsSheet: View {
     .padding(.horizontal, 8)
   }
 
-  private func step(_ symbolName: String, _ text: String) -> some View {
+  /// Blue is the shuttle's colour.
+  private func step(_ symbolName: String, tint: Color = .indigo, _ text: String) -> some View {
     HStack(spacing: 12) {
       Image(systemName: symbolName)
-        .foregroundStyle(.blue)
+        .foregroundStyle(tint)
         .frame(width: 22)
         .accessibilityHidden(true)
       Text(text)
@@ -275,7 +276,7 @@ private struct DirectionsStopPicker: View {
           .font(.system(size: 17, weight: .semibold))
           .foregroundStyle(.white)
           .frame(width: 40, height: 40)
-          .background(Color.blue.gradient, in: .circle)
+          .background(Color.indigo.gradient, in: .circle)
           .accessibilityHidden(true)
         Text("My Location", bundle: .module)
           .font(.body.weight(.semibold))

@@ -92,7 +92,7 @@ struct CampusPlacesSheet: View {
         withAnimation { viewModel.togglePin(place) }
       } label: {
         Image(systemName: isPinned ? "pin.fill" : "pin")
-          .foregroundStyle(isPinned ? Color.orange : Color.secondary)
+          .foregroundStyle(isPinned ? Color.indigo : Color.secondary)
           .frame(width: 44, height: 44)
           .contentShape(.rect)
       }

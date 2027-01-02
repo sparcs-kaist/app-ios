@@ -71,7 +71,7 @@ struct PlaceRow: View {
           if showsPin && viewModel.isPinned(place) {
             Image(systemName: "pin.fill")
               .font(.caption2)
-              .foregroundStyle(.orange)
+              .foregroundStyle(.indigo)
               .accessibilityLabel(Text("Pinned", bundle: .module))
           }
         }

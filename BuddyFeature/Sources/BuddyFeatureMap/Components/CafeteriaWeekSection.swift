@@ -46,7 +46,7 @@ struct CafeteriaWeekSection: View {
         .task(id: Request(today: today.date, attempt: attempt)) { await viewModel.loadCafeteriaWeek() }
       }
     }
-    .tint(.blue)
+    .tint(.indigo)
   }
 
   private struct Request: Hashable {

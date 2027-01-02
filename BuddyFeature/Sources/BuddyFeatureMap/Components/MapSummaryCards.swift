@@ -75,7 +75,7 @@ struct PlaceCarouselCard: View {
           if viewModel.isPinned(place) {
             Image(systemName: "pin.fill")
               .font(.caption2)
-              .foregroundStyle(.orange)
+              .foregroundStyle(.indigo)
               .accessibilityLabel(Text("Pinned", bundle: .module))
           }
         }
