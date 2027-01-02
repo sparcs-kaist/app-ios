@@ -113,7 +113,7 @@ struct TimetableWidgetOfflineTests {
       return self.response(#"{"lectures":[]}"#)
     }
     let online = TimetableUseCaseBackground(otlTimetableRepository: repository, cache: cache)
-    let fresh = await online.getCurrentMyTable()
+    let fresh = try #require(await online.getCurrentMyTable())
     #expect(fresh.id != "old-myTable")
     #expect(fresh.id != "-myTable")
     #expect(fresh.lectures.isEmpty)
@@ -167,7 +167,7 @@ struct TimetableWidgetOfflineTests {
     #expect(await offline.getTableList().isEmpty)
   }
 
-  @Test func signOutClearsWidgetDataAndColdOfflineLoadIsEmpty() async throws {
+  @Test func signOutClearsWidgetDataAndColdOfflineLoadHasNoTable() async throws {
     let cache = TimetableCache(modelContainer: try makeContainer())
     cache.storeCurrentMyTable(Timetable(id: "2026-autumn-myTable", lectures: [Lecture.mock]))
     cache.storeTimetableList([SemesterWithTimetables(year: 2026, semester: .autumn,
@@ -176,7 +176,7 @@ struct TimetableWidgetOfflineTests {
     #expect(cache.currentMyTable() == nil)
     #expect(cache.timetableList() == nil)
     let offline = TimetableUseCaseBackground(otlTimetableRepository: offlineRepository(), cache: cache)
-    #expect(await offline.getCurrentMyTable().lectures.isEmpty)
+    #expect(await offline.getCurrentMyTable() == nil)
     #expect(await offline.getTableList().isEmpty)
   }
 

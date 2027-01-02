@@ -991,6 +991,22 @@
         }
       }
     },
+    "Sign in to Buddy to see your classes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to Buddy to see your classes."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수업을 보려면 Buddy에 로그인하세요."
+          }
+        }
+      }
+    },
     "Sponsored by" : {
       "localizations" : {
         "en" : {

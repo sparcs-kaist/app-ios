@@ -21,7 +21,7 @@ public final actor TimetableUseCaseBackground: TimetableUseCaseBackgroundProtoco
     self.cache = cache
   }
 
-  public func getCurrentMyTable() async -> Timetable {
+  public func getCurrentMyTable() async -> Timetable? {
     var semesterKey: String?
     do {
       let currentSemester = try await otlTimetableRepository.getCurrentSemester()
@@ -33,16 +33,15 @@ public final actor TimetableUseCaseBackground: TimetableUseCaseBackgroundProtoco
       if let semesterKey, let cached = cache?.timetable(forKey: semesterKey) {
         return cached
       }
-      return cache?.currentMyTable() ?? Timetable(id: "-myTable", lectures: [])
+      return cache?.currentMyTable()
     }
   }
 
-  public func getMyTable(year: Int, semester: SemesterType) async -> Timetable {
-    let key = Self.myTableKey(year: year, semester: semester)
+  public func getMyTable(year: Int, semester: SemesterType) async -> Timetable? {
     do {
       return try await fetchMyTable(year: year, semester: semester)
     } catch {
-      return cache?.timetable(forKey: key) ?? Timetable(id: key, lectures: [])
+      return cache?.timetable(forKey: Self.myTableKey(year: year, semester: semester))
     }
   }
 
@@ -58,13 +57,13 @@ public final actor TimetableUseCaseBackground: TimetableUseCaseBackgroundProtoco
     "\(year)-\(semester.rawValue)-myTable"
   }
 	
-	public func getTable(timetableID: Int) async -> Timetable {
+	public func getTable(timetableID: Int) async -> Timetable? {
 		do {
 			let table = try await otlTimetableRepository.getTable(timetableID: timetableID)
       cache?.store(table, forKey: String(timetableID))
       return table
 		} catch {
-			return cache?.timetable(forKey: String(timetableID)) ?? Timetable(id: String(timetableID), lectures: [])
+			return cache?.timetable(forKey: String(timetableID))
 		}
 	}
 	

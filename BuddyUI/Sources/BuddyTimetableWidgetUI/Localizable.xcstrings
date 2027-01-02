@@ -1,0 +1,38 @@
+{
+  "sourceLanguage" : "en-GB",
+  "strings" : {
+    "Couldn't load your timetable. Open Buddy to try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load your timetable. Open Buddy to try again."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간표를 불러올 수 없습니다. Buddy를 열어 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "Sign in to Buddy to see your timetable." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to Buddy to see your timetable."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간표를 보려면 Buddy에 로그인하세요."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

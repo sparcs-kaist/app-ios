@@ -26,6 +26,8 @@ public struct LectureEntry: TimelineEntry {
   public let lectureClass: LectureClass?
   public let startDate: Date?
   public let signInRequired: Bool
+  /// The timetable couldn't be loaded, so whether there are classes isn't known.
+  public let loadFailed: Bool
   public let backgroundColor: Color
   public let relevance: TimelineEntryRelevance
 
@@ -35,6 +37,7 @@ public struct LectureEntry: TimelineEntry {
     lectureClass: LectureClass?,
     startDate: Date?,
     signInRequired: Bool,
+    loadFailed: Bool = false,
     backgroundColor: Color,
     relevance: TimelineEntryRelevance,
     activitySlot: TimetableActivitySlot? = nil
@@ -45,6 +48,7 @@ public struct LectureEntry: TimelineEntry {
     self.lectureClass = lectureClass
     self.startDate = startDate
     self.signInRequired = signInRequired
+    self.loadFailed = loadFailed
     self.backgroundColor = backgroundColor
     self.relevance = relevance
   }

@@ -51,6 +51,8 @@ public struct UpcomingClassRectangleWidgetView: View {
       }
     } else if entry.signInRequired {
       signInRequiredView
+    } else if entry.loadFailed {
+      loadFailedView
     } else {
       emptyView
     }
@@ -73,6 +75,30 @@ public struct UpcomingClassRectangleWidgetView: View {
 
       HStack {
         Text("Open Buddy on your iPhone to continue", bundle: .module)
+          .multilineTextAlignment(.leading)
+        Spacer()
+      }
+      .minimumScaleFactor(0.8)
+    }
+  }
+
+  private var loadFailedView: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(alignment: .center) {
+        Circle()
+          .frame(width: 12, height: 12)
+          .padding(.top, 2)
+
+        Text("Couldn't load classes", bundle: .module)
+          .minimumScaleFactor(0.75)
+          .lineLimit(1)
+          .fontWeight(.semibold)
+      }
+			.foregroundStyle(Color.indigo)
+			.widgetAccentable()
+
+      HStack {
+        Text("Open Buddy to try again", bundle: .module)
           .multilineTextAlignment(.leading)
         Spacer()
       }

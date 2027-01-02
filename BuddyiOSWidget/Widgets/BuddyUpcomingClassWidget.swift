@@ -48,24 +48,22 @@ struct UpcomingClassProvider: AppIntentTimelineProvider {
 		let now = Date()
 		let theme = TimetableThemeStore().resolvedTheme(id: configuration.theme?.id)
 
-    let timetableService = TimetableService()
-    try? await timetableService.setup()
-
-    guard let timetableUseCase = timetableService.timetableUseCase else {
-      // return error
+    let timetable = await WidgetTimetableLoader.load(for: configuration)
+    guard case .loaded(let timetable) = timetable else {
+      let isSignedOut = if case .signInRequired = timetable { true } else { false }
       let entry = LectureEntry(
         date: now,
         lecture: nil,
         lectureClass: nil,
         startDate: nil,
-        signInRequired: true,
+        signInRequired: isSignedOut,
+        loadFailed: !isSignedOut,
         backgroundColor: .black,
         relevance: .init(score: 20)
       )
       return Timeline(entries: [entry], policy: .after(now.addingTimeInterval(60*30)))
     }
-		
-    let timetable: Timetable = await WidgetTimetableLoader.timetable(for: configuration, useCase: timetableUseCase)
+
     let entries = TimetableEventTimeline.entries(for: timetable, now: now, theme: theme)
 
     return Timeline(entries: entries, policy: .atEnd)
@@ -183,6 +181,16 @@ struct BuddyUpcomingClassWidget: Widget {
     lectureClass: nil,
     startDate: nil,
     signInRequired: true,
+    backgroundColor: .black,
+    relevance: .init(score: 50)
+  )
+  LectureEntry(
+    date: Date().addingTimeInterval(60*20),
+    lecture: nil,
+    lectureClass: nil,
+    startDate: nil,
+    signInRequired: false,
+    loadFailed: true,
     backgroundColor: .black,
     relevance: .init(score: 50)
   )

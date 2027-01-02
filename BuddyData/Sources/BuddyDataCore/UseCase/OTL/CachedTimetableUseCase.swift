@@ -17,17 +17,16 @@ public struct CachedTimetableUseCase: TimetableUseCaseBackgroundProtocol {
     self.cache = cache
   }
 
-  public func getCurrentMyTable() async -> Timetable {
-    cache.currentMyTable() ?? Timetable(id: "-myTable", lectures: [])
+  public func getCurrentMyTable() async -> Timetable? {
+    cache.currentMyTable()
   }
 
-  public func getMyTable(year: Int, semester: SemesterType) async -> Timetable {
-    let key = "\(year)-\(semester.rawValue)-myTable"
-    return cache.timetable(forKey: key) ?? Timetable(id: key, lectures: [])
+  public func getMyTable(year: Int, semester: SemesterType) async -> Timetable? {
+    cache.timetable(forKey: "\(year)-\(semester.rawValue)-myTable")
   }
 
-  public func getTable(timetableID: Int) async -> Timetable {
-    cache.timetable(forKey: String(timetableID)) ?? Timetable(id: String(timetableID), lectures: [])
+  public func getTable(timetableID: Int) async -> Timetable? {
+    cache.timetable(forKey: String(timetableID))
   }
 
   /// Built from the app's per-semester summaries, which reflect renames and

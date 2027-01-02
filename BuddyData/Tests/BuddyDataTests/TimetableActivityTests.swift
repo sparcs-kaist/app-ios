@@ -263,7 +263,7 @@ struct TimetableActivityTests {
     let offline = TimetableUseCase(otlTimetableRepository: unavailable.repository, cache: cache)
     #expect(try await offline.getTable(id: 354045).activities.count == 1)
     let widget = TimetableUseCaseBackground(otlTimetableRepository: unavailable.repository, cache: cache)
-    #expect(await widget.getTable(timetableID: 354045).activities.count == 1)
+    #expect(await widget.getTable(timetableID: 354045)?.activities.count == 1)
   }
 
   @Test func legacyCacheDecodesWithoutActivities() throws {

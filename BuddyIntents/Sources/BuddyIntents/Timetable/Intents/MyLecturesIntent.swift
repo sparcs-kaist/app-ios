@@ -25,6 +25,13 @@ public struct MyLecturesIntent: AppIntent {
   public init() {}
 
   public func perform() async throws -> some ReturnsValue<[LectureEntity]> & ProvidesDialog & ShowsSnippetView {
+    guard !TokenStorage().isSignedOut else {
+      return .result(
+        value: [],
+        dialog: "Sign in to Buddy to see your classes.",
+        view: MyLecturesSnippetView(lectures: [], semester: nil)
+      )
+    }
     guard let active = await ActiveTimetableResolver.app()?.resolve() else {
       return .result(
         value: [],

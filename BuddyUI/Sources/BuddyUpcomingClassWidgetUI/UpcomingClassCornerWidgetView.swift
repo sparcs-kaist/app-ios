@@ -24,6 +24,8 @@ public struct UpcomingClassCornerWidgetView: View {
         .widgetLabel(title)
     } else if entry.signInRequired {
       signInRequiredView
+    } else if entry.loadFailed {
+      loadFailedView
     } else {
       emptyView
     }
@@ -33,6 +35,12 @@ public struct UpcomingClassCornerWidgetView: View {
     Text("")
       .widgetCurvesContent()
       .widgetLabel(String(localized: "Sign in Required", bundle: .module))
+  }
+
+  var loadFailedView: some View {
+    Text("")
+      .widgetCurvesContent()
+      .widgetLabel(String(localized: "Couldn't load classes", bundle: .module))
   }
 
   var emptyView: some View {
