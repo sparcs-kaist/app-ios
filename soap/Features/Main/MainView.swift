@@ -96,17 +96,14 @@ struct MainView: View {
 //      }
 //
 //    }
-    .onOpenURL { url in
-      guard let deepLink = DeepLink(url: url) else { return }
-      PendingDeepLink.post(deepLink)
-    }
     .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
       guard let deepLink = notification.object as? DeepLink else { return }
       _ = PendingDeepLink.take()
       handle(deepLink: deepLink)
     }
     .onAppear {
-      // Raised by an App Intent before this view existed, e.g. on a cold launch.
+      // Raised before this view existed, e.g. by an App Intent on a cold launch, or by a link
+      // opened while signed out.
       if let deepLink = PendingDeepLink.take() { handle(deepLink: deepLink) }
     }
     .alert(viewModel.alertState?.title ?? "Error", isPresented: $viewModel.isAlertPresented) {
