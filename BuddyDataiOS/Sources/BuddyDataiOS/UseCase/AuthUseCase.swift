@@ -351,11 +351,13 @@ public actor AuthUseCase: AuthUseCaseProtocol {
   }
 
   /// Removes what this account left on the device once the session ends, however it ends: the
-  /// stored GPA snapshot and the watch's copy, and the favourite Taxi places. Favourite routes
+  /// stored GPA snapshot, the watch's copy of it and of the timetable, and the favourite Taxi places. Favourite routes
   /// are kept by the Taxi service with the account, so they need no clearing.
   private func clearSessionData() {
     TaxiFavoritesStore().clear()
     CreditSummarySnapshotStore().clear()
-    Container.shared.sessionBridgeService()?.updateCreditSummary(nil)
+    let sessionBridgeService = Container.shared.sessionBridgeService()
+    sessionBridgeService?.updateCreditSummary(nil)
+    sessionBridgeService?.clearTimetable()
   }
 }
