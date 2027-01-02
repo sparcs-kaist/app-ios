@@ -101,7 +101,9 @@ public struct TaxiChatView: View {
         .padding(.trailing, -reader.safeAreaInsets.trailing)
         .ignoresSafeArea(.all, edges: .vertical)
       case .error(let message):
-        errorView(errorMessage: message)
+        LoadFailedView(String(localized: "Unable to Load Chats", bundle: .module), message: message) {
+          await viewModel.fetchInitialChats()
+        }
       }
     }
     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
@@ -117,6 +119,7 @@ public struct TaxiChatView: View {
         text: $text,
         nickname: viewModel.taxiUser?.nickname ?? String(localized: "unknown", bundle: .module),
         isUploading: viewModel.isUploading,
+        canSendMessages: canSendMessages,
         isCommitPaymentAvailable: viewModel.isCommitPaymentAvailable,
         isCommitSettlementAvailable: viewModel.isCommitSettlementAvailable,
         onSendText: { message in
@@ -172,16 +175,7 @@ public struct TaxiChatView: View {
         )
       }
     )
-    .alert(
-      viewModel.alertState?.title ?? String(localized: "Error", bundle: .module),
-      isPresented: chatAlertPresented,
-      actions: {
-        Button(String(localized: "Okay", bundle: .module), role: .close) { }
-      },
-      message: {
-        Text(viewModel.alertState?.message ?? "")
-      }
-    )
+    .failureAlert(viewModel.alertState, isPresented: chatAlertPresented)
     .sheet(isPresented: $showSettlementAmountSheet) {
       TaxiSettlementAmountSheet(participantCount: viewModel.room.participants.count) { amount in
         viewModel.commitSettlement(settlementAmount: amount)
@@ -265,6 +259,13 @@ public struct TaxiChatView: View {
     } set: { isPresented in
       viewModel.isAlertPresented = isPresented
     }
+  }
+
+  /// Not while the chats couldn't be loaded: a message sent then would show on its own, as if it
+  /// were the whole conversation.
+  private var canSendMessages: Bool {
+    if case .error = viewModel.state { return false }
+    return true
   }
 
   private var ridePhotosOffset: CGFloat {
@@ -351,24 +352,6 @@ public struct TaxiChatView: View {
     )
     return builder.build(chats: TaxiChat.mockList, myUserID: nil)
   }()
-
-  private func errorView(errorMessage: String) -> some View {
-    ContentUnavailableView(
-      label: {
-        Label(String(localized: "Error", bundle: .module), systemImage: "exclamationmark.triangle.fill")
-      },
-      description: {
-        Text(errorMessage)
-      },
-      actions: {
-        Button(String(localized: "Try Again", bundle: .module)) {
-          Task {
-            await viewModel.fetchInitialChats()
-          }
-        }
-      }
-    )
-  }
 }
 
 private extension View {

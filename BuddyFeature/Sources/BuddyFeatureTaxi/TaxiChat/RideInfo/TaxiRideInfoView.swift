@@ -5,6 +5,7 @@
 
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 
 /// Everything about the ride in one place: when and where, your own arrival and luggage, who else
 /// is riding, and the room's actions. Opened from the chat's title, in a popover on a wide
@@ -133,16 +134,7 @@ struct TaxiRideInfoView: View {
         )
       }
     )
-    .alert(
-      viewModel.alertState?.title ?? String(localized: "Error", bundle: .module),
-      isPresented: $isErrorPresented,
-      actions: {
-        Button(String(localized: "Okay", bundle: .module), role: .close) { }
-      },
-      message: {
-        Text(viewModel.alertState?.message ?? "")
-      }
-    )
+    .failureAlert(viewModel.alertState, isPresented: $isErrorPresented)
     .sheet(isPresented: $showReportSheet) {
       TaxiReportView(room: room)
         .presentationDragIndicator(.visible)

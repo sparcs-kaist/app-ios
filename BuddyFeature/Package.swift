@@ -178,5 +178,12 @@ let package = Package(
             "BuddyTestSupport"
           ]
         ),
+        .testTarget(
+          name: "BuddyFeatureTaxiTests",
+          dependencies: [
+            "BuddyFeatureTaxi",
+            "BuddyTestSupport"
+          ]
+        ),
     ]
 )

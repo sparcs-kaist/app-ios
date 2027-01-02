@@ -15,13 +15,15 @@ private let logger = Logger(subsystem: "org.sparcs.soap", category: "FeedViewMod
 
 @MainActor
 @Observable
-public final class FeedViewModel: FeedViewModelProtocol {
+public final class FeedViewModel: FeedViewModelProtocol, ContentLoading {
   // MARK: - Properteis
   public var state: FeedViewState = .loading
   public var posts: [FeedPost] = []
   public var openedPosts: [String: FeedPost] = [:]
   public var alertState: AlertState? = nil
   public var isAlertPresented: Bool = false
+
+  public var hasContent: Bool { !posts.isEmpty }
 
   public var isLoadingMore: Bool = false
   private var nextCursor: String? = nil
@@ -44,15 +46,20 @@ public final class FeedViewModel: FeedViewModelProtocol {
   public func fetchInitialData() async {
     guard let feedPostUseCase else { return }
 
-    do {
-      let page: FeedPostPage = try await feedPostUseCase.fetchPosts(cursor: nil, page: 20)
-      self.posts = page.items
-      self.nextCursor = page.nextCursor
-      self.hasNext = page.hasNext
-      self.state = .loaded
-    } catch {
-      logger.error("Failed to fetch feed: \(error.localizedDescription, privacy: .public)")
-      self.state = .error(message: error.localizedDescription)
+    await load(
+      failureTitle: String(localized: "Unable to refresh Feed.", bundle: .module),
+      retry: { [weak self] in await self?.fetchInitialData() }
+    ) {
+      do {
+        let page: FeedPostPage = try await feedPostUseCase.fetchPosts(cursor: nil, page: 20)
+        self.posts = page.items
+        self.nextCursor = page.nextCursor
+        self.hasNext = page.hasNext
+        self.state = .loaded
+      } catch {
+        logger.error("Failed to fetch feed: \(error.localizedDescription, privacy: .public)")
+        throw error
+      }
     }
   }
 
@@ -69,7 +76,11 @@ public final class FeedViewModel: FeedViewModelProtocol {
       self.hasNext = page.hasNext
     } catch {
       logger.error("Failed to load more posts: \(error.localizedDescription, privacy: .public)")
-      self.alertState = .init(title: String(localized: "Unable to load more posts.", bundle: .module), message: error.localizedDescription)
+      self.alertState = .init(
+        title: String(localized: "Unable to load more posts.", bundle: .module),
+        message: error.localizedDescription,
+        retry: { [weak self] in await self?.loadNextPage() }
+      )
       self.isAlertPresented = true
     }
   }

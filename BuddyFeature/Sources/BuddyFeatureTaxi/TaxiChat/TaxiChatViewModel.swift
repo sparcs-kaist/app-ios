@@ -15,10 +15,11 @@ private let logger = Logger(subsystem: "org.sparcs.soap", category: "TaxiChatVie
 
 @MainActor
 @Observable
-class TaxiChatViewModel: TaxiChatViewModelProtocol {
+class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
   // MARK: - Properties
   var state: TaxiChatViewState = .loading
   var renderItems: [ChatRenderItem] = []
+  var hasContent: Bool { !renderItems.isEmpty }
   var taxiUser: TaxiUser?
   var isUploading: Bool = false
 
@@ -113,7 +114,8 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
         let filtered = chats.filter { $0.roomID == self.room.id }
         self.renderItems = self.renderItemBuilder.build(chats: filtered, myUserID: self.taxiUser?.oid)
         self.accountChats = chats.filter { $0.type == .account }
-        self.state = .loaded
+        // Chats in another of your rides say nothing about whether this one's have arrived.
+        if chats.isEmpty || !filtered.isEmpty { self.state = .loaded }
       }
     })
 
@@ -150,7 +152,13 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
     
     syncOwnStatus()
 
-    await taxiChatUseCase.fetchInitialChats()
+    // The chats themselves arrive in the chat stream, which sets `state` to `.loaded`.
+    await load(
+      failureTitle: String(localized: "Unable to Load Chats", bundle: .module),
+      retry: { [weak self] in await self?.fetchInitialChats() }
+    ) {
+      try await taxiChatUseCase.fetchInitialChats()
+    }
   }
 
   func sendChat(_ message: String, type: TaxiChat.ChatType) {

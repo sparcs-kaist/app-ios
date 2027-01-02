@@ -7,8 +7,4 @@
 
 import Foundation
 
-public enum TaxiChatViewState: Equatable {
-  case loading
-  case loaded
-  case error(message: String)
-}
+public typealias TaxiChatViewState = LoadState

@@ -16,6 +16,8 @@ struct TaxiChatInputBar: View {
   @Binding var text: String
   let nickname: String
   let isUploading: Bool
+  /// Whether messages and photos can be sent; settling up doesn't depend on it.
+  let canSendMessages: Bool
   let isCommitPaymentAvailable: Bool
   let isCommitSettlementAvailable: Bool
 
@@ -47,6 +49,7 @@ struct TaxiChatInputBar: View {
         Button(String(localized: "Photo Library", bundle: .module), systemImage: "photo.on.rectangle") {
           showPhotosPicker = true
         }
+        .disabled(!canSendMessages)
       } label: {
         Label(String(localized: "More", bundle: .module), systemImage: "plus")
           .labelStyle(.iconOnly)
@@ -121,6 +124,7 @@ struct TaxiChatInputBar: View {
           }
         }
       }
+      .disabled(!canSendMessages)
       .padding(8)
       .frame(maxWidth: .infinity)
       .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24))

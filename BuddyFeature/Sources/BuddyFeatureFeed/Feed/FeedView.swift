@@ -153,11 +153,7 @@ public struct FeedView: View {
           .navigationTransition(.zoom(sourceID: "ComposeView", in: namespace))
           .interactiveDismissDisabled()
       }
-      .alert(viewModel.alertState?.title ?? String(localized: "Error", bundle: .module), isPresented: $viewModel.isAlertPresented, actions: {
-        Button(String(localized: "Okay", bundle: .module), role: .close) { }
-      }, message: {
-        Text(viewModel.alertState?.message ?? String(localized: "Unexpected Error", bundle: .module))
-      })
+      .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
       .background {
         BackgroundGradientView(color: .accentColor)
           .ignoresSafeArea()
@@ -210,7 +206,10 @@ public struct FeedView: View {
         case .loaded:
           contentView
         case .error(let message):
-          errorView(message: message)
+          LoadFailedView(String(localized: "Unable to Load Feed", bundle: .module), message: message) {
+            await viewModel.fetchInitialData()
+          }
+          .containerRelativeFrame(.vertical)
         }
       }
       .scrollTargetLayout()
@@ -280,14 +279,6 @@ public struct FeedView: View {
     .redacted(reason: .placeholder)
   }
 
-  private func errorView(message: String) -> some View {
-    ContentUnavailableView(
-      String(localized: "Error", bundle: .module),
-      systemImage: "questionmark.text.page",
-      description: Text(message)
-    )
-  }
-
 }
 
 private extension ToolbarContent {
@@ -346,14 +337,8 @@ private struct FeedPostLoadingView: View {
   var body: some View {
     Group {
       if let errorMessage {
-        ContentUnavailableView {
-          Label(String(localized: "Unable to Load Post", bundle: .module), systemImage: "exclamationmark.triangle")
-        } description: {
-          Text(errorMessage)
-        } actions: {
-          Button(String(localized: "Try Again", bundle: .module)) {
-            Task { await fetch() }
-          }
+        LoadFailedView(String(localized: "Unable to Load Post", bundle: .module), message: errorMessage) {
+          await fetch()
         }
       } else {
         ProgressView()
