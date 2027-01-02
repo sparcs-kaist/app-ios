@@ -86,29 +86,32 @@ struct TaxiRoomWeekList: View {
       if sections.isEmpty {
         emptyResult
       } else {
-        ForEach(sections) { section in
-          VStack(spacing: 12) {
-            HStack(alignment: .bottom) {
-              Text(section.title)
-                .font(.title3)
-                .fontWeight(.bold)
-                .accessibilityAddTraits(.isHeader)
-              Spacer()
-            }
-            .padding(.horizontal)
+        LazyVStack(spacing: 16) {
+          ForEach(sections) { section in
+            VStack(spacing: 12) {
+              HStack(alignment: .bottom) {
+                Text(section.title)
+                  .font(.title3)
+                  .fontWeight(.bold)
+                  .accessibilityAddTraits(.isHeader)
+                Spacer()
+              }
+              .padding(.horizontal)
 
-            ForEach(section.rooms) { room in
-              TaxiRoomCell(room: room, withOutBackground: false)
-                .padding(.horizontal)
-                .onTapGesture {
-                  onSelectRoom(room)
-                }
-                .accessibilityAddTraits(.isButton)
+              ForEach(section.rooms) { room in
+                TaxiRoomCell(room: room, withOutBackground: false)
+                  .padding(.horizontal)
+                  .onTapGesture {
+                    onSelectRoom(room)
+                  }
+                  .accessibilityAddTraits(.isButton)
+              }
             }
+            .id(section.id)
           }
-          .id(section.id)
-          .scrollTargetLayout()
         }
+        // Whole days, so that the day selector can follow the one on screen.
+        .scrollTargetLayout()
       }
     }
     .animation(.spring, value: source)
