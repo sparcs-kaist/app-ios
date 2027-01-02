@@ -10,7 +10,10 @@ import Moya
 
 public enum OTLReviewTarget {
   case fetchReviews(courseID: Int, professorID: Int?, offset: Int, limit: Int)
+  /// The signed-in user's own reviews, of every lecture.
+  case fetchWrittenReviews
   case writeReview(lectureID: Int, content: String, grade: Int, load: Int, speech: Int)
+  case updateReview(reviewID: Int, content: String, grade: Int, load: Int, speech: Int)
   case likeReview(reviewID: Int)
   case unlikeReview(reviewID: Int)
 }
@@ -24,6 +27,10 @@ extension OTLReviewTarget: TargetType, AccessTokenAuthorizable {
     switch self {
     case .fetchReviews, .writeReview:
       "/api/v2/reviews"
+    case .fetchWrittenReviews:
+      "/api/v2/users/written-reviews"
+    case .updateReview(let reviewID, _, _, _, _):
+      "/api/v2/reviews/\(reviewID)"
     case .likeReview(let reviewID), .unlikeReview(let reviewID):
       "/api/v2/reviews/\(reviewID)/liked"
     }
@@ -31,10 +38,12 @@ extension OTLReviewTarget: TargetType, AccessTokenAuthorizable {
 
   public var method: Moya.Method {
     switch self {
-    case .fetchReviews:
+    case .fetchReviews, .fetchWrittenReviews:
         .get
     case .writeReview:
         .post
+    case .updateReview:
+        .put
     case .likeReview, .unlikeReview:
         .patch
     }
@@ -61,6 +70,15 @@ extension OTLReviewTarget: TargetType, AccessTokenAuthorizable {
           "load": load,
           "speech": speech
         ], encoding: JSONEncoding.default)
+    case .fetchWrittenReviews:
+      return .requestPlain
+    case .updateReview(_, let content, let grade, let load, let speech):
+      return .requestParameters(parameters: [
+        "content": content,
+        "grade": grade,
+        "load": load,
+        "speech": speech
+      ], encoding: JSONEncoding.default)
     case .likeReview(let reviewID):
       return .requestParameters(parameters: [
         "action": "like",

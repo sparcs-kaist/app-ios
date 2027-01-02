@@ -21,8 +21,18 @@ struct LectureReviewsSection: View {
   let reviewSummaries: ReviewSummaryModel
   /// Section subtitles by lecture ID, for the reviews' titles.
   var sectionSubtitles: [Int: String] = [:]
+  /// The user's review of this lecture, which can be edited but not written again.
+  let ownReview: LectureReview?
+  /// Every review the user has written, including of the course in other semesters.
+  let writtenReviewIDs: Set<Int>
   let canWriteReview: Bool
   let onWriteReview: () -> Void
+  let onEditReview: (LectureReview) -> Void
+
+  /// A review the moderators removed can be neither edited nor replaced.
+  private var isReviewButtonEnabled: Bool {
+    if let ownReview { !ownReview.isDeleted } else { canWriteReview }
+  }
 
   var body: some View {
     VStack {
@@ -41,16 +51,27 @@ struct LectureReviewsSection: View {
         LectureSummaryRow(title: String(localized: "Speech", bundle: .module), description: speechLetter)
         Spacer()
 
-        Button(action: onWriteReview, label: {
-          Label(String(localized: "Write a Review", bundle: .module), systemImage: "square.and.pencil")
-            .foregroundStyle(canWriteReview ? .primary : .secondary)
+        Button(action: {
+          if let ownReview {
+            onEditReview(ownReview)
+          } else {
+            onWriteReview()
+          }
+        }, label: {
+          Label(
+            ownReview == nil
+              ? String(localized: "Write a Review", bundle: .module)
+              : String(localized: "Edit Review", bundle: .module),
+            systemImage: ownReview == nil ? "square.and.pencil" : "pencil"
+          )
+            .foregroundStyle(isReviewButtonEnabled ? .primary : .secondary)
             .padding(8)
         })
         .font(.callout)
         .buttonStyle(.glassProminent)
         .tint(Color.secondarySystemBackground)
         .foregroundStyle(.primary)
-        .disabled(!canWriteReview)
+        .disabled(!isReviewButtonEnabled)
       }
       .padding(.vertical, 4)
 
@@ -80,6 +101,8 @@ struct LectureReviewsSection: View {
               LectureReviewCell(
                 review: $review,
                 subtitle: sectionSubtitles[review.lectureID],
+                isOwn: writtenReviewIDs.contains(review.id),
+                onEdit: { onEditReview(review) },
                 showsSummariseTip: review.id == reviewSummaries.tipReviewID(in: reviews)
               )
             }

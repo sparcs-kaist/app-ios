@@ -20,6 +20,8 @@ class LectureDetailViewModel {
   }
   var state: ViewState = .loading
   var reviews: [LectureReview] = []
+  /// Every review the user has written; `nil` until loaded, or when they couldn't be.
+  private(set) var writtenReviews: [LectureReview]? = nil
   var course: Course? = nil
   /// Friends sharing this lecture or its course; `nil` until loaded, or when it couldn't be.
   var friends: LectureFriends? = nil
@@ -44,6 +46,30 @@ class LectureDetailViewModel {
   @ObservationIgnored @Injected(
     \.analyticsService
   ) private var analyticsService: AnalyticsServiceProtocol?
+
+  // MARK: - Own review
+
+  var writtenReviewIDs: Set<Int> { Set(writtenReviews?.map(\.id) ?? []) }
+
+  /// The user's review of this very lecture, not of the course in another semester.
+  func ownReview(of lecture: Lecture) -> LectureReview? {
+    writtenReviews?.first { $0.lectureID == lecture.id }
+  }
+
+  /// Only the lecture the user took can be reviewed, and only once it's known not to have been:
+  /// the server takes a second review as a replacement for the first.
+  func canWriteReview(of lecture: Lecture) -> Bool {
+    guard writtenReviews != nil, ownReview(of: lecture) == nil else { return false }
+    return course?.history.contains { $0.myLectureID == lecture.id } ?? false
+  }
+
+  /// Shows a review just written or, when `edited` is given, changed.
+  func reviewSaved(edited: LectureReview?, lecture: Lecture) async {
+    if let edited {
+      reviewSummaries.discardSummary(ofReview: edited.id)
+    }
+    await fetchReviews(lecture: lecture)
+  }
 
   // MARK: - Functions
 
@@ -74,6 +100,7 @@ class LectureDetailViewModel {
     await reviewDigest.checkAvailability()
     await reviewSummaries.checkAvailability()
 
+    async let writtenFetch: Void = fetchWrittenReviews()
     do {
       let page = try await reviewUseCase
         .fetchReviews(
@@ -82,12 +109,31 @@ class LectureDetailViewModel {
           offset: 0,
           limit: 100
         )
-      self.reviews = page.reviews
+      await writtenFetch
+      self.reviews = withOwnReviewFirst(page.reviews, lecture: lecture)
       self.state = .loaded
       analyticsService?.logEvent(LectureDetailViewEvent.reviewsLoaded)
     } catch {
       crashlyticsService?.recordException(error: error)
       self.state = .error(message: error.localizedDescription)
     }
+  }
+
+  /// Not worth an error on screen: without them the reviews show as anyone's, and none can be written.
+  private func fetchWrittenReviews() async {
+    guard let reviewUseCase else { return }
+    do {
+      writtenReviews = try await reviewUseCase.fetchWrittenReviews()
+    } catch {
+      crashlyticsService?.recordException(error: error)
+    }
+  }
+
+  /// The user's review of the lecture leads, even when it's past the reviews loaded. The loaded
+  /// copy is preferred, as only that says whether the user likes it.
+  private func withOwnReviewFirst(_ reviews: [LectureReview], lecture: Lecture) -> [LectureReview] {
+    guard let own = ownReview(of: lecture) else { return reviews }
+    let loaded = reviews.first { $0.id == own.id }
+    return [loaded ?? own] + reviews.filter { $0.id != own.id }
   }
 }

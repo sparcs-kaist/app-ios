@@ -17,6 +17,10 @@ struct LectureReviewPageDTO: Codable {
   let totalCount: Int
 }
 
+/// The signed-in user's own reviews. The server leaves `likedByUser` false in them.
+struct WrittenReviewsDTO: Codable {
+  let reviews: [LectureReviewDTO]
+}
 
 extension LectureReviewPageDTO {
   func toModel() -> LectureReviewPage {

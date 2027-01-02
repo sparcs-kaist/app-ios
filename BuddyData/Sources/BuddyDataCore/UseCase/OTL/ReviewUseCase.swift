@@ -59,6 +59,29 @@ public final class ReviewUseCase: ReviewUseCaseProtocol, Sendable {
     }
   }
 
+  public func fetchWrittenReviews() async throws -> [LectureReview] {
+    try await execute(context: CrashContext(feature: feature, metadata: [:])) {
+      try await self.otlReviewRepository.fetchWrittenReviews()
+    }
+  }
+
+  public func updateReview(reviewID: Int, content: String, grade: Int, load: Int, speech: Int) async throws {
+    let context = CrashContext(
+      feature: feature,
+      metadata: [
+        "reviewID": "\(reviewID)",
+        "grade": "\(grade)",
+        "load": "\(load)",
+        "speech": "\(speech)"
+      ]
+    )
+
+    try await execute(context: context) {
+      try await self.otlReviewRepository
+        .updateReview(reviewID: reviewID, content: content, grade: grade, load: load, speech: speech)
+    }
+  }
+
   public func likeReview(reviewID: Int) async throws {
     let context = CrashContext(
       feature: feature,

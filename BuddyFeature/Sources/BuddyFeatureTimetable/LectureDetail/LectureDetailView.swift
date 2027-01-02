@@ -56,7 +56,8 @@ struct LectureDetailView: View {
   @State private var showReviewComposeView: Bool = false
   /// Whether the review sheet's modifier is attached; see the `.background` below.
   @State private var isReviewSheetAttached: Bool = false
-  @State private var canWriteReview: Bool = false
+  /// The review the sheet edits; `nil` when it writes a new one.
+  @State private var editingReview: LectureReview?
 
   @State private var showCannotAddLectureAlert: Bool = false
   @State private var showReplaceAlert: Bool = false
@@ -94,8 +95,11 @@ struct LectureDetailView: View {
           reviewDigest: viewModel.reviewDigest,
           reviewSummaries: viewModel.reviewSummaries,
           sectionSubtitles: viewModel.course?.sectionSubtitles ?? [:],
-          canWriteReview: canWriteReview,
-          onWriteReview: presentReviewCompose
+          ownReview: viewModel.ownReview(of: lecture),
+          writtenReviewIDs: viewModel.writtenReviewIDs,
+          canWriteReview: viewModel.canWriteReview(of: lecture),
+          onWriteReview: { presentReviewCompose() },
+          onEditReview: { presentReviewCompose(editing: $0) }
         )
       }
       .padding([.horizontal, .bottom])
@@ -112,8 +116,6 @@ struct LectureDetailView: View {
       await courseFetch
       await reviewsFetch
       await friendsFetch
-
-      canWriteReview = viewModel.course?.history.first(where: { $0.myLectureID != nil }) != nil
     }
     .lectureScreenTitle(lecture.name)
     .toolbar {
@@ -158,7 +160,9 @@ struct LectureDetailView: View {
       if isReviewSheetAttached {
         Color.clear
           .sheet(isPresented: $showReviewComposeView, onDismiss: { isReviewSheetAttached = false }) {
-            ReviewComposeView(lecture: lecture)
+            ReviewComposeView(lectureID: lecture.id, lectureName: lecture.name, editing: editingReview) { [editingReview] in
+              Task { await viewModel.reviewSaved(edited: editingReview, lecture: lecture) }
+            }
               .presentationDragIndicator(.visible)
           }
       }
@@ -229,7 +233,8 @@ struct LectureDetailView: View {
 
   /// Attaches the review sheet, then presents it on the next update. A sheet presented in the
   /// same update that attaches its modifier appears without animation.
-  private func presentReviewCompose() {
+  private func presentReviewCompose(editing review: LectureReview? = nil) {
+    editingReview = review
     isReviewSheetAttached = true
     Task { @MainActor in
       showReviewComposeView = true
