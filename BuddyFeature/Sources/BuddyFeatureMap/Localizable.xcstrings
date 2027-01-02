@@ -56,6 +56,26 @@
         }
       }
     },
+    "Are you sure you want to discard this review?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 리뷰 작성을 취소하시겠습니까?"
+          }
+        }
+      }
+    },
+    "Discard Review" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "작성 취소"
+          }
+        }
+      }
+    },
     "Couldn’t load more reviews." : {
       "localizations" : {
         "ko" : {

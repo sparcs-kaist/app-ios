@@ -30,6 +30,12 @@ struct PlaceReviewComposeView: View {
   @State private var isLoadingPhotos = false
   @State private var isSaving = false
   @State private var errorMessage: String?
+  @State private var showsDiscardConfirmation = false
+
+  /// Whether closing the form would lose something that took a while to write or pick.
+  private var hasDraft: Bool {
+    !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !photos.isEmpty || isLoadingPhotos
+  }
 
   private var remainingPhotos: Int {
     Self.photoLimit - photos.count
@@ -96,8 +102,23 @@ struct PlaceReviewComposeView: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button(role: .close) {
-            dismiss()
+            if hasDraft {
+              showsDiscardConfirmation = true
+            } else {
+              dismiss()
+            }
           }
+          .confirmationDialog(
+            String(localized: "Are you sure you want to discard this review?", bundle: .module),
+            isPresented: $showsDiscardConfirmation,
+            titleVisibility: .visible
+          ) {
+            Button(String(localized: "Discard Review", bundle: .module), role: .destructive) {
+              dismiss()
+            }
+          }
+          // A review on its way is posted either way, so closing now would only hide whether it was.
+          .disabled(isSaving)
         }
         ToolbarItem(placement: .confirmationAction) {
           if isSaving {
@@ -112,7 +133,7 @@ struct PlaceReviewComposeView: View {
           }
         }
       }
-      .interactiveDismissDisabled(isSaving)
+      .interactiveDismissDisabled(isSaving || hasDraft)
       .reviewErrorAlert($errorMessage)
       .photosPicker(
         isPresented: $showsLibrary,

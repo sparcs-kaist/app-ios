@@ -102,6 +102,7 @@ struct PlaceReviewsSection: View {
   let viewModel: CampusMapViewModelProtocol
 
   @State private var showsAllReviews = false
+  @State private var isComposing = false
 
   private var reviews: PlaceReviews {
     viewModel.reviews(for: place)
@@ -180,7 +181,7 @@ struct PlaceReviewsSection: View {
 
         // Until the user's own are here, there is no telling whether stars would be a second review.
         if reviews.isMineKnown || isLoading {
-          PlaceRateControls(place: place, viewModel: viewModel)
+          PlaceRateControls(place: place, viewModel: viewModel) { isComposing = true }
             .padding(.top, 4)
             .redacted(reason: reviews.isMineKnown ? [] : .placeholder)
             .disabled(!reviews.isMineKnown)
@@ -191,6 +192,7 @@ struct PlaceReviewsSection: View {
       .sheet(isPresented: $showsAllReviews) {
         PlaceReviewsView(place: place, viewModel: viewModel)
       }
+      .reviewComposeSheet(isPresented: $isComposing, place: place, viewModel: viewModel)
     }
   }
 
@@ -230,6 +232,7 @@ struct PlaceReviewsView: View {
 
   @Environment(\.dismiss) private var dismiss
   @State private var wantsOnlyMine = false
+  @State private var isComposing = false
 
   private var sort: Binding<PlaceReviewSort> {
     Binding(
@@ -252,7 +255,7 @@ struct PlaceReviewsView: View {
           }
 
           if reviews.isMineKnown {
-            PlaceRateControls(place: place, viewModel: viewModel)
+            PlaceRateControls(place: place, viewModel: viewModel) { isComposing = true }
           }
 
           HStack {
@@ -317,6 +320,7 @@ struct PlaceReviewsView: View {
         }
       }
     }
+    .reviewComposeSheet(isPresented: $isComposing, place: place, viewModel: viewModel)
   }
 
   /// Narrows the list to the user's own reviews, bare star ratings included, or widens it again.
@@ -361,8 +365,9 @@ private struct PlaceReviewsRetryRow: View {
 private struct PlaceRateControls: View {
   let place: CampusPlace
   let viewModel: CampusMapViewModelProtocol
+  /// Opens the form, which the page presents: these controls can go away while it is open.
+  let onWrite: () -> Void
 
-  @State private var isComposing = false
   /// The stars just tapped, until the server has them.
   @State private var pendingRating: Int?
   @State private var errorMessage: String?
@@ -398,7 +403,7 @@ private struct PlaceRateControls: View {
 
       if reviews.canWriteAnother {
         Button {
-          isComposing = true
+          onWrite()
         } label: {
           Label(String(localized: "Write a Review", bundle: .module), systemImage: "square.and.pencil")
             .font(.subheadline.weight(.semibold))
@@ -413,9 +418,6 @@ private struct PlaceRateControls: View {
       }
     }
     .frame(maxWidth: .infinity)
-    .sheet(isPresented: $isComposing) {
-      PlaceReviewComposeView(place: place, viewModel: viewModel)
-    }
     .reviewErrorAlert($errorMessage)
   }
 
@@ -429,6 +431,26 @@ private struct PlaceRateControls: View {
         errorMessage = error.localizedDescription
       }
       pendingRating = nil
+    }
+  }
+}
+
+private extension View {
+  func reviewComposeSheet(
+    isPresented: Binding<Bool>, place: CampusPlace, viewModel: CampusMapViewModelProtocol
+  ) -> some View {
+    modifier(ReviewComposeSheet(isPresented: isPresented, place: place, viewModel: viewModel))
+  }
+}
+
+private struct ReviewComposeSheet: ViewModifier {
+  @Binding var isPresented: Bool
+  let place: CampusPlace
+  let viewModel: CampusMapViewModelProtocol
+
+  func body(content: Content) -> some View {
+    content.sheet(isPresented: $isPresented) {
+      PlaceReviewComposeView(place: place, viewModel: viewModel)
     }
   }
 }
