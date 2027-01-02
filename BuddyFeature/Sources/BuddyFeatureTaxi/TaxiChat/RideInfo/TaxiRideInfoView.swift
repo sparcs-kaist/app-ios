@@ -169,7 +169,7 @@ struct TaxiRideInfoView: View {
       ShareLink(
         // The production or development service's invite link, whichever this build talks to.
         item: Constants.taxiInviteURL.appending(path: room.id),
-        message: Text("🚕 Looking for someone to ride with on \(room.departAt.formattedString) from \(room.source.title) to \(room.destination.title)! 🚕", bundle: .module)
+        message: Text("🚕 Looking for someone to ride with on \(room.departAt.formattedString(in: .korea)) from \(room.source.title) to \(room.destination.title)! 🚕", bundle: .module)
       ) {
         actionLabel(Text("Share", bundle: .module), systemImage: "square.and.arrow.up")
       }

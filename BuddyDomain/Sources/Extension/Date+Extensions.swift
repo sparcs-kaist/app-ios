@@ -46,7 +46,7 @@ public extension Date {
   }
 
   func ceilToNextTenMinutes() -> Date {
-    let calendar = Calendar.current
+    let calendar = Calendar.korea
     var components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: self)
 
     if let minute = components.minute {
@@ -61,8 +61,13 @@ public extension Date {
   }
 
   var formattedString: String {
+    formattedString(in: .current)
+  }
+
+  func formattedString(in timeZone: TimeZone) -> String {
     let formatter = DateFormatter()
     formatter.locale = Locale.current
+    formatter.timeZone = timeZone
     formatter.setLocalizedDateFormatFromTemplate("yMMMMdEEEjm")
     return formatter.string(from: self)
   }
@@ -139,8 +144,9 @@ public extension Date {
     return formatter.string(from: self)
   }
 
-  var weekdaySymbol: String {
-    let calendar = Calendar.current
+  /// The weekday in Korea, e.g. "Friday".
+  var koreaWeekdaySymbol: String {
+    let calendar = Calendar.korea
     let weekdayIndex = calendar.component(.weekday, from: self) - 1
     return calendar.weekdaySymbols[weekdayIndex]
   }

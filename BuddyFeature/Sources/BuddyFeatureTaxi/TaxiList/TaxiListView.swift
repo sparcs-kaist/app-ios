@@ -371,7 +371,7 @@ public struct TaxiListView: View {
   private func loadingView() -> some View {
     VStack(spacing: 12) {
       HStack(alignment: .bottom) {
-        Text(Date().weekdaySymbol)
+        Text(Date().koreaWeekdaySymbol)
           .font(.title3)
           .fontWeight(.bold)
         Spacer()

@@ -7,6 +7,7 @@
 
 import Foundation
 import SwiftUI
+import BuddyDomain
 
 struct TaxiDepartureTimePicker: View {
   @Binding var departureTime: Date
@@ -32,7 +33,7 @@ struct TaxiDepartureTimePicker: View {
           showTimePicker = false
         }
       } label: {
-        Text(departureTime.formatted(.dateTime.month().day()))
+        Text(departureTime.formatted(.dateTime.month().day().inKorea))
           .foregroundStyle(showDatePicker ? Color.accentColor : .primary)
       }
       .buttonStyle(.bordered)
@@ -42,7 +43,7 @@ struct TaxiDepartureTimePicker: View {
           showDatePicker = false
         }
       } label: {
-        Text(departureTime.formatted(.dateTime.hour().minute()))
+        Text(departureTime.formatted(.dateTime.hour().minute().inKorea))
           .foregroundStyle(showTimePicker ? Color.accentColor : .primary)
       }
       .buttonStyle(.bordered)
@@ -55,6 +56,7 @@ struct TaxiDepartureTimePicker: View {
                  displayedComponents: [.date]
       )
       .datePickerStyle(.graphical)
+      .environment(\.timeZone, .korea)
     }
 
     if showTimePicker {
@@ -64,11 +66,12 @@ struct TaxiDepartureTimePicker: View {
                  displayedComponents: [.hourAndMinute]
       )
       .datePickerStyle(.wheel)
+      .environment(\.timeZone, .korea)
     }
   }
 
   private func getDateRange() -> ClosedRange<Date> {
-    let calander = Calendar.current
+    let calander = Calendar.korea
     let now = Date()
     let thirteenDaysLater = calander.date(byAdding: .day, value: 13, to: now)!
     return now...calander.date(bySettingHour: 23, minute: 59, second: 59, of: thirteenDaysLater)!

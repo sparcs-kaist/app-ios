@@ -24,7 +24,7 @@ public class TaxiListViewModel: TaxiListViewModelProtocol, ContentLoading {
     if case .loaded = state { true } else { false }
   }
   public var week: [Date] {
-    let calendar = Calendar.current
+    let calendar = Calendar.korea
     return (0..<7).compactMap {
       calendar.date(byAdding: .day, value: $0, to: Date())
     }

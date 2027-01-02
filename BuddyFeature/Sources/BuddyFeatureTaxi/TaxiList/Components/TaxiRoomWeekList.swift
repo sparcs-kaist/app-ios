@@ -10,7 +10,7 @@ import BuddyDomain
 import BuddyFeatureShared
 
 /// A single day's worth of taxi rooms, carrying a stable identity for `ForEach`.
-private struct TaxiDaySection: Identifiable {
+struct TaxiDaySection: Identifiable {
   /// Used as the scroll target id.
   let id: String
   let title: String
@@ -20,7 +20,7 @@ private struct TaxiDaySection: Identifiable {
 extension Date {
   /// Names this day among the list's sections, which reach past the week, where weekdays repeat.
   var taxiDayID: String {
-    let day = Calendar.current.dateComponents([.year, .month, .day], from: self)
+    let day = Calendar.korea.dateComponents([.year, .month, .day], from: self)
     return "\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)"
   }
 }
@@ -39,7 +39,7 @@ struct TaxiRoomWeekList: View {
 
   /// Route-filtered rooms grouped by day, computed once per input change rather
   /// than filtered inline inside `ForEach` on every body evaluation.
-  private let sections: [TaxiDaySection]
+  let sections: [TaxiDaySection]
 
   init(
     rooms: [TaxiRoom],
@@ -59,7 +59,7 @@ struct TaxiRoomWeekList: View {
     self.onCreateRoom = onCreateRoom
     self.onClearSelection = onClearSelection
 
-    let calendar = Calendar.current
+    let calendar = Calendar.korea
     let filteredRooms: [TaxiRoom] = rooms.filter { room in
       let matchesSource = source == nil || room.source.id == source?.id
       let matchesDestination = destination == nil || room.destination.id == destination?.id
@@ -75,7 +75,7 @@ struct TaxiRoomWeekList: View {
         return TaxiDaySection(
           id: day.taxiDayID,
           // Past the week a weekday alone would read as this week's.
-          title: isThisWeek ? day.weekdaySymbol : day.taxiDayString,
+          title: isThisWeek ? day.koreaWeekdaySymbol : day.taxiDayString,
           rooms: rooms
         )
       }

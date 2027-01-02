@@ -5,6 +5,7 @@
 
 import SwiftUI
 import MapKit
+import BuddyDomain
 
 /// The ride's estimated arrival, driving time and distance, from the calculated route. Until the
 /// route arrives it shows a placeholder of the same size, so the sheet's layout doesn't shift
@@ -28,7 +29,7 @@ struct TaxiRideStats: View {
     let distance = route?.distance ?? Self.placeholderDistance
     let arrivesAt = departAt.addingTimeInterval(travelTime + Self.pickupWait)
     let arrival = Date(timeIntervalSinceReferenceDate: (arrivesAt.timeIntervalSinceReferenceDate / 60).rounded() * 60)
-      .formatted(date: .omitted, time: .shortened)
+      .koreaTimeString
 
     HStack(spacing: 18) {
       Label("~\(arrival)", systemImage: "flag.pattern.checkered")

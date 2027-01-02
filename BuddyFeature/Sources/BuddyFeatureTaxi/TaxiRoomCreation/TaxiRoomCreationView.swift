@@ -67,6 +67,10 @@ struct TaxiRoomCreationView: View {
             }
           }
           Toggle(String(localized: "With Luggage", bundle: .module), isOn: $viewModel.hasCarrier)
+        } footer: {
+          if TimeZone.isAwayFromKorea {
+            Text("The departure time is in Korea time.", bundle: .module)
+          }
         }
       }
       .navigationTitle(String(localized: "New Group", bundle: .module))

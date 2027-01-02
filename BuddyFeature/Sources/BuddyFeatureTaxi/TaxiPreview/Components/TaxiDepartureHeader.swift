@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import BuddyDomain
 
 /// When the ride leaves: the day and date on one line ("오늘 · 10월 26일 (월)"), the time large
 /// beneath it, and a countdown beside the time once departure is under 12 hours away.
@@ -14,12 +15,12 @@ struct TaxiDepartureHeader: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Text(date.taxiDayString)
+      Text(date.taxiDepartureDayString)
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(.secondary)
 
       HStack(spacing: 12) {
-        Text(date.formatted(date: .omitted, time: .shortened))
+        Text(date.koreaTimeString)
           .font(.system(size: timeSize, weight: .semibold))
           .monospacedDigit()
           .lineLimit(1)
@@ -68,13 +69,22 @@ struct TaxiDepartureHeader: View {
 }
 
 extension Date {
+  /// "Today · Mon, Oct 26" for today and tomorrow, otherwise just the date. Ends in "Korea Time"
+  /// when the phone's own clock says something else.
+  var taxiDepartureDayString: String {
+    guard TimeZone.isAwayFromKorea else { return taxiDayString }
+    return "\(taxiDayString) · \(String(localized: "Korea Time", bundle: .module))"
+  }
+
   /// "Today · Mon, Oct 26" for today and tomorrow, otherwise just the date.
   var taxiDayString: String {
-    let monthDay = formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated))
+    let monthDay = formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated).inKorea)
     let relative = DateFormatter()
+    relative.timeZone = .korea
     relative.dateStyle = .short
     relative.doesRelativeDateFormatting = true
     let plain = DateFormatter()
+    plain.timeZone = .korea
     plain.dateStyle = .short
     let word = relative.string(from: self)
     return word == plain.string(from: self) ? monthDay : "\(word) · \(monthDay)"

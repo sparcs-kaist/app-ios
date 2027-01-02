@@ -2247,6 +2247,38 @@
           }
         }
       }
+    },
+    "Korea Time" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korea Time"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한국 시간"
+          }
+        }
+      }
+    },
+    "The departure time is in Korea time." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The departure time is in Korea time."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출발 시각은 한국 시간 기준입니다."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

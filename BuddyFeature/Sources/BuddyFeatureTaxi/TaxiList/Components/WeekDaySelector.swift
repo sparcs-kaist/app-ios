@@ -7,6 +7,7 @@
 
 import Foundation
 import SwiftUI
+import BuddyDomain
 
 struct WeekDaySelector: View {
   @Binding var selectedDate: Date
@@ -15,7 +16,7 @@ struct WeekDaySelector: View {
 
   @Environment(\.colorScheme) private var colorScheme
 
-  private let calendar = Calendar.current
+  private let calendar = Calendar.korea
 
   var body: some View {
     // Tap a day, or swipe along the week to drag the glass lens to one.
@@ -90,7 +91,7 @@ struct WeekDaySelector: View {
 #Preview {
   @Previewable @State var date: Date = Date()
   var week: [Date] {
-    let calendar = Calendar.current
+    let calendar = Calendar.korea
     return (0..<7).compactMap {
       calendar.date(byAdding: .day, value: $0, to: Date())
     }

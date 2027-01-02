@@ -163,7 +163,7 @@ public struct TaxiRoomCell: View {
   }
 
   private var departureTime: some View {
-    Text(room.departAt.formatted(date: .omitted, time: .shortened))
+    Text(room.departAt.koreaTimeString)
       .font(.title2.weight(.semibold))
       .monospacedDigit()
   }
@@ -197,7 +197,7 @@ public struct TaxiRoomCell: View {
   }
 
   private var departureDate: some View {
-    Text(room.departAt, format: .dateTime.month(.abbreviated).day().weekday(.abbreviated))
+    Text(room.departAt, format: .dateTime.month(.abbreviated).day().weekday(.abbreviated).inKorea)
       .font(.caption)
       .foregroundStyle(.secondary)
   }
