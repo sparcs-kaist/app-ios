@@ -59,9 +59,20 @@ class TaxiPreviewViewModel {
     return try await taxiRoomRepository.joinRoom(id: id)
   }
 
+  /// Whether it couldn't be told if you may join.
+  var hasCheckFailed: Bool {
+    if case .error = blockStatus { true } else { false }
+  }
+
+  func retryCheck() async {
+    if taxiUser == nil { try? await userUseCase?.fetchTaxiUser() }
+    await fetchTaxiUser()
+    await fetchBlockStatus()
+  }
+
   private func fetchTaxiUser() async {
     guard let userUseCase else { return }
-    
+
     self.taxiUser = await userUseCase.taxiUser
   }
   

@@ -8,6 +8,7 @@
 import Foundation
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 import FirebaseAnalytics
 import BuddyPreviewSupport
 import os
@@ -35,6 +36,14 @@ struct TaxiRoomCreationView: View {
   var body: some View {
     NavigationStack {
       Form {
+        if roomCreationViewModel.hasCheckFailed {
+          Section {
+            LoadFailedNote(String(localized: "Couldn't check whether you can create a group.", bundle: .module)) {
+              await checkBlockStatus()
+            }
+          }
+        }
+
         Section {
           TaxiDestinationPicker(
             source: $viewModel.source,
@@ -103,16 +112,7 @@ struct TaxiRoomCreationView: View {
       }
     }
     .task {
-      await roomCreationViewModel.fetchBlockStatus()
-      switch roomCreationViewModel.blockStatus {
-      case .error(let errorMessage):
-        showAlert(title: String(localized: "Error", bundle: .module), message: errorMessage)
-      case .notPaid:
-        showAlert(title: String(localized: "Notice", bundle: .module), message: String(localized: "There are rooms for which settlement has not been completed. To create a room, please settle an existing room.", bundle: .module))
-      case .tooManyRooms:
-        showAlert(title: String(localized: "Notice", bundle: .module), message: String(localized: "You are participating in more than 5 rooms. To create a room, please settle an existing room.", bundle: .module))
-      default: break
-      }
+      await checkBlockStatus()
     }
     .alert(alertTitle, isPresented: $showAlert, actions: {
       Button(String(localized: "Okay", bundle: .module), role: .close) {
@@ -124,6 +124,19 @@ struct TaxiRoomCreationView: View {
     .analyticsScreen(name: "Taxi Room Creation", class: String(describing: Self.self))
   }
   
+  private func checkBlockStatus() async {
+    await roomCreationViewModel.fetchBlockStatus()
+    switch roomCreationViewModel.blockStatus {
+    case .notPaid:
+      showAlert(title: String(localized: "Notice", bundle: .module), message: String(localized: "There are rooms for which settlement has not been completed. To create a room, please settle an existing room.", bundle: .module))
+    case .tooManyRooms:
+      showAlert(title: String(localized: "Notice", bundle: .module), message: String(localized: "You are participating in more than 5 rooms. To create a room, please settle an existing room.", bundle: .module))
+    case .allow, .error:
+      // The form says so itself when the check failed.
+      break
+    }
+  }
+
   private func create() {
     guard !isCreating else { return }
     isCreating = true

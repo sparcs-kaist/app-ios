@@ -268,6 +268,10 @@ public struct TaxiPreviewView: View {
 
       Button(action: {
         Task {
+          guard !viewModel.hasCheckFailed else {
+            await viewModel.retryCheck()
+            return
+          }
           do {
             let joinedRoom = try await viewModel.joinRoom(id: room.id)
             dismiss()
@@ -295,6 +299,9 @@ public struct TaxiPreviewView: View {
           else if viewModel.blockStatus == .notPaid {
             Label(String(localized: "Room Settlement Required", bundle: .module), systemImage: "car.2.fill")
           }
+          else if viewModel.hasCheckFailed {
+            Label(String(localized: "Couldn't Check. Try Again", bundle: .module), systemImage: "arrow.clockwise")
+          }
           else {
             Label(String(localized: "Join", bundle: .module), systemImage: "car.2.fill")
           }
@@ -311,7 +318,7 @@ public struct TaxiPreviewView: View {
     room.participants.count >= room.capacity
     || viewModel.isJoined(participants: room.participants)
     || room.isDeparted
-    || viewModel.blockStatus != .allow
+    || !(viewModel.blockStatus == .allow || viewModel.hasCheckFailed)
   }
 }
 
