@@ -68,9 +68,13 @@ extension CampusPlace {
     "\(displayName) — \(mapsURL?.absoluteString ?? "")"
   }
 
+  /// Calls the first number of several, without an extension: "042-350-2114~5" or "042-350-2114, 2115".
   var phoneURL: URL? {
     guard let phoneNumber else { return nil }
-    let number = phoneNumber.filter { $0.isNumber || $0 == "+" }
+    let number = phoneNumber
+      .drop { !$0.isDialled }
+      .prefix { $0.isDialled || "-. ()".contains($0) }
+      .filter(\.isDialled)
     guard !number.isEmpty else { return nil }
     return URL(string: "tel:\(number)")
   }
@@ -106,6 +110,11 @@ extension CampusPlace {
     guard category == .olevStop, let code else { return kindTitle }
     return "\(kindTitle) · \(code)"
   }
+}
+
+private extension Character {
+  /// Whether it is part of a number to call, rather than of how the number is written.
+  var isDialled: Bool { (isASCII && isNumber) || self == "+" }
 }
 
 extension CampusPlaceCategory {
