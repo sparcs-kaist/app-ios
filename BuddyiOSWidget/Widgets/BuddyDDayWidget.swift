@@ -49,7 +49,13 @@ struct DDayProvider: TimelineProvider {
 		
 		guard let timetableUseCase = timetableService.timetableUseCase,
 					let semester: Semester = await timetableUseCase.getCurrentSemester() else {
-			return DDayEntry(date: now, type: .error, relevance: .init(score: 20))
+#if os(watchOS)
+			// The watch has no sign-in of its own, and asks for the semester without one.
+			let type = DDayEntryType.unavailable
+#else
+			let type: DDayEntryType = TokenStorage().isSignedOut ? .signInRequired : .unavailable
+#endif
+			return DDayEntry(date: now, type: type, relevance: .init(score: 20))
 		}
 		
 		let begin = semester.beginDate

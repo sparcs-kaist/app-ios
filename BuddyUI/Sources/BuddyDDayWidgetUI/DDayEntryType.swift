@@ -11,5 +11,7 @@ public enum DDayEntryType {
 	case endOfSemester(daysLeft: Int, progress: Double, description: String)
 	case startOfSemester(daysUntil: Int, description: String)
 	case semesterEnded(description: String)
-	case error
+	case signInRequired
+	/// Neither the server nor the cache had the semester.
+	case unavailable
 }
