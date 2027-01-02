@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import MapKit
 
 extension TaxiLocation: Mockable { }
 

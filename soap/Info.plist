@@ -4,6 +4,8 @@
 <dict>
 	<key>AraBaseURL</key>
 	<string>$(ARA_ASSOCIATED_DOMAIN)</string>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -25,6 +27,8 @@
 	<array>
 		<string>instagram-stories</string>
 	</array>
+	<key>MLNIdeographicFontFamilyName</key>
+	<string>Pretendard-SemiBold</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Buddy uses Bluetooth to find friends next to you while Add Friends is open.</string>
 	<key>TaxiBaseURL</key>

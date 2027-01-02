@@ -6,10 +6,12 @@
 //
 
 import SwiftUI
-import MapKit
 import Observation
 import Factory
 import BuddyDomain
+import os
+
+private let logger = Logger(subsystem: "org.sparcs.soap", category: "TaxiPreviewViewModel")
 
 @MainActor
 @Observable
@@ -24,6 +26,7 @@ class TaxiPreviewViewModel {
   ) private var taxiRoomRepository: TaxiRoomRepositoryProtocol?
   @ObservationIgnored @Injected(\.userUseCase) private var userUseCase: UserUseCaseProtocol?
   @ObservationIgnored @Injected(\.taxiRoomUseCase) private var taxiRoomUseCase: TaxiRoomUseCaseProtocol?
+  @ObservationIgnored @Injected(\.campusMapRepository) private var campusMapRepository: CampusMapRepositoryProtocol?
 
   //MARK: - Initialiser
   init() {
@@ -37,20 +40,14 @@ class TaxiPreviewViewModel {
     return participants.first(where: { $0.id == taxiUser?.oid }) != nil
   }
 
-  func calculateRoute(source: CLLocationCoordinate2D, destination: CLLocationCoordinate2D) async throws -> MKRoute {
-    let request = MKDirections.Request()
-    let sourceLocation = CLLocation(latitude: source.latitude, longitude: source.longitude)
-    let destinationLocation = CLLocation(latitude: destination.latitude, longitude: destination.longitude)
-    request.source = MKMapItem(location: sourceLocation, address: nil)
-    request.destination = MKMapItem(location: destinationLocation, address: nil)
-    request.transportType = .automobile
-
-    let directions = MKDirections(request: request)
-    let response = try await directions.calculate()
-    guard let route = response.routes.first else {
-      throw NSError(domain: "No route found", code: -1)
+  /// The drive between the room's ends; nil where the map doesn't reach, or can't be had.
+  func fetchRoute(for room: TaxiRoom) async -> CampusRoute? {
+    do {
+      return try await campusMapRepository?.fetchDrive(from: room.source.point, to: room.destination.point)
+    } catch {
+      logger.error("No route: \(error.localizedDescription, privacy: .public)")
+      return nil
     }
-    return route
   }
 
   /// Joins the room and returns it as the server has it now, with you among its riders.

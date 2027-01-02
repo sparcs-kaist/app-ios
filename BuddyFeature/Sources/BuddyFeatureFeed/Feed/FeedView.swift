@@ -32,14 +32,19 @@ public struct FeedView: View {
   @State private var imageAspects = FeedImageAspects()
   @State private var columnWidth: CGFloat = 0
 
+  /// Shows a Search button in the toolbar. Set on iPhone, where search is not a tab of its own.
+  private let onSearch: (() -> Void)?
+
   public init(
     _ viewModel: FeedViewModelProtocol = FeedViewModel(),
     openedPostID: Binding<String?>,
-    commentTarget: Binding<CommentTarget<String>?> = .constant(nil)
+    commentTarget: Binding<CommentTarget<String>?> = .constant(nil),
+    onSearch: (() -> Void)? = nil
   ) {
     self._viewModel = State(initialValue: viewModel)
     self._openedPostID = openedPostID
     self._commentTarget = commentTarget
+    self.onSearch = onSearch
   }
 
   /// Opens what a notification in the list is about: a Feed post here, an Ara post on the Boards tab.
@@ -123,6 +128,14 @@ public struct FeedView: View {
             .accessibilityAddTraits(.isHeader)
         }
         .sharedBackgroundVisibility(.hidden)
+
+        if let onSearch {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button(String(localized: "Search", bundle: .module), systemImage: "magnifyingglass", action: onSearch)
+          }
+
+          ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
 
         ToolbarItem(placement: .topBarTrailing) {
           Button(String(localized: "Write", bundle: .module), systemImage: "square.and.pencil") {

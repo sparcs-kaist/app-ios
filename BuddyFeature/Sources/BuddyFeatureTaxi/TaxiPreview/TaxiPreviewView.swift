@@ -7,8 +7,8 @@
 
 import Foundation
 import SwiftUI
-import MapKit
 import BuddyDomain
+import BuddyFeatureMap
 import BuddyFeatureShared
 import FirebaseAnalytics
 import os
@@ -23,13 +23,12 @@ public struct TaxiPreviewView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.verticalSizeClass) private var verticalSizeClass
   @Environment(\.colorScheme) private var colorScheme
-  @State private var route: MKRoute?
+  @State private var route: CampusRoute?
   /// Whether no route could be found, so the placeholder held for its figures can go.
   @State private var routeFailed = false
-  @State private var mapCamPos: MapCameraPosition = .automatic
   /// Height of the details panel, so the map frames the route in the part left above it.
   @State private var detailsHeight: CGFloat = 0
-  /// Width of the details column beside the map on a short screen, side bar included, so the map
+  /// Width of the details column beside the map on a short screen, safe area aside, so the map
   /// frames the route in the part left beside it.
   @State private var detailsWidth: CGFloat = 0
 
@@ -65,13 +64,8 @@ public struct TaxiPreviewView: View {
     // solid panel; the map itself follows the appearance, light or dark.
     .presentationBackground(sheetColor)
     .task {
-      mapCamPos = .rect(framingRect(for: nil))
-      route = try? await viewModel.calculateRoute(
-        source: room.source.coordinate,
-        destination: room.destination.coordinate
-      )
+      route = await viewModel.fetchRoute(for: room)
       routeFailed = route == nil
-      mapCamPos = .rect(framingRect(for: route))
     }
     .analyticsScreen(name: "Taxi Preview", class: String(describing: Self.self))
   }
@@ -100,12 +94,9 @@ public struct TaxiPreviewView: View {
       details
     }
     .background {
-      routeMap
-        // Room above for the marker balloons, which rise above their coordinates.
-        .safeAreaPadding(.top, 50)
-        // Clear of the details and the fade above them, so neither end of the route nor the
-        // Maps logo is dimmed.
-        .safeAreaPadding(.bottom, detailsHeight + fadeHeight)
+      // Room above for the markers, which rise above their coordinates, and beside them for their
+      // names. Clear of the details and the fade above them, so neither end of the route is dimmed.
+      routeMap(insets: EdgeInsets(top: 42, leading: 12, bottom: detailsHeight + fadeHeight, trailing: 12))
         // The map is backdrop, so it may run under a side bar; the controls
         // below may not.
         .ignoresSafeArea()
@@ -149,22 +140,22 @@ public struct TaxiPreviewView: View {
     }
     .frame(maxWidth: .infinity, alignment: .trailing)
     .background {
-      routeMap
-        // Room above for the Close button, and for the marker balloons, which rise above their
-        // coordinates.
-        .safeAreaPadding(.top, 70)
-        // Clear of the details and the fade beside them.
-        .safeAreaPadding(.trailing, detailsWidth + fadeHeight)
-        // The map runs to the screen's rounded corner, which would clip the Maps logo and Legal
-        // link in it.
-        .safeAreaPadding(.leading, 20)
-        .safeAreaPadding(.bottom, 12)
+      GeometryReader { proxy in
+        // Room above for the markers, which rise above their coordinates, and below for their names;
+        // clear of the notch on one side, and of the details and the fade beside them on the other.
+        routeMap(insets: EdgeInsets(
+          top: 42,
+          leading: max(proxy.safeAreaInsets.leading, 20),
+          bottom: 44,
+          trailing: detailsWidth + proxy.safeAreaInsets.trailing + fadeHeight
+        ))
         .ignoresSafeArea()
+      }
     }
   }
 
   /// Kept short: the map frames the route above it, and every point taken here shrinks the route.
-  private let fadeHeight: CGFloat = 64
+  private let fadeHeight: CGFloat = 40
 
   /// The details below the map, fading into it.
   private var details: some View {
@@ -210,50 +201,19 @@ public struct TaxiPreviewView: View {
     .padding(.bottom, 24)
   }
 
-  /// Both ends of the ride and, once known, the route between them, with a small margin.
-  /// `.automatic` pads far more generously, which leaves the route tiny in the strip of map
-  /// visible above the details.
-  private func framingRect(for route: MKRoute?) -> MKMapRect {
-    let ends = [room.source.coordinate, room.destination.coordinate].map {
-      MKMapRect(origin: MKMapPoint($0), size: MKMapSize(width: 0, height: 0))
-    }
-    var rect = ends[0].union(ends[1])
-    if let route {
-      rect = rect.union(route.polyline.boundingMapRect)
-    }
-    // At least about a kilometre across, so ends that coincide or sit side by side still show
-    // the streets around them rather than zooming in as far as the map allows.
-    let minimumSide = 1_000 * MKMapPointsPerMeterAtLatitude(room.source.coordinate.latitude)
-    let margin = max(rect.width, rect.height) * 0.12
-    rect = rect.insetBy(dx: -margin, dy: -margin)
-    return rect.insetBy(
-      dx: -max(minimumSide - rect.width, 0) / 2,
-      dy: -max(minimumSide - rect.height, 0) / 2
-    )
-  }
-
   private var sheetColor: Color {
     colorScheme == .dark ? .black : .white
   }
 
-  private var routeMap: some View {
-    Map(position: $mapCamPos) {
-      Marker(
-        room.source.title.localized(),
-        systemImage: "location.fill",
-        coordinate: room.source.coordinate
-      )
-      .tint(.indigo)
-
-      Marker(room.destination.title.localized(), coordinate: room.destination.coordinate)
-
-      if let route {
-        MapPolyline(route.polyline)
-          .stroke(.indigo, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-      }
-    }
-    .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
-    .disabled(true)
+  /// `insets` are from the edges of the screen, which the map fills.
+  private func routeMap(insets: EdgeInsets) -> some View {
+    CampusRideMap(
+      source: .init(name: room.source.title.localized(), point: room.source.point),
+      destination: .init(name: room.destination.title.localized(), point: room.destination.point),
+      route: route,
+      insets: insets,
+      hasCornerButton: true
+    )
   }
 
   private var actions: some View {
@@ -337,7 +297,7 @@ private struct TaxiPreviewPresentation: ViewModifier {
   func body(content: Content) -> some View {
     content
       .presentationDragIndicator(.visible)
-      .presentationDetents(verticalSizeClass == .compact ? [.large] : [.height(560), .large])
+      .presentationDetents(verticalSizeClass == .compact ? [.large] : [.height(600), .large])
   }
 }
 

@@ -14,7 +14,8 @@ import BuddyFeatureFeed
 import BuddyFeaturePost
 import BuddyFeatureTaxi
 import BuddyFeatureSearch
-import MapKit
+import BuddyFeatureMap
+import BuddyFeatureShared
 
 struct MainView: View {
   @State private var viewModel = MainViewModel()
@@ -24,12 +25,20 @@ struct MainView: View {
 
   @State private var selectedTab: TabSelection = .feed
 
+  /// Search, open over the tab bar from Feed, and the screens pushed from it.
+  @State private var openedSearch: OpenedSearch?
+  @State private var openedSearchPath = NavigationPath()
+  /// A post to open once Search has closed for it.
+  @State private var feedPostIDAfterSearch: String?
   @State private var openedFeedPostID: String?
   /// The comment to show on the Feed post being opened, such as from a comment notification.
   @State private var feedCommentTarget: CommentTarget<String>?
   @State private var boardListPath = NavigationPath()
   @State private var taxiPath = NavigationPath()
   @State private var searchPath = NavigationPath()
+  @State private var mapPath = NavigationPath()
+  /// A place for the Map tab to open.
+  @State private var mapPlaceID: String?
 
   @Namespace private var namespace
 
@@ -47,7 +56,18 @@ struct MainView: View {
     TabView(selection: $selectedTab) {
       Tab("Feed", systemImage: "text.rectangle.page", value: .feed) {
         NavigationStack {
-          FeedView(feedViewModel, openedPostID: $openedFeedPostID, commentTarget: $feedCommentTarget)
+          // On iPhone, Search gives its tab to Map and opens from Feed's toolbar instead.
+          FeedView(
+            feedViewModel,
+            openedPostID: $openedFeedPostID,
+            commentTarget: $feedCommentTarget,
+            onSearch: isPhone ? { openedSearch = OpenedSearch() } : nil
+          )
+          .pushOverTabBar(item: $openedSearch, onDismiss: searchDidClose) { _ in
+            PushOverTabBarStack(path: $openedSearchPath, backTitle: Text("Feed")) {
+              SearchView(focusesSearchFieldOnAppear: true)
+            }
+          }
         }
       }
 
@@ -70,9 +90,11 @@ struct MainView: View {
         }
 //      }
 
-//      Tab("Map", systemImage: "map", value: .map) {
-//        Map()
-//      }
+      if !showsProminentMapTab {
+        Tab("Map", systemImage: "map", value: .map) {
+          mapStack
+        }
+      }
 
       Tab("Taxi", systemImage: "car", value: .taxi) {
         NavigationStack(path: $taxiPath) {
@@ -81,9 +103,20 @@ struct MainView: View {
       }
       .badge(viewModel.taxiUnreadCount)
 
-      Tab(value: .search, role: .search) {
-        NavigationStack(path: $searchPath) {
-          SearchView()
+      if showsProminentMapTab {
+        if #available(iOS 27.0, *) {
+          Tab("Map", systemImage: "map", value: .map, role: .prominent) {
+            mapStack
+          }
+        }
+      }
+
+      // iPad has room for Search as a tab; iPhone opens it from Feed.
+      if !isPhone {
+        Tab(value: .search, role: .search) {
+          NavigationStack(path: $searchPath) {
+            SearchView()
+          }
         }
       }
     }
@@ -120,7 +153,38 @@ struct MainView: View {
     .tabViewStyle(.tabBarOnly)
   }
 
+  private var mapStack: some View {
+    NavigationStack(path: $mapPath) {
+      CampusMapView(
+        placeToShow: $mapPlaceID,
+        semester: timetableViewModel.selectedSemester,
+        timetable: timetableViewModel.timetable
+      )
+    }
+  }
+
+  private var isPhone: Bool {
+    UIDevice.current.userInterfaceIdiom == .phone
+  }
+
+  /// iOS 27 gives iPhone a prominent tab, set apart at the end of the bar where Search used to be.
+  private var showsProminentMapTab: Bool {
+    guard isPhone else { return false }
+    if #available(iOS 27.0, *) { return true }
+    return false
+  }
+
+  private func searchDidClose() {
+    guard let id = feedPostIDAfterSearch else { return }
+    feedPostIDAfterSearch = nil
+    openedFeedPostID = id
+  }
+
   private func handle(deepLink: DeepLink) {
+    // What the link opens would otherwise be underneath Search.
+    let isSearchOpen = openedSearch != nil
+    openedSearch = nil
+    feedPostIDAfterSearch = nil
     switch deepLink {
     case .taxiInvite(let code):
       // The Taxi tab presents the preview once the room arrives, as if it had been tapped there.
@@ -145,9 +209,19 @@ struct MainView: View {
       // Opened as if chosen from the Feed, such as from a comment notification.
       selectedTab = .feed
       feedCommentTarget = CommentTarget(postID: id, commentID: commentID)
-      openedFeedPostID = id
+      if isSearchOpen {
+        // Only one screen at a time can be over the tab bar.
+        feedPostIDAfterSearch = id
+      } else {
+        openedFeedPostID = id
+      }
     case .timetable:
       selectedTab = .timetable
+    case .campusPlace(let id):
+      // The Map tab opens it once its places are here, as if its marker had been tapped.
+      selectedTab = .map
+      mapPath = NavigationPath()
+      mapPlaceID = id
     }
   }
 
@@ -156,7 +230,7 @@ struct MainView: View {
   private var isTabViewAccessoryEnabled: Bool {
     switch selectedTab {
     case .feed:
-      return openedFeedPostID == nil
+      return openedSearch == nil && openedFeedPostID == nil
     case .board:
       return boardListPath.isEmpty
     case .taxi:
@@ -169,6 +243,11 @@ struct MainView: View {
       return false
     }
   }
+}
+
+/// Search, as opened from Feed's toolbar.
+private struct OpenedSearch: Identifiable {
+  var id: String { "search" }
 }
 
 //#Preview {

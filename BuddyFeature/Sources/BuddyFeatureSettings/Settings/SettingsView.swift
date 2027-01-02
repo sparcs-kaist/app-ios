@@ -8,6 +8,7 @@
 import Foundation
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureMap
 import BuddyFeaturePost
 import BuddyFeatureTimetable
 import FirebaseAnalytics
@@ -66,6 +67,12 @@ public struct SettingsView: View {
           }
           NavigationLink { BlockedUsersView() } label: {
             SettingsLabel(String(localized: "Blocked Users", bundle: .module), systemImage: "hand.raised.fill", color: .ara)
+          }
+        }
+
+        Section(header: Text("Map", bundle: .module)) {
+          NavigationLink { CampusMapStyleSettingsView() } label: {
+            SettingsLabel(String(localized: "Map Style", bundle: .module), systemImage: "map.fill", color: .green)
           }
         }
 
@@ -205,6 +212,11 @@ public struct SettingsView: View {
         showCreditView = true
       } label: {
         SettingsLabel(String(localized: "Acknowledgements", bundle: .module), systemImage: "heart.fill", color: .pink)
+      }
+      NavigationLink {
+        LicencesView()
+      } label: {
+        SettingsLabel(String(localized: "Open-Source Licences", bundle: .module), systemImage: "chevron.left.forwardslash.chevron.right", color: .indigo)
       }
     }
     .foregroundStyle(.primary)

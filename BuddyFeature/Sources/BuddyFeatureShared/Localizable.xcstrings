@@ -205,6 +205,16 @@
         }
       }
     },
+    "Today" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘"
+          }
+        }
+      }
+    },
     "Unable to Save Photo" : {
       "comment" : "The title of an alert when saving a photo fails.",
       "localizations" : {

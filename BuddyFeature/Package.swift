@@ -18,6 +18,7 @@ let package = Package(
         .library(name: "BuddyFeatureTaxi", targets: ["BuddyFeatureTaxi"]),
         .library(name: "BuddyFeatureSettings", targets: ["BuddyFeatureSettings"]),
         .library(name: "BuddyFeatureSearch", targets: ["BuddyFeatureSearch"]),
+        .library(name: "BuddyFeatureMap", targets: ["BuddyFeatureMap"]),
         .library(name: "BuddyFeatureShared", targets: ["BuddyFeatureShared"])
     ],
     dependencies: [
@@ -35,6 +36,10 @@ let package = Package(
 				url: "https://github.com/channel-io/channel-talk-ios-framework",
 				.upToNextMajor(from: "13.1.1")
 			),
+      .package(
+        url: "https://github.com/maplibre/maplibre-gl-native-distribution",
+        .upToNextMajor(from: "7.1.0")
+      ),
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
@@ -45,6 +50,7 @@ let package = Package(
               "BuddyDomain",
               "Haptica",
               "BuddyFeatureShared",
+              "BuddyFeatureMap",
               .product(
                 name: "TimetableUI",
                 package: "BuddyUI"
@@ -77,6 +83,7 @@ let package = Package(
             "Haptica",
             "BuddyFeatureShared",
             "BuddyFeaturePost",
+            "BuddyFeatureMap",
             "BuddyFeatureTimetable",
             "BuddyPreviewSupport",
             .product(
@@ -93,6 +100,10 @@ let package = Package(
 							name: "ChannelIOSDK",
 							package: "channel-talk-ios-framework"
 						),
+          ],
+          resources: [
+            // Copied, not processed: the licences screen lists the folder.
+            .copy("Licences")
           ]
         ),
         .target(
@@ -117,6 +128,7 @@ let package = Package(
           dependencies: [
             "BuddyDomain",
             "BuddyFeatureShared",
+            "BuddyFeatureMap",
             "BuddyPreviewSupport",
             "Haptica",
             .product(name: "Nuke", package: "Nuke"),
@@ -139,6 +151,25 @@ let package = Package(
               name: "FirebaseAnalytics",
               package: "firebase-ios-sdk"
             ),
+          ]
+        ),
+        .target(
+          name: "BuddyFeatureMap",
+          dependencies: [
+            "BuddyDomain",
+            "BuddyFeatureShared",
+            .product(name: "TimetableUI", package: "BuddyUI"),
+            .product(name: "MapLibre", package: "maplibre-gl-native-distribution"),
+            .product(name: "Nuke", package: "Nuke"),
+            .product(name: "NukeUI", package: "Nuke"),
+            .product(
+              name: "FirebaseAnalytics",
+              package: "firebase-ios-sdk"
+            ),
+          ],
+          resources: [
+            // Copied, not processed: the styles name fonts and sprites by path.
+            .copy("MapAssets")
           ]
         ),
         .target(
@@ -189,6 +220,13 @@ let package = Package(
           name: "BuddyFeatureSearchTests",
           dependencies: [
             "BuddyFeatureSearch",
+            "BuddyTestSupport"
+          ]
+        ),
+        .testTarget(
+          name: "BuddyFeatureMapTests",
+          dependencies: [
+            "BuddyFeatureMap",
             "BuddyTestSupport"
           ]
         ),

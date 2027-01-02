@@ -47,10 +47,11 @@ struct TaxiRoomCreationView: View {
         }
 
         Section {
-          TaxiDestinationPicker(
+          TaxiRoomRoutePicker(
             source: $viewModel.source,
             destination: $viewModel.destination,
-            locations: viewModel.locations
+            locations: viewModel.locations,
+            findRoute: roomCreationViewModel.fetchRoute
           )
 
           TaxiFavoriteRoutes(

@@ -4,7 +4,6 @@
 //
 
 import SwiftUI
-import MapKit
 import BuddyDomain
 
 /// The ride's estimated arrival, driving time and distance, from the calculated route. Until the
@@ -12,11 +11,11 @@ import BuddyDomain
 /// when the figures come in.
 struct TaxiRideStats: View {
   let departAt: Date
-  let route: MKRoute?
+  let route: CampusRoute?
 
   /// Stands in for the figures while the route loads: a typical ride's, only ever shown redacted.
   private static let placeholderTravelTime: TimeInterval = 18 * 60
-  private static let placeholderDistance: CLLocationDistance = 8_900
+  private static let placeholderDistance: Double = 8_900
 
   /// How long the taxi takes to reach the riders once it is called, which the route's driving time
   /// leaves out: the middle of the usual two to five minutes.
@@ -25,7 +24,7 @@ struct TaxiRideStats: View {
   var body: some View {
     // Rounded to the nearest minute, since the time is shown without seconds and would otherwise
     // always round down.
-    let travelTime = route?.expectedTravelTime ?? Self.placeholderTravelTime
+    let travelTime = route?.duration ?? Self.placeholderTravelTime
     let distance = route?.distance ?? Self.placeholderDistance
     let arrivesAt = departAt.addingTimeInterval(travelTime + Self.pickupWait)
     let arrival = Date(timeIntervalSinceReferenceDate: (arrivesAt.timeIntervalSinceReferenceDate / 60).rounded() * 60)

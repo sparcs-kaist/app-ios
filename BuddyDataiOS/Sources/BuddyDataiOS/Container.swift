@@ -278,6 +278,10 @@ extension Container: @retroactive AutoRegistering {
     }
     .scope(.singleton)
 
+    locationService.register {
+      LocationService()
+    }
+
     sessionBridgeService.register {
       SessionBridgeService()
     }
@@ -310,6 +314,27 @@ extension Container: @retroactive AutoRegistering {
 
     notificationInboxRepository.register {
       NotificationInboxRepository(provider: self.notificationInboxProvider.resolve())
+    }
+
+    campusMapRepository.register {
+      // Everything on the map is public, so its requests carry no sign-in.
+      CampusMapRepository(provider: MoyaProvider<CampusMapTarget>(plugins: [ApplicationNamePlugin()]))
+    }
+    .scope(.singleton)
+
+    pinnedPlaceRepository.register {
+      PinnedPlaceRepository(provider: MoyaProvider<PinnedPlaceTarget>(plugins: [
+        ApplicationNamePlugin(),
+        self.authPlugin.resolve()
+      ]))
+    }
+    .scope(.singleton)
+
+    placeReviewRepository.register {
+      PlaceReviewRepository(provider: MoyaProvider<PlaceReviewTarget>(plugins: [
+        ApplicationNamePlugin(),
+        self.authPlugin.resolve()
+      ]))
     }
 
     notificationInboxStore.register {

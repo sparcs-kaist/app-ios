@@ -37,6 +37,24 @@
         }
       }
     },
+    "NSCameraUsageDescription" : {
+      "comment" : "Explains why the app requests permission to use the camera.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Take photos to attach to your reviews of campus places."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장소 리뷰에 첨부할 사진을 촬영합니다."
+          }
+        }
+      }
+    },
     "NSBluetoothAlwaysUsageDescription" : {
       "comment" : "Explains why the app requests Bluetooth access: finding friends nearby on Add Friends.",
       "localizations" : {
@@ -79,6 +97,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시간표와 게시물의 이미지를 사진 앱에 저장합니다."
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "comment" : "Explains why the app requests the user's location.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show where you are on the campus map and find your way from there."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캠퍼스 지도에 현재 위치를 표시하고 길을 찾습니다."
           }
         }
       }

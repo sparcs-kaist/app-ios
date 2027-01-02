@@ -74,6 +74,10 @@ extension Container {
   }
 
   // MARK: - Services
+  public var locationService: Factory<LocationServiceProtocol?> {
+    promised()
+  }
+
   public var sessionBridgeService: Factory<SessionBridgeServiceProtocol?> {
     promised()
   }
@@ -99,6 +103,18 @@ extension Container {
   }
 
   public var notificationInboxRepository: Factory<NotificationInboxRepositoryProtocol?> {
+    promised()
+  }
+
+  public var campusMapRepository: Factory<CampusMapRepositoryProtocol?> {
+    promised()
+  }
+
+  public var pinnedPlaceRepository: Factory<PinnedPlaceRepositoryProtocol?> {
+    promised()
+  }
+
+  public var placeReviewRepository: Factory<PlaceReviewRepositoryProtocol?> {
     promised()
   }
 

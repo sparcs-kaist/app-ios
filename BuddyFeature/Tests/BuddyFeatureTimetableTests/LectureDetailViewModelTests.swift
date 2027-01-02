@@ -42,6 +42,7 @@ struct LectureDetailViewModelTests {
     Container.shared.analyticsService.register { MockAnalyticsService() }
     Container.shared.foundationModelsUseCase.register { nil }
     Container.shared.friendUseCase.register { nil }
+    Container.shared.campusMapRepository.register { nil }
     Container.shared.v2ReviewUseCase.register { [reviews] in reviews }
     Container.shared.v2CourseUseCase.register { TakenCourse() }
     let viewModel = LectureDetailViewModel()
