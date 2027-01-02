@@ -37,8 +37,12 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   @ObservationIgnored private var freshMenuDays: Set<Date> = []
   /// Waits for the user to be done pinning before sending it.
   @ObservationIgnored private var pinSync: Task<Void, Never>?
-  /// Places whose details are here or on their way.
+  /// Places whose details are as new as the map.
   @ObservationIgnored private var detailedPlaceIDs: Set<String> = []
+  /// Details on their way, by the place's ID.
+  @ObservationIgnored private var detailRequests: [String: Task<Void, Never>] = [:]
+  /// Places whose details couldn't be loaded.
+  private var failedDetailIDs: Set<String> = []
   /// The details seen so far, which a refreshed list of places comes without.
   @ObservationIgnored private var details: [String: CampusPlaceDetails] = [:]
   /// Reviews whose upvote is on its way to the server.
@@ -192,21 +196,38 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   }
 
   public func loadDetails(for place: CampusPlace) async {
-    guard let campusMapRepository, detailedPlaceIDs.insert(place.id).inserted else { return }
-    do {
-      let details = try await campusMapRepository.fetchPlaceDetails(id: place.id)
-      self.details[place.id] = details
-      guard let index = places.firstIndex(where: { $0.id == place.id }) else { return }
-      places[index] = places[index].adding(details)
-      if let menu = details.menu {
-        restaurantMenus.removeAll { $0.placeID == place.id }
-        restaurantMenus.append(menu)
+    if let request = detailRequests[place.id] { return await request.value }
+    guard let campusMapRepository, !detailedPlaceIDs.contains(place.id) else { return }
+    failedDetailIDs.remove(place.id)
+    // Not tied to whoever asks first: a row of a list may be gone by the time the place's page wants them.
+    let request = Task {
+      defer { detailRequests[place.id] = nil }
+      do {
+        show(try await campusMapRepository.fetchPlaceDetails(id: place.id), of: place.id)
+      } catch {
+        // Asked again the next time the place is shown, or when the user says so.
+        failedDetailIDs.insert(place.id)
+        logger.error("Place details unavailable: \(error.localizedDescription, privacy: .public)")
       }
-    } catch {
-      // Asked again the next time the place is shown.
-      detailedPlaceIDs.remove(place.id)
-      logger.error("Place details unavailable: \(error.localizedDescription, privacy: .public)")
     }
+    detailRequests[place.id] = request
+    await request.value
+  }
+
+  private func show(_ details: CampusPlaceDetails, of id: String) {
+    self.details[id] = details
+    detailedPlaceIDs.insert(id)
+    guard let index = places.firstIndex(where: { $0.id == id }) else { return }
+    places[index] = places[index].adding(details)
+    if let menu = details.menu {
+      restaurantMenus.removeAll { $0.placeID == id }
+      restaurantMenus.append(menu)
+    }
+  }
+
+  public func hasFailedDetails(of place: CampusPlace) -> Bool {
+    // The ones from before are still worth showing.
+    failedDetailIDs.contains(place.id) && details[place.id] == nil
   }
 
   public func walk(from start: CampusRoute.Point, to end: CampusRoute.Point) async throws -> CampusRoute? {

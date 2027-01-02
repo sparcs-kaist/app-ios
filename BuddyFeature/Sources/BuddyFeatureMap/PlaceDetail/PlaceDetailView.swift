@@ -36,6 +36,13 @@ struct PlaceDetailView: View {
         // What loads as the sheet slides in moves with it, and hours make room for themselves.
         .geometryGroup()
         .animation(.snappy, value: place.openingHours)
+
+        // Its absence would read as a place without hours or a phone number.
+        if viewModel.hasFailedDetails(of: place) {
+          LoadFailedNote(String(localized: "Couldn’t load this place’s details.", bundle: .module)) {
+            await viewModel.loadDetails(for: place)
+          }
+        }
       }
       if place.cafeteriaID != nil {
         CafeteriaWeekSection(place: place, viewModel: viewModel)

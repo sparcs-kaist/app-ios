@@ -26,8 +26,11 @@ public protocol CampusMapViewModelProtocol: Observable {
   func refreshIfNeeded() async
   /// Keeps `userLocation` up to date until the task is cancelled. Asks for permission the first time.
   func followLocation() async
-  /// Fills in what only a place's own page says, such as its opening hours. Asks once per place.
+  /// Fills in what only a place's own page says, such as its opening hours. Asks once per place, and
+  /// again only after a failure.
   func loadDetails(for place: CampusPlace) async
+  /// Whether a place's details were asked for and couldn't be loaded.
+  func hasFailedDetails(of place: CampusPlace) -> Bool
   /// The quickest walk between two points, or nil when there is none.
   func walk(from start: CampusRoute.Point, to end: CampusRoute.Point) async throws -> CampusRoute?
   /// The next good way between two points by shuttle, or nil when no bus is left today or
