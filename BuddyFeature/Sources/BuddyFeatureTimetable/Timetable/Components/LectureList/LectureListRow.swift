@@ -66,11 +66,14 @@ struct LectureListRow: View {
 			Spacer()
 			
 			if lecture.credit > 0 {
-				creditLabel(credits: lecture.credit, label: "CR")
+				creditLabel(Text(
+					"\(lecture.credit) \(Text("CR", bundle: .module).textScale(.secondary))",
+					bundle: .module
+				))
 			}
 			
 			if lecture.creditAU > 0 {
-				creditLabel(credits: lecture.creditAU, label: "AU")
+				creditLabel(Text("\(lecture.creditAU) \(Text("AU", bundle: .module).textScale(.secondary))"))
 			}
 		}
 	}
@@ -83,8 +86,8 @@ struct LectureListRow: View {
 		}
 	}
 	
-	private func creditLabel(credits: Int, label: String) -> some View {
-		Text("\(credits) \(Text(label).textScale(.secondary))")
+	private func creditLabel(_ text: Text) -> some View {
+		text
 			.font(.title3)
 			.fontDesign(.rounded)
 			.lineLimit(1)
