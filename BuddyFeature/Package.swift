@@ -223,5 +223,12 @@ let package = Package(
             "BuddyTestSupport"
           ]
         ),
+        .testTarget(
+          name: "BuddyFeatureMapTests",
+          dependencies: [
+            "BuddyFeatureMap",
+            "BuddyTestSupport"
+          ]
+        ),
     ]
 )
