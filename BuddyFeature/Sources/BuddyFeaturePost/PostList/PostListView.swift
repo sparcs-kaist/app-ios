@@ -109,12 +109,10 @@ struct PostListView: View {
         .matchedTransitionSource(id: "ComposeView", in: namespace)
       }
     }
-    .sheet(isPresented: $showsComposeView, onDismiss: {
-      Task {
-        await viewModel.fetchInitialPosts()
+    .sheet(isPresented: $showsComposeView) {
+      PostComposeView(board: viewModel.board) {
+        Task { await viewModel.fetchInitialPosts() }
       }
-    }) {
-      PostComposeView(board: viewModel.board)
         .interactiveDismissDisabled()
         .navigationTransition(.zoom(sourceID: "ComposeView", in: namespace))
     }

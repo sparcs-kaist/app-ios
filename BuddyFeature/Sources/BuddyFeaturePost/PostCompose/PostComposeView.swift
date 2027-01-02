@@ -40,12 +40,12 @@ struct PostComposeView: View {
   /// Whether photos that were picked are still being loaded, and would be missing from the post.
   @State private var isLoadingPhotos: Bool = false
 
-  /// Called once an edit is saved, so the post can be fetched again.
+  /// Called once the post is written or an edit saved, so what shows it can be fetched again.
   private let onSaved: () -> Void
 
-  init(board: AraBoard) {
+  init(board: AraBoard, onSaved: @escaping () -> Void = {}) {
     _viewModel = State(initialValue: PostComposeViewModel(board: board))
-    self.onSaved = {}
+    self.onSaved = onSaved
   }
 
   /// Edits `post`. Its board, topic and name type can't change.
@@ -172,9 +172,7 @@ struct PostComposeView: View {
                 defer { isUploading = false }
                 do {
                   try await viewModel.submit()
-                  if isEditingPost {
-                    onSaved()
-                  }
+                  onSaved()
                   dismiss()
                 } catch {
                   logger.error("Failed to write post: \(error.localizedDescription, privacy: .public)")
