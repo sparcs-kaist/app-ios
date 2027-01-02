@@ -44,13 +44,24 @@ final class TimetableSharingViewModel: ContentLoading {
   @ObservationIgnored @Injected(\.crashlyticsService) private var crashlyticsService: CrashlyticsServiceProtocol?
   @ObservationIgnored @Injected(\.analyticsService) private var analyticsService: AnalyticsServiceProtocol?
 
+  /// Loads the semesters, quietly keeping the ones shown if that fails.
+  func load() async {
+    await load(alerts: false)
+  }
+
+  /// Loads the semesters again because you asked, and says so if that fails.
+  func refresh() async {
+    await load(alerts: true)
+  }
+
   /// Lists the semesters with the user's timetables or enrolled lectures, and the current
   /// one even when it has neither, since that's the one friends look at most.
-  func load() async {
+  private func load(alerts: Bool) async {
     guard let timetableUseCase, let sharingUseCase else { return }
     await load(
       failureTitle: String(localized: "Unable to Load Timetable", bundle: .module),
-      retry: { [weak self] in await self?.load() }
+      alerts: alerts,
+      retry: { [weak self] in await self?.refresh() }
     ) {
       do {
         async let all = timetableUseCase.getSemesters()

@@ -39,6 +39,37 @@ struct TimetableSharingViewModelTests {
 
     #expect(useCase.tableRequests == 1)
   }
+
+  @Test func aReloadNobodyAskedForFailsQuietly() async {
+    let sharing = SharingUseCase()
+    Container.shared.timetableSharingUseCase.register { sharing }
+    defer { Container.shared.timetableSharingUseCase.register { nil } }
+    let viewModel = TimetableSharingViewModel()
+    await viewModel.load()
+    #expect(viewModel.state == .loaded)
+
+    // As on going back from a semester.
+    sharing.termsError = NetworkError.noConnection
+    await viewModel.load()
+    #expect(viewModel.state == .loaded)
+    #expect(!viewModel.isAlertPresented)
+
+    await viewModel.refresh()
+    #expect(viewModel.state == .loaded)
+    #expect(viewModel.isAlertPresented)
+  }
+}
+
+private final class SharingUseCase: TimetableSharingUseCaseProtocol, @unchecked Sendable {
+  var termsError: Error?
+
+  func fetchSharableTerms() async throws -> Set<FriendTimetableTerm> {
+    if let termsError { throw termsError }
+    return []
+  }
+  func fetchSharing(semester: Semester) async throws -> TimetableSharing { throw NetworkError.notFound }
+  func fetchSharedTimetable(term: FriendTimetableTerm) async throws -> Timetable { throw NetworkError.notFound }
+  func share(timetableID: Int?, semester: Semester) async throws { }
 }
 
 @MainActor @Observable

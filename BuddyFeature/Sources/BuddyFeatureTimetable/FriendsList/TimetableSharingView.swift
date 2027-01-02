@@ -71,7 +71,7 @@ struct TimetableSharingView: View {
         }
       }
       .listStyle(.insetGrouped)
-      .refreshable { await viewModel.load() }
+      .refreshable { await viewModel.refresh() }
     }
   }
 }
