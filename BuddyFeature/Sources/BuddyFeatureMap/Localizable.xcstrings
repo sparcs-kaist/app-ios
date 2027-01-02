@@ -56,6 +56,26 @@
         }
       }
     },
+    "%lld photos couldn’t be added." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 %lld장을 추가하지 못했습니다."
+          }
+        }
+      }
+    },
+    "A photo couldn’t be added." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진을 추가하지 못했습니다."
+          }
+        }
+      }
+    },
     "Are you sure you want to discard this review?" : {
       "localizations" : {
         "ko" : {

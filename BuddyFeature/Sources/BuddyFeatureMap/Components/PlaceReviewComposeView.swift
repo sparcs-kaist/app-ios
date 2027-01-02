@@ -31,6 +31,8 @@ struct PlaceReviewComposeView: View {
   @State private var isSaving = false
   @State private var errorMessage: String?
   @State private var showsDiscardConfirmation = false
+  /// Set when the photo just taken couldn't be attached, to say so once the camera has closed.
+  @State private var hasCameraPhotoFailed = false
 
   /// Whether closing the form would lose something that took a while to write or pick.
   private var hasDraft: Bool {
@@ -147,9 +149,13 @@ struct PlaceReviewComposeView: View {
         pickedItems = []
         Task { await attach(items) }
       }
-      .fullScreenCover(isPresented: $showsCamera) {
+      .fullScreenCover(isPresented: $showsCamera, onDismiss: {
+        guard hasCameraPhotoFailed else { return }
+        hasCameraPhotoFailed = false
+        reportFailedPhotos(1)
+      }) {
         CameraPicker { image in
-          attach(image)
+          hasCameraPhotoFailed = !attach(image)
         }
         .ignoresSafeArea()
       }
@@ -232,21 +238,32 @@ struct PlaceReviewComposeView: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  /// Loads what was picked from the library, in the order picked, up to the limit.
+  /// Loads what was picked from the library, in the order picked, up to the limit. Some may not load,
+  /// such as one that is only in iCloud while there is no connection.
   private func attach(_ items: [PhotosPickerItem]) async {
     isLoadingPhotos = true
     defer { isLoadingPhotos = false }
+    var failed = 0
     for item in items.prefix(remainingPhotos) {
       guard let data = try? await item.loadTransferable(type: Data.self),
-            let image = UIImage(data: data) else { continue }
-      attach(image)
+            let image = UIImage(data: data), attach(image) else {
+        failed += 1
+        continue
+      }
     }
+    if failed > 0 { reportFailedPhotos(failed) }
+  }
+
+  private func reportFailedPhotos(_ count: Int) {
+    errorMessage = count == 1
+      ? String(localized: "A photo couldn’t be added.", bundle: .module)
+      : String(localized: "\(count) photos couldn’t be added.", bundle: .module)
   }
 
   /// Scales the image down, writes it to a temporary file and attaches it. The file is uploaded
-  /// when the review is posted.
-  private func attach(_ image: UIImage) {
-    guard remainingPhotos > 0 else { return }
+  /// when the review is posted. Returns whether it is attached.
+  private func attach(_ image: UIImage) -> Bool {
+    guard remainingPhotos > 0 else { return false }
     let side: CGFloat = 1600
     let scale = min(1, side / max(image.size.width, image.size.height))
     let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
@@ -257,8 +274,9 @@ struct PlaceReviewComposeView: View {
     }
     let id = UUID().uuidString
     let url = FileManager.default.temporaryDirectory.appending(path: "review-\(id).jpg")
-    guard let data = resized.jpegData(compressionQuality: 0.8), (try? data.write(to: url)) != nil else { return }
+    guard let data = resized.jpegData(compressionQuality: 0.8), (try? data.write(to: url)) != nil else { return false }
     withAnimation(.snappy) { photos.append(PlacePhoto(id: id, url: url)) }
+    return true
   }
 }
 
