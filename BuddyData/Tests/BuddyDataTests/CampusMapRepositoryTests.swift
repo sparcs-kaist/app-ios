@@ -99,6 +99,29 @@ struct CampusMapRepositoryTests {
     #expect(try await stub.makeRepository().fetchWalks(from: start, to: [end]) == walks[0])
   }
 
+  @Test func walksOnTheSavedRoadsWithoutAskingTheServer() async throws {
+    let stub = try MapAPIStub(files: ["campus.pmtiles": "tiles", "routing/graph.json": Self.road])
+    let start = CampusRoute.Point(latitude: 36.37, longitude: 127.36)
+    let end = CampusRoute.Point(latitude: 36.37, longitude: 127.361)
+    _ = try await stub.repository.fetchTiles()
+    let walks = try await stub.repository.fetchWalks(from: start, to: [end])
+    let requests = stub.paths.count
+
+    let relaunched = stub.makeRepository()
+    #expect(try await relaunched.fetchWalks(from: start, to: [end]) == walks)
+    #expect(stub.paths.count == requests)
+
+    // A release with other roads replaces them, once its map is here.
+    let road = Self.road.replacingOccurrences(of: "127.361", with: "127.362")
+    let files = ["campus.pmtiles": "new tiles", "routing/graph.json": road]
+    let next = MapAPIStub.manifest(files: files)
+    stub.respond { _ in (200, next) }
+    stub.serve(files)
+    _ = try await relaunched.fetchTiles()
+    let far = CampusRoute.Point(latitude: 36.37, longitude: 127.362)
+    #expect(try await relaunched.fetchWalks(from: start, to: [far]).first??.path == [start, far])
+  }
+
   @Test func asksForTheRoadsAgainAfterFailing() async throws {
     let stub = try MapAPIStub(files: ["routing/graph.json": Self.road], served: "half")
     let point = CampusRoute.Point(latitude: 36.37, longitude: 127.36)

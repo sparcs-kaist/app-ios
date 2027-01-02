@@ -182,10 +182,16 @@ public actor CampusMapRepository: CampusMapRepositoryProtocol {
     return await _Concurrency.Task.detached { graph.drive(from: start, to: end) }.value
   }
 
-  /// The roads of the active release, asked for only until they are read.
+  /// The saved release's roads, if they are on this device, or else the active one's. Nobody waits for
+  /// the server while the roads are here: `fetchTiles()` drops them once a release brings new ones.
   private func roadGraph() async throws -> CampusRoadGraph {
     if let roads { return try await roads.graph.value }
-    guard let file = try await currentRelease().manifest.files[CampusMapManifestDTO.roads] else {
+    let file: CampusMapManifestDTO.File
+    if let saved = savedManifest()?.files[CampusMapManifestDTO.roads], savedFile(saved) != nil {
+      file = saved
+    } else if let active = try await currentRelease().manifest.files[CampusMapManifestDTO.roads] {
+      file = active
+    } else {
       throw CampusMapRepositoryError.incompleteRelease
     }
     // Another request may have started reading them meanwhile.
