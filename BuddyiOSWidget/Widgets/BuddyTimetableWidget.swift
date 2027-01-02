@@ -100,6 +100,7 @@ struct BuddyTimetableWidget: Widget {
   }
 }
 
+#if DEBUG
 #Preview(as: .systemLarge) {
   BuddyTimetableWidget()
 } timeline: {
@@ -147,3 +148,4 @@ struct BuddyTimetableWidget: Widget {
     )
   }
 }
+#endif

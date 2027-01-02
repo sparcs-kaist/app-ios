@@ -204,6 +204,7 @@ struct TaxiRoomCreationView: View {
   }
 }
 
+#if DEBUG
 #Preview {
   let state = TaxiListViewState.loaded(
     rooms: TaxiRoom.mockList,
@@ -212,3 +213,4 @@ struct TaxiRoomCreationView: View {
   
   TaxiRoomCreationView(viewModel: PreviewTaxiListViewModel(state: state))
 }
+#endif

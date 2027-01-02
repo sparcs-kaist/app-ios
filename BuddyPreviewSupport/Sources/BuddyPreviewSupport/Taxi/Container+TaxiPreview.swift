@@ -5,6 +5,7 @@
 //  Created by 하정우 on 3/6/26.
 //
 
+#if DEBUG
 import Factory
 import BuddyDomain
 
@@ -15,3 +16,4 @@ extension Container {
     Container.shared.crashlyticsService.preview { PreviewCrashlyticsService() }
   }
 }
+#endif

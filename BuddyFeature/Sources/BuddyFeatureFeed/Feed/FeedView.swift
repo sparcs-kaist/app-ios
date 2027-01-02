@@ -296,7 +296,7 @@ private extension ToolbarContent {
   }
 }
 
-
+#if DEBUG
 // MARK: - Previews
 
 #Preview("Loading") {
@@ -326,6 +326,7 @@ private extension ToolbarContent {
     FeedView(PreviewFeedViewModel(state: .loaded, posts: []), path: $path)
   }
 }
+#endif
 
 /// Fetches a post the Feed hasn't loaded; the post's own view replaces this once it arrives.
 private struct FeedPostLoadingView: View {

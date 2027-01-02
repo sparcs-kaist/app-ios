@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 15/02/2025.
 //
 
+#if DEBUG
 import Foundation
 
 extension Post: Mockable { }
@@ -162,3 +163,4 @@ public extension Post {
     ]
   }
 }
+#endif

@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 06/08/2025.
 //
 
+#if DEBUG
 import Foundation
 
 extension AraPostComment: Mockable { }
@@ -209,3 +210,4 @@ public extension AraPostComment {
     ]
   }
 }
+#endif

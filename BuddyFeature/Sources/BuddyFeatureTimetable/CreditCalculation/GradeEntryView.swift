@@ -184,6 +184,7 @@ private extension LectureGrade {
 	}
 }
 
+#if DEBUG
 #Preview {
 	let item = TakenSemester(id: "2025-Autumn", title: "2025 Autumn", semester: nil)
 	let timetable = Timetable.mockList[0]
@@ -199,3 +200,4 @@ private extension LectureGrade {
 		)
 	}
 }
+#endif

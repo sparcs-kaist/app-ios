@@ -104,6 +104,7 @@ struct FeedPostRow: View {
   }
 }
 
+#if DEBUG
 // MARK: - Previews
 
 #Preview("With Actions") {
@@ -157,3 +158,4 @@ struct FeedPostRow: View {
   )
   .environment(spoilerContents)
 }
+#endif

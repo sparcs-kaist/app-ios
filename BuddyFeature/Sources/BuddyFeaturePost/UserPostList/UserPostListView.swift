@@ -84,6 +84,8 @@ struct UserPostListView: View {
     .analyticsScreen(name: "Ara User Post List", class: String(describing: Self.self))
   }
 }
+
+#if DEBUG
 #Preview("Loading State") {
   NavigationStack {
     UserPostListView(viewModel: PreviewUserPostListViewModel(
@@ -122,5 +124,4 @@ struct UserPostListView: View {
     ))
   }
 }
-
-
+#endif

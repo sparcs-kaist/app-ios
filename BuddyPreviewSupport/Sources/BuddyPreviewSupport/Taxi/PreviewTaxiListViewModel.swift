@@ -5,6 +5,7 @@
 //  Created by 하정우 on 3/6/26.
 //
 
+#if DEBUG
 import Foundation
 import BuddyDomain
 
@@ -54,3 +55,4 @@ public class PreviewTaxiListViewModel: TaxiListViewModelProtocol {
   public func refresh() async { }
   public func createRoom(title: String) async throws -> Bool { true }
 }
+#endif

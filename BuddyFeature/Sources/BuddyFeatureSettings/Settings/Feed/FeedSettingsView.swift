@@ -218,6 +218,7 @@ struct FeedSettingsView: View {
   }
 }
 
+#if DEBUG
 #Preview("Loading State") {
   @Previewable @State var viewModel = PreviewFeedSettingsViewModel()
   viewModel.state = .loading
@@ -262,3 +263,4 @@ struct FeedSettingsView: View {
     FeedSettingsView(viewModel: viewModel)
   }
 }
+#endif

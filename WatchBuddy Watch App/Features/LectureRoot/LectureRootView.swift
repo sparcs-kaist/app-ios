@@ -123,6 +123,8 @@ enum LectureDestination: Hashable {
   case upNext(day: DayType, focusedID: String?)
 }
 
+#if DEBUG
 #Preview {
   LectureRootView(timetable: .mockList[0])
 }
+#endif

@@ -4,6 +4,7 @@
 //
 //  Created by 하정우 on 2/21/26.
 //
+#if DEBUG
 import SwiftUI
 import PhotosUI
 import BuddyDomain
@@ -34,3 +35,4 @@ public final class PreviewFeedSettingsViewModel: FeedSettingsViewModelProtocol {
     return true
   }
 }
+#endif

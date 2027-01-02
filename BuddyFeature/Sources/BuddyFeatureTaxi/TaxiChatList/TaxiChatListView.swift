@@ -195,7 +195,7 @@ struct TaxiChatListView: View {
   }
 }
 
-
+#if DEBUG
 // MARK: - Previews
 // The view provides its own NavigationSplitView, so previews must not wrap it
 // in a navigation container.
@@ -212,3 +212,4 @@ struct TaxiChatListView: View {
 #Preview("Error State") {
   TaxiChatListView(viewModel: PreviewTaxiChatListViewModel(state: .error(message: "Something went wrong")))
 }
+#endif

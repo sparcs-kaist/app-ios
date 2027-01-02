@@ -433,6 +433,7 @@ private struct IgnoringVerticalBar: ViewModifier {
   }
 }
 
+#if DEBUG
 // MARK: - Previews
 #Preview("Loading State") {
   NavigationStack {
@@ -451,3 +452,4 @@ private struct IgnoringVerticalBar: ViewModifier {
     TaxiChatView(viewModel: PreviewTaxiChatViewModel(state: .error(message: "Something went wrong")))
   }
 }
+#endif

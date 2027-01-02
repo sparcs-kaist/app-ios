@@ -133,6 +133,7 @@ struct PostListView: View {
   }
 }
 
+#if DEBUG
 #Preview("Loading State") {
   NavigationStack {
     PostListView(viewModel: PreviewPostListViewModel(state: .loading, board: .mock))
@@ -168,6 +169,7 @@ struct PostListView: View {
     ))
   }
 }
+#endif
 
 /// Zooms a Market post out of its photo in the grid; other boards push as usual.
 private struct MarketZoomTransition: ViewModifier {

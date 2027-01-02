@@ -270,6 +270,7 @@ struct FeedPostView: View {
 
 }
 
+#if DEBUG
 // MARK: - Previews
 
 // IGNORES COMMENT COUNT BEING WRONG SINCE THEY ARE NOT BEING COUNTED DYNAMICALLY BASED ON ACTUAL COMMENTS. IT IS BEING PULLED FROM POST META DATA.
@@ -311,3 +312,4 @@ struct FeedPostView: View {
       .environment(spoilerContents)
   }
 }
+#endif

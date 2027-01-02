@@ -3,6 +3,7 @@
 //  BuddyPreviewSupport
 //
 
+#if DEBUG
 import Foundation
 import BuddyDomain
 
@@ -26,3 +27,4 @@ public struct PreviewUserUseCase: UserUseCaseProtocol {
   public func updateAraUser(params: [String: Any]) async throws {}
   public func updateInterestedDepartments(departmentIDs: [Int]) async throws {}
 }
+#endif

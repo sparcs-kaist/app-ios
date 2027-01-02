@@ -91,7 +91,9 @@ private struct TimetableShareRenderingViewHeader: View {
 	}
 }
 
+#if DEBUG
 #Preview(traits: .sizeThatFitsLayout) {
 	TimetableShareRenderingView(semester: Semester.mock, timetable: Timetable.mock)
 		.environment(\.timetableTheme, .builtIn[3])
 }
+#endif

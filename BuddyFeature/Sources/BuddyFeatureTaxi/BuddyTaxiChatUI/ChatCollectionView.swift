@@ -441,7 +441,7 @@ struct ChatCollectionView: UIViewRepresentable {
   }
 }
 
-
+#if DEBUG
 #Preview {
   let mock: [TaxiChat] = TaxiChat.mockList
   let builder = ChatRenderItemBuilder(
@@ -462,3 +462,4 @@ struct ChatCollectionView: UIViewRepresentable {
   )
     .ignoresSafeArea()
 }
+#endif

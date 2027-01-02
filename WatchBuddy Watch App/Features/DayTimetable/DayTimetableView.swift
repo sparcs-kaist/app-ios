@@ -189,8 +189,10 @@ struct DayTimetableView: View {
   }
 }
 
+#if DEBUG
 #Preview {
   NavigationStack {
     DayTimetableView(timetable: .mockList[0], day: .mon) { _ in }
   }
 }
+#endif

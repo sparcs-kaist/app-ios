@@ -134,8 +134,10 @@ struct NotificationSettingsView: View {
   }
 }
 
+#if DEBUG
 #Preview {
   NavigationStack {
     NotificationSettingsView(PreviewNotificationSettingsViewModel())
   }
 }
+#endif

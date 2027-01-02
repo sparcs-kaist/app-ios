@@ -3,6 +3,7 @@
 //  BuddyPreviewSupport
 //
 
+#if DEBUG
 import Foundation
 import BuddyDomain
 
@@ -26,3 +27,4 @@ public struct PreviewFeedPostUseCase: FeedPostUseCaseProtocol {
   public func deleteVote(postID: String) async throws {}
   public func reportPost(postID: String, reason: FeedReportType, detail: String) async throws {}
 }
+#endif

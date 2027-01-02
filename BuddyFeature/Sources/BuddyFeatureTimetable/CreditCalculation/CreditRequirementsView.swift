@@ -329,6 +329,7 @@ private struct CreditRequirementsEditor: View {
 	}
 }
 
+#if DEBUG
 #Preview {
 	let item = TakenSemester(id: "2025-Spring", title: "2025 Spring", semester: nil)
 	let timetable = Timetable.mockList[0]
@@ -342,3 +343,4 @@ private struct CreditRequirementsEditor: View {
 		))
 	}
 }
+#endif

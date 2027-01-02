@@ -202,7 +202,7 @@ public struct BoardListView: View {
   }
 }
 
-
+#if DEBUG
 #Preview("Loading State") {
   BoardListView(PreviewBoardListViewModel(state: .loading))
 }
@@ -214,5 +214,4 @@ public struct BoardListView: View {
 #Preview("Error State") {
   BoardListView(PreviewBoardListViewModel(state: .error(message: "Something went wrong")))
 }
-
-
+#endif

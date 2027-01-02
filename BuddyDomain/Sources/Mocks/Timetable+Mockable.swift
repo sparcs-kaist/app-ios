@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 12/03/2026.
 //
 
+#if DEBUG
 import Foundation
 
 extension Timetable: Mockable { }
@@ -328,3 +329,4 @@ private extension Timetable {
         ]
     }
 }
+#endif

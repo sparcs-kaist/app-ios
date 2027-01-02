@@ -5,6 +5,7 @@
 //  Created by 하정우 on 3/7/26.
 //
 
+#if DEBUG
 import Foundation
 import BuddyDomain
 import UIKit
@@ -122,3 +123,4 @@ private extension PreviewTaxiChatViewModel {
     ]
   }
 }
+#endif

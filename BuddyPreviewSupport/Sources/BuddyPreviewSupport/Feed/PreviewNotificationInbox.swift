@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 04/12/2026.
 //
 
+#if DEBUG
 import Foundation
 import Observation
 import Factory
@@ -153,3 +154,4 @@ extension Container {
     Container.shared.notificationInboxStore.preview { store }
   }
 }
+#endif

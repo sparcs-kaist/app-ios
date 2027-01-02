@@ -131,6 +131,7 @@ public struct TimetableSilhouetteView: View {
   }
 }
 
+#if DEBUG
 #Preview("Watch", traits: .fixedLayout(width: 170, height: 150)) {
   TimetableSilhouetteView(timetable: .mockList[0])
     .padding(8)
@@ -156,3 +157,4 @@ public struct TimetableSilhouetteView: View {
     .background(.black)
     .preferredColorScheme(.dark)
 }
+#endif

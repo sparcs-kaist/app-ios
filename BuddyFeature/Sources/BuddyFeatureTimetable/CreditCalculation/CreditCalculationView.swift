@@ -524,6 +524,7 @@ struct ThickLinearProgressViewStyle: ProgressViewStyle {
 	}
 }
 
+#if DEBUG
 #Preview {
 	let timetables = Timetable.mockList
 	let semesters = [
@@ -567,3 +568,4 @@ struct ThickLinearProgressViewStyle: ProgressViewStyle {
 		))
 	}
 }
+#endif

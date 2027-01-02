@@ -405,6 +405,7 @@ private extension ToolbarContent {
   }
 }
 
+#if DEBUG
 // MARK: - Previews
 #Preview("Loading State") {
   TaxiListView(viewModel: PreviewTaxiListViewModel(state: .loading))
@@ -430,3 +431,4 @@ private extension ToolbarContent {
 #Preview("Error State") {
   TaxiListView(viewModel: PreviewTaxiListViewModel(state: .error(message: "Something went wrong")))
 }
+#endif

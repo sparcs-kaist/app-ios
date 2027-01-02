@@ -320,6 +320,7 @@ private extension InboxNotification {
   }
 }
 
+#if DEBUG
 #Preview {
   NotificationsView(PreviewNotificationsViewModel()) { _ in }
 }
@@ -327,3 +328,4 @@ private extension InboxNotification {
 #Preview("Loading") {
   NotificationsView(PreviewNotificationsViewModel(state: .loading, notifications: [])) { _ in }
 }
+#endif
