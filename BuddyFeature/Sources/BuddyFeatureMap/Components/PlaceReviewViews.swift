@@ -554,7 +554,7 @@ private struct PlaceReviewCard: View {
         Task { await viewModel.toggleUpvote(review) }
       } label: {
         HStack(spacing: 6) {
-          Image(systemName: review.isUpvoted ? "heart.fill" : "heart")
+          Image(systemName: review.isUpvoted ? "arrowshape.up.fill" : "arrowshape.up")
           Text(review.upvotes, format: .number)
             .contentTransition(.numericText(countsDown: true))
         }
@@ -601,6 +601,8 @@ private struct PlaceReviewCard: View {
         Button(String(localized: "Delete", bundle: .module), systemImage: "trash", role: .destructive) {
           showsDeleteConfirmation = true
         }
+        // The dots' grey would reach the icon, and leave only the title red.
+        .tint(nil)
       } else {
         Menu(String(localized: "Report", bundle: .module), systemImage: "exclamationmark.triangle.fill") {
           ForEach(FeedReportType.allCases) { reason in
