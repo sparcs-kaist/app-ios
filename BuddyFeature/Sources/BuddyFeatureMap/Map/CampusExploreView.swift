@@ -118,6 +118,10 @@ struct CampusExploreView: View {
     .onChange(of: viewModel.currentLocation == nil) { _, isUnknown in
       if !isUnknown, isAwaitingLocation { showMyLocation() }
     }
+    // Or why it can't be had, rather than leaving the button without an answer.
+    .onChange(of: viewModel.locationProblem) { _, problem in
+      if problem != nil, isAwaitingLocation { showMyLocation() }
+    }
     // A link or notification opens something under these sheets otherwise. Whatever is on top of them
     // goes too, so not while that is an unfinished review.
     .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
@@ -126,7 +130,12 @@ struct CampusExploreView: View {
       if !isDraftingReview { closeSheet() }
     }
     .onChange(of: isSheetPresented) { _, isPresented in
-      if !isPresented { isDraftingReview = false }
+      if isPresented {
+        // Whoever opens something meanwhile no longer waits to be shown where they are.
+        isAwaitingLocation = false
+      } else {
+        isDraftingReview = false
+      }
     }
     .alert(
       locationProblem?.title ?? "",
