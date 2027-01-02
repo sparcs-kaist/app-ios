@@ -74,10 +74,19 @@ public struct SettingsView: View {
         }
 
         Section {
-          Button {
-            ChannelIO.showMessenger()
-          } label: {
-            SettingsLabel(String(localized: "Chat with Us", bundle: .module), systemImage: "bubble.left.and.text.bubble.right.fill", color: .green)
+          Group {
+            Button {
+              ChannelIO.showMessenger()
+            } label: {
+              SettingsLabel(String(localized: "Chat with Us", bundle: .module), systemImage: "bubble.left.and.text.bubble.right.fill", color: .green)
+            }
+            Button {
+              if let url = URL(string: "mailto:buddy@sparcs.org"), UIApplication.shared.canOpenURL(url) {
+                openURL(url)
+              }
+            } label: {
+              SettingsLabel(String(localized: "Send Feedback", bundle: .module), systemImage: "envelope.fill", color: .cyan)
+            }
           }
           // Buttons would otherwise tint their title like a link.
           .foregroundStyle(.primary)
@@ -150,14 +159,6 @@ public struct SettingsView: View {
         }
       } label: {
         SettingsLabel(String(localized: "Change Language", bundle: .module), systemImage: "globe", color: .blue)
-      }
-
-      Button {
-        if let url = URL(string: "mailto:buddy@sparcs.org"), UIApplication.shared.canOpenURL(url) {
-          openURL(url)
-        }
-      } label: {
-        SettingsLabel(String(localized: "Send Feedback", bundle: .module), systemImage: "envelope.fill", color: .cyan)
       }
     }
     // Buttons would otherwise tint their title like a link.
