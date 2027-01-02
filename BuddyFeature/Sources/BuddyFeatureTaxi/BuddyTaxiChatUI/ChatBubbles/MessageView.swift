@@ -57,11 +57,15 @@ struct MessageView<Content: View>: View {
         if metadata.showName {
           HStack(spacing: 4) {
             authorNameplace
-            Image(systemName: "phone.circle.fill")
-              .foregroundStyle(Color.accentColor)
-              .onTapGesture {
+            if rider?.badge == true {
+              Button {
                 showPopover = true
+              } label: {
+                Image(systemName: "phone.circle.fill")
+                  .foregroundStyle(Color.accentColor)
               }
+              .buttonStyle(.plain)
+              .accessibilityLabel(Text("Phone Verified", bundle: .module))
               .popover(isPresented: $showPopover) {
                 Text("Members with this badge can resolve issues through SPARCS mediation when problems arise.", bundle: .module)
                   .font(.caption)
@@ -69,6 +73,7 @@ struct MessageView<Content: View>: View {
                   .frame(width: 250)
                   .presentationCompactAdaptation(.popover)
               }
+            }
           }
           .font(.caption)
           .fontWeight(.medium)
