@@ -15,6 +15,7 @@ import BuddyFeaturePost
 import BuddyFeatureTaxi
 import BuddyFeatureSearch
 import BuddyFeatureMap
+import BuddyFeatureShared
 
 struct MainView: View {
   @State private var viewModel = MainViewModel()
@@ -24,7 +25,11 @@ struct MainView: View {
 
   @State private var selectedTab: TabSelection = .feed
 
-  @State private var feedPath = NavigationPath()
+  /// Search, open over the tab bar from Feed, and the screens pushed from it.
+  @State private var openedSearch: OpenedSearch?
+  @State private var openedSearchPath = NavigationPath()
+  /// A post to open once Search has closed for it.
+  @State private var feedPostIDAfterSearch: String?
   @State private var openedFeedPostID: String?
   /// The comment to show on the Feed post being opened, such as from a comment notification.
   @State private var feedCommentTarget: CommentTarget<String>?
@@ -50,17 +55,16 @@ struct MainView: View {
   var body: some View {
     TabView(selection: $selectedTab) {
       Tab("Feed", systemImage: "text.rectangle.page", value: .feed) {
-        NavigationStack(path: $feedPath) {
+        NavigationStack {
           // On iPhone, Search gives its tab to Map and opens from Feed's toolbar instead.
           FeedView(
             feedViewModel,
             openedPostID: $openedFeedPostID,
             commentTarget: $feedCommentTarget,
-            onSearch: isPhone ? { feedPath.append(FeedRoute.search) } : nil
+            onSearch: isPhone ? { openedSearch = OpenedSearch() } : nil
           )
-          .navigationDestination(for: FeedRoute.self) { route in
-            switch route {
-            case .search:
+          .pushOverTabBar(item: $openedSearch, onDismiss: searchDidClose) { _ in
+            PushOverTabBarStack(path: $openedSearchPath, backTitle: Text("Feed")) {
               SearchView(focusesSearchFieldOnAppear: true)
             }
           }
@@ -170,7 +174,17 @@ struct MainView: View {
     return false
   }
 
+  private func searchDidClose() {
+    guard let id = feedPostIDAfterSearch else { return }
+    feedPostIDAfterSearch = nil
+    openedFeedPostID = id
+  }
+
   private func handle(deepLink: DeepLink) {
+    // What the link opens would otherwise be underneath Search.
+    let isSearchOpen = openedSearch != nil
+    openedSearch = nil
+    feedPostIDAfterSearch = nil
     switch deepLink {
     case .taxiInvite(let code):
       // The Taxi tab presents the preview once the room arrives, as if it had been tapped there.
@@ -194,9 +208,13 @@ struct MainView: View {
     case .feedPost(let id, let commentID):
       // Opened as if chosen from the Feed, such as from a comment notification.
       selectedTab = .feed
-      feedPath = NavigationPath()
       feedCommentTarget = CommentTarget(postID: id, commentID: commentID)
-      openedFeedPostID = id
+      if isSearchOpen {
+        // Only one screen at a time can be over the tab bar.
+        feedPostIDAfterSearch = id
+      } else {
+        openedFeedPostID = id
+      }
     case .timetable:
       selectedTab = .timetable
     case .campusPlace(let id):
@@ -212,7 +230,7 @@ struct MainView: View {
   private var isTabViewAccessoryEnabled: Bool {
     switch selectedTab {
     case .feed:
-      return feedPath.isEmpty && openedFeedPostID == nil
+      return openedSearch == nil && openedFeedPostID == nil
     case .board:
       return boardListPath.isEmpty
     case .taxi:
@@ -227,8 +245,9 @@ struct MainView: View {
   }
 }
 
-private enum FeedRoute: Hashable {
-  case search
+/// Search, as opened from Feed's toolbar.
+private struct OpenedSearch: Identifiable {
+  var id: String { "search" }
 }
 
 //#Preview {

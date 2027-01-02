@@ -24,11 +24,12 @@ public struct SearchView: View {
 //  @State private var selectedCourse: Course? = nil
   @State private var courseSheetDetent: PresentationDetent = .height(200)
   @State private var showDepartmentPicker: Bool = false
-  @FocusState private var isFocused
+  @FocusState private var isFocused: Bool
   @Environment(\.verticalSizeClass) private var verticalSizeClass
 
   /// Focuses the search field on first appearance, for when Search is pushed from a button rather
-  /// than chosen as a tab.
+  /// than chosen as a tab. The field is then this screen's own, as the system's can't be focused before
+  /// the push is over.
   private let focusesSearchFieldOnAppear: Bool
   @State private var hasFocusedSearchField = false
 
@@ -37,7 +38,8 @@ public struct SearchView: View {
   }
 
   public var body: some View {
-    Group {
+    // Not a group, which would start the search field afresh, and take its focus, as the content changes.
+    ZStack {
       if case let .error(message) = viewModel.state {
         LoadFailedView(String(localized: "Unable to Search", bundle: .module), message: message) {
           await viewModel.scopedFetch()
@@ -63,7 +65,7 @@ public struct SearchView: View {
     .navigationTitle(Text("Search", bundle: .module))
     // A large title plus the scope picker, filter bar and search field leaves
     // little of a short screen for results, so the title goes inline there.
-    .toolbarTitleDisplayMode(verticalSizeClass == .compact ? .inline : .inlineLarge)
+    .toolbarTitleDisplayMode(verticalSizeClass == .compact || focusesSearchFieldOnAppear ? .inline : .inlineLarge)
     .background {
       BackgroundGradientView(color: .blue)
         .ignoresSafeArea()
@@ -75,6 +77,11 @@ public struct SearchView: View {
     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
     .safeAreaBar(edge: .top) {
       VStack(spacing: 8) {
+        if focusesSearchFieldOnAppear {
+          SearchField(text: $viewModel.searchText, isFocused: $isFocused)
+            .padding(.horizontal)
+        }
+
         Picker(String(localized: "Search Scope", bundle: .module), selection: $viewModel.searchScope) {
           ForEach(SearchScope.allCases) { scope in
             Text(scope.description).tag(scope)
@@ -104,12 +111,16 @@ public struct SearchView: View {
       .avoidingFold()
       .animation(.snappy, value: viewModel.searchScope)
     }
-    .searchable(text: $viewModel.searchText, prompt: Text("Search", bundle: .module))
-    .searchFocused($isFocused)
+    .modifier(SystemSearchField(text: $viewModel.searchText, isEnabled: !focusesSearchFieldOnAppear))
     .onAppear {
       guard focusesSearchFieldOnAppear, !hasFocusedSearchField else { return }
       hasFocusedSearchField = true
-      isFocused = true
+      Task {
+        // Once the screen is on its way in: bringing up the keyboard holds up the main thread, and the
+        // screen would start late and skip half the way.
+        try? await Task.sleep(for: .milliseconds(40))
+        isFocused = true
+      }
     }
     .navigationDestination(for: CourseSummary.self) { course in
       // The course page puts its professor picker in the bottom bar.
@@ -277,6 +288,20 @@ public struct SearchView: View {
       .transition(.opacity.animation(.easeInOut(duration: 0.3)))
     }
     .scrollDismissesKeyboard(.immediately)
+  }
+}
+
+private struct SystemSearchField: ViewModifier {
+  @Binding var text: String
+  /// Never changes while the screen is open, which would start it afresh.
+  let isEnabled: Bool
+
+  func body(content: Content) -> some View {
+    if isEnabled {
+      content.searchable(text: $text, prompt: Text("Search", bundle: .module))
+    } else {
+      content
+    }
   }
 }
 
