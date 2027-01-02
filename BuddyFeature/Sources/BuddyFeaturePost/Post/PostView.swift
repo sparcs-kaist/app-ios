@@ -46,6 +46,7 @@ public struct PostView: View {
   @State private var showDeleteConfirmation: Bool = false
   @State private var showBlockConfirmation: Bool = false
   @State private var showEditView: Bool = false
+  @Environment(\.isWritingPost) private var isWritingPost
 
   @State private var showsToolsTip = false
 
@@ -171,6 +172,7 @@ public struct PostView: View {
           }
         }
       }
+      .onChange(of: showEditView) { isWritingPost.wrappedValue = showEditView }
       .translationTask(translationConfiguration) { session in
         await viewModel.translate(using: session)
       }

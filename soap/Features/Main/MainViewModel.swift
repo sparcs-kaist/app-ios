@@ -21,6 +21,9 @@ final class MainViewModel {
   var araCommentTarget: CommentTarget<Int>? = nil
   var alertState: AlertState? = nil
   var isAlertPresented: Bool = false
+  /// Why a linked Ara post couldn't be opened. The Boards tab reports it, over any screen it has open.
+  private(set) var postAlertState: AlertState? = nil
+  var isPostAlertPresented: Bool = false
 
   @ObservationIgnored @Injected(
     \.taxiRoomRepository
@@ -73,11 +76,11 @@ final class MainViewModel {
       deepLinkedPost = try await araBoardUseCase.fetchPost(origin: nil, postID: id)
     } catch {
       araCommentTarget = nil
-      alertState = .init(
+      postAlertState = .init(
         title: String(localized: "Post Not Found"),
         message: String(localized: "The post you are looking for could not be found.")
       )
-      isAlertPresented = true
+      isPostAlertPresented = true
     }
   }
 }

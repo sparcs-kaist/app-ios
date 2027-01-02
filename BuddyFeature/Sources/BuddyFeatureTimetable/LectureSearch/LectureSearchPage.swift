@@ -11,7 +11,8 @@ import BuddyDomain
 import BuddyFeatureShared
 import TimetableUI
 
-/// Lecture search as a pushed screen, the alternative to the search sheet chosen in Settings.
+/// Lecture search as a full screen, the alternative to the search sheet chosen in Settings; see
+/// ``LectureSearchCover``.
 ///
 /// On a compact screen the results take the whole view and the timetable is a preview opened
 /// from the toolbar, there on every screen pushed from the search. On a larger screen the
@@ -27,8 +28,6 @@ struct LectureSearchPage: View {
 
   @State private var showDepartmentPicker = false
   @State private var showTimeRangePicker = false
-  /// The navigation depth of this screen, so returning to it can be told apart from leaving it.
-  @State private var depth: Int?
   /// Non-nil only while an active fold runs vertically through the two panes; see `FoldSplit`.
   @State private var foldSplit: FoldSplit?
   @FocusState private var isSearchFocused: Bool
@@ -82,7 +81,6 @@ struct LectureSearchPage: View {
     .background(Color.systemGroupedBackground)
     .navigationTitle(String(localized: "Add to \"\(timetableDisplayName)\"", bundle: .module))
     .navigationBarTitleDisplayMode(.inline)
-    .toolbarVisibility(.hidden, for: .tabBar)
     .toolbar { inspectorToolbar }
     .lectureReplacementAlert(
       for: $replacingLecture,
@@ -96,7 +94,6 @@ struct LectureSearchPage: View {
         .environment(\.openCourse) { id, name in
           push(.course(id: id, name: name))
         }
-        .toolbarVisibility(.hidden, for: .tabBar)
         .wishlistErrorAlert(viewModel)
     }
     .navigationDestination(isPresented: $showDepartmentPicker) {
@@ -110,11 +107,9 @@ struct LectureSearchPage: View {
       // The timetable preview stays in place over the picker, as over every screen of the search.
       .lectureSearchTimetablePreview()
       .environment(\.lectureSearchTimetablePreview, isWide ? nil : preview)
-      .toolbarVisibility(.hidden, for: .tabBar)
     }
     .navigationDestination(isPresented: $showTimeRangePicker) {
       LectureTimeRangePage(timetable: timetableViewModel.timetable, time: Bindable(viewModel).time)
-        .toolbarVisibility(.hidden, for: .tabBar)
     }
     .onChange(of: showTimeRangePicker) {
       // The picker is the timetable itself, so the preview steps aside for it, at once rather
@@ -123,16 +118,10 @@ struct LectureSearchPage: View {
         preview.isCovered = showTimeRangePicker
       }
     }
-    .onAppear {
-      if depth == nil {
-        depth = path.count
-      }
-    }
     .onChange(of: path.count) { _, count in
-      guard let depth else { return }
       // Back on the results, the lecture that was open is no longer previewed, unless it has just
       // moved to the inspector.
-      if count <= depth && session.inspectorRoot == nil {
+      if count <= 1 && session.inspectorRoot == nil {
         timetableViewModel.candidateLecture = nil
       }
     }

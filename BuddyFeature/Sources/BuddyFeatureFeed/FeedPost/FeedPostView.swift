@@ -104,7 +104,6 @@ struct FeedPostView: View {
       }
       .navigationTitle(String(localized: "Post", bundle: .module))
       .navigationBarTitleDisplayMode(.inline)
-      .toolbarVisibility(.hidden, for: .tabBar)
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
           moreMenu

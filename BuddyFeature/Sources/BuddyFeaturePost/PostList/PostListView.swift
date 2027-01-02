@@ -21,6 +21,7 @@ struct PostListView: View {
   @Namespace private var postTransition
 
   @State private var loadedInitialPost: Bool = false
+  @Environment(\.isWritingPost) private var isWritingPost
 
   init(board: AraBoard) {
     _viewModel = State(initialValue: PostListViewModel(board: board))
@@ -95,7 +96,6 @@ struct PostListView: View {
     .navigationTitle(viewModel.board.name.localized())
     .navigationSubtitle(viewModel.board.group.name.localized())
     .navigationBarTitleDisplayMode(.inline)
-    .toolbar(.hidden, for: .tabBar)
     .toolbar {
       DefaultToolbarItem(kind: .search, placement: .bottomBar)
 
@@ -116,6 +116,7 @@ struct PostListView: View {
         .interactiveDismissDisabled()
         .navigationTransition(.zoom(sourceID: "ComposeView", in: namespace))
     }
+    .onChange(of: showsComposeView) { isWritingPost.wrappedValue = showsComposeView }
     .task {
       if !loadedInitialPost {
         viewModel.bind()

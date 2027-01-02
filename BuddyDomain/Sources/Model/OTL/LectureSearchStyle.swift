@@ -11,7 +11,7 @@ import Foundation
 public enum LectureSearchStyle: String, CaseIterable, Identifiable, Sendable {
   /// A sheet over the timetable, which stays visible and scrollable behind it.
   case sheet
-  /// A pushed screen with the results across the whole view. On a compact screen the timetable
+  /// A full screen with the results across the whole view. On a compact screen the timetable
   /// is a preview a tap away; on a larger screen it sits beside the results.
   case fullScreen
 

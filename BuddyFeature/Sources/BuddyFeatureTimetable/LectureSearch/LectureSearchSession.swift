@@ -14,7 +14,7 @@ import TimetableUI
 /// timetable preview and what its inspector shows.
 @MainActor
 @Observable
-final class LectureSearchSession {
+final class LectureSearchSession: Identifiable {
   let searchViewModel = LectureSearchViewModel()
   let preview: LectureSearchTimetablePreview
   /// Whether the screen has room for the timetable beside the results, and for the inspector.
@@ -22,12 +22,9 @@ final class LectureSearchSession {
   /// The lecture or course the inspector shows, under any course opened from it.
   var inspectorRoot: LectureSearchRoute?
   var inspectorPath: [LectureSearchRoute] = []
-  /// The lectures and courses pushed on the timetable's stack above the search, in order, which
+  /// The lectures and courses pushed on the search's stack above the results, in order, which
   /// a `NavigationPath` cannot be asked for. When the screen widens they go back to the inspector.
   @ObservationIgnored var stackRoutes: [LectureSearchRoute] = []
-  /// The timetable stack's depth with the search on top, below the lectures and courses pushed
-  /// from it.
-  @ObservationIgnored var stackBase = 0
   /// Whether the window's bar is vertical, as on iPhone Duo's inner display in landscape. The
   /// inspector's actions then join the search's in that one bar instead of a bar of its own,
   /// which would take the window's vertical bar over and leave the search without Back.
@@ -92,10 +89,10 @@ final class LectureSearchSession {
   }
 
   /// Forgets the lectures and courses popped off the stack with the back button or a swipe.
+  /// - Parameter count: How many screens are pushed above the results.
   func stackDidChange(count: Int) {
-    let pushed = max(0, count - stackBase)
-    if pushed < stackRoutes.count {
-      stackRoutes.removeLast(stackRoutes.count - pushed)
+    if count < stackRoutes.count {
+      stackRoutes.removeLast(stackRoutes.count - count)
     }
   }
 

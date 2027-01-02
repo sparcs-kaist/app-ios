@@ -39,7 +39,6 @@ struct LectureTimeRangePage: View {
         .disabled(time.isEmpty)
       }
     }
-    .toolbarVisibility(.hidden, for: .tabBar)
   }
 
   /// The chosen range, or how to choose one.

@@ -51,7 +51,6 @@ struct HighlightPostListView: View {
     }
     .navigationTitle(highlight.title)
     .navigationBarTitleDisplayMode(.inline)
-    .toolbar(.hidden, for: .tabBar)
     .background {
       BackgroundGradientView(color: .red)
         .ignoresSafeArea()

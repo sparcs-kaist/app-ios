@@ -24,7 +24,7 @@ struct MainView: View {
 
   @State private var selectedTab: TabSelection = .feed
 
-  @State private var feedPath = NavigationPath()
+  @State private var openedFeedPostID: String?
   /// The comment to show on the Feed post being opened, such as from a comment notification.
   @State private var feedCommentTarget: CommentTarget<String>?
   @State private var boardListPath = NavigationPath()
@@ -46,8 +46,8 @@ struct MainView: View {
   var body: some View {
     TabView(selection: $selectedTab) {
       Tab("Feed", systemImage: "text.rectangle.page", value: .feed) {
-        NavigationStack(path: $feedPath) {
-          FeedView(feedViewModel, path: $feedPath, commentTarget: $feedCommentTarget)
+        NavigationStack {
+          FeedView(feedViewModel, openedPostID: $openedFeedPostID, commentTarget: $feedCommentTarget)
         }
       }
 
@@ -56,7 +56,9 @@ struct MainView: View {
           BoardListView(
             boardListViewModel,
             deepLinkedPost: $viewModel.deepLinkedPost,
-            commentTarget: $viewModel.araCommentTarget
+            commentTarget: $viewModel.araCommentTarget,
+            linkAlert: viewModel.postAlertState,
+            isLinkAlertPresented: $viewModel.isPostAlertPresented
           )
         }
       }
@@ -143,8 +145,7 @@ struct MainView: View {
       // Opened as if chosen from the Feed, such as from a comment notification.
       selectedTab = .feed
       feedCommentTarget = CommentTarget(postID: id, commentID: commentID)
-      feedPath = NavigationPath()
-      feedPath.append(id)
+      openedFeedPostID = id
     case .timetable:
       selectedTab = .timetable
     }
@@ -155,7 +156,7 @@ struct MainView: View {
   private var isTabViewAccessoryEnabled: Bool {
     switch selectedTab {
     case .feed:
-      return feedPath.isEmpty
+      return openedFeedPostID == nil
     case .board:
       return boardListPath.isEmpty
     case .taxi:

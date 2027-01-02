@@ -19,6 +19,7 @@ struct FriendsListView: View {
   /// The friend Delete was chosen for, until it's confirmed.
   @State private var friendToDelete: Friend?
   @State private var searchText = ""
+  @Environment(\.dismiss) private var dismiss
 
   @Namespace private var sheetTransition
   /// Each friend's row, which their timetable zooms out of.
@@ -31,9 +32,12 @@ struct FriendsListView: View {
     content
       .navigationTitle(Text("Friends", bundle: .module))
       .toolbarTitleDisplayMode(.inline)
-      // Friends are a place of their own, not a tab: keep the tab bar out of the way.
-      .toolbar(.hidden, for: .tabBar)
       .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(String(localized: "Back", bundle: .module), systemImage: "chevron.backward") {
+            dismiss()
+          }
+        }
         ToolbarItem(placement: .topBarTrailing) {
           Button {
             showAddFriendsSheet = true

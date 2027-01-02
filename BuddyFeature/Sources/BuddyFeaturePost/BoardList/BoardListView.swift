@@ -17,18 +17,31 @@ public struct BoardListView: View {
   @Binding var deepLinkedPost: AraPost?
   /// The comment to show on `deepLinkedPost`, such as from a comment notification.
   @Binding private var commentTarget: CommentTarget<Int>?
-  @State private var selectedHighlightPost: AraPost?
+  /// Why a linked post couldn't be opened.
+  private let linkAlert: AlertState?
+  @Binding private var isLinkAlertPresented: Bool
+  /// The screen open over the tab bar.
+  @State private var destination: BoardListDestination?
+  @State private var path = NavigationPath()
+  /// Whether a post is being written on it.
+  @State private var isWritingPost = false
+  /// Whether a link's post is waiting for the one being written.
+  @State private var isLinkWaiting = false
   /// The sections as saved in Settings, watched so the list follows a change made there.
   @AppStorage(BoardListSectionStore.key) private var savedSections: Data?
 
   public init(
     _ viewModel: BoardListViewModelProtocol = BoardListViewModel(),
     deepLinkedPost: Binding<AraPost?> = .constant(nil),
-    commentTarget: Binding<CommentTarget<Int>?> = .constant(nil)
+    commentTarget: Binding<CommentTarget<Int>?> = .constant(nil),
+    linkAlert: AlertState? = nil,
+    isLinkAlertPresented: Binding<Bool> = .constant(false)
   ) {
     _viewModel = State(initialValue: viewModel)
     _deepLinkedPost = deepLinkedPost
     _commentTarget = commentTarget
+    self.linkAlert = linkAlert
+    _isLinkAlertPresented = isLinkAlertPresented
   }
 
   public var body: some View {
@@ -59,20 +72,23 @@ public struct BoardListView: View {
     .onChange(of: savedSections) {
       viewModel.reloadSections()
     }
-    .navigationDestination(for: AraBoard.self) { board in
-      PostListView(board: board)
-        .id(board.id)
+    .failureAlert(linkAlert, isPresented: destination == nil ? $isLinkAlertPresented : .constant(false))
+    .pushOverTabBar(item: $destination, onDismiss: screenDidClose) { opened in
+      PushOverTabBarStack(path: $path, backTitle: Text("Boards", bundle: .module)) {
+        screen(for: destination ?? opened)
+      }
+      .environment(\.isWritingPost, $isWritingPost)
+      // Here while a screen is open, since one on the list would close it.
+      .failureAlert(linkAlert, isPresented: $isLinkAlertPresented)
+      .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
+        if case .araPost = notification.object as? DeepLink { return }
+        // Anything else opens in another tab, underneath, unless a post is being written.
+        if !isWritingPost { self.destination = nil }
+      }
     }
-    // By item rather than value: PostListView declares its own AraPost destination further up the stack.
-    .navigationDestination(item: $selectedHighlightPost) { post in
-      PostView(post: post)
-        .addKeyboardVisibilityToEnvironment()
-        .toolbar(.hidden, for: .tabBar)
-    }
-    .navigationDestination(item: $deepLinkedPost) { post in
-      PostView(post: post, commentTarget: $commentTarget)
-        .id(post.id)
-        .toolbar(.hidden, for: .tabBar)
+    .onChange(of: deepLinkedPost, initial: true) { openLinkedPost() }
+    .onChange(of: isWritingPost) {
+      if !isWritingPost, isLinkWaiting { openLinkedPost() }
     }
     // A comment that never turned up isn't scrolled to when the post is next opened.
     .onChange(of: deepLinkedPost == nil) { _, isClosed in
@@ -82,6 +98,47 @@ public struct BoardListView: View {
     .task {
       await viewModel.fetchBoards()
     }
+  }
+
+  @ViewBuilder
+  private func screen(for destination: BoardListDestination) -> some View {
+    switch destination {
+    case .board(let board):
+      PostListView(board: board)
+    case .highlight(let highlight):
+      HighlightPostListView(highlight: highlight)
+    case .post(let post):
+      PostView(post: post)
+        .addKeyboardVisibilityToEnvironment()
+    case .linkedPost:
+      if let deepLinkedPost {
+        linkedPostView(deepLinkedPost)
+      }
+    }
+  }
+
+  private func linkedPostView(_ post: AraPost) -> some View {
+    PostView(post: post, commentTarget: $commentTarget)
+      .id(post.id)
+      .addKeyboardVisibilityToEnvironment()
+  }
+
+  /// Opens the post of a link, in place of any screen that is open, once no post is being written.
+  private func openLinkedPost() {
+    guard deepLinkedPost != nil else { return }
+    isLinkWaiting = isWritingPost
+    guard !isWritingPost else { return }
+    destination = .linkedPost
+    if path.count > 1 { path.removeLast(path.count - 1) }
+  }
+
+  private func screenDidClose() {
+    isWritingPost = false
+    isLinkWaiting = false
+    // Another may have been opened as it closed.
+    if destination == nil { deepLinkedPost = nil }
+    // The list stays on screen behind, so its own task doesn't run again on going back to it.
+    Task { await viewModel.fetchBoards() }
   }
 
   @ViewBuilder
@@ -95,7 +152,9 @@ public struct BoardListView: View {
         header: Label(group.name.localized(), systemImage: group.symbolName)
       ) {
         ForEach(boardsByGroup[group.id] ?? []) { board in
-          NavigationLink(value: board) {
+          Button {
+            destination = .board(board)
+          } label: {
             HStack {
               Text(board.name.localized())
                 .multilineTextAlignment(.leading)
@@ -145,7 +204,7 @@ public struct BoardListView: View {
   private func highlight(_ highlight: BoardHighlight, posts: [AraPost]?) -> some View {
     if let posts {
       if !posts.isEmpty {
-        HighlightSection(highlight: highlight, posts: posts) { selectedHighlightPost = $0 }
+        HighlightSection(highlight: highlight, posts: posts) { destination = $0 }
       }
     } else {
       HighlightSection(highlight: highlight, posts: Self.placeholderPosts(count: 3)) { _ in }
@@ -158,7 +217,7 @@ public struct BoardListView: View {
   private func marketShelf(_ board: AraBoard, posts: [AraPost]?) -> some View {
     if let posts {
       if !posts.isEmpty {
-        MarketShelf(board: board, posts: posts) { selectedHighlightPost = $0 }
+        MarketShelf(board: board, posts: posts) { destination = $0 }
       }
     } else {
       MarketShelf(board: board, posts: Self.placeholderPosts(count: 4)) { _ in }

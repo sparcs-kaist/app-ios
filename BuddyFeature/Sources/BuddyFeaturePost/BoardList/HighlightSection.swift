@@ -15,7 +15,7 @@ import BuddyFeatureShared
 struct HighlightSection: View {
   let highlight: BoardHighlight
   let posts: [AraPost]
-  let onSelect: (AraPost) -> Void
+  let onOpen: (BoardListDestination) -> Void
 
   @Environment(\.colorScheme) private var colorScheme
 
@@ -33,7 +33,7 @@ struct HighlightSection: View {
       VStack(alignment: .leading, spacing: 0) {
         ForEach(Array(posts.enumerated()), id: \.element.id) { index, post in
           Button {
-            onSelect(post)
+            onOpen(.post(post))
           } label: {
             HighlightRow(rank: highlight.isRanked ? index + 1 : nil, post: post, showsBoard: highlight.board == nil)
           }
@@ -58,18 +58,11 @@ struct HighlightSection: View {
   }
 
   /// A board's section opens the board itself; the others, the whole list they preview.
-  @ViewBuilder
   private var seeAll: some View {
-    if let board = highlight.board {
-      NavigationLink(value: board) {
-        Text("See All", bundle: .module)
-      }
-    } else {
-      NavigationLink {
-        HighlightPostListView(highlight: highlight)
-      } label: {
-        Text("See All", bundle: .module)
-      }
+    Button {
+      onOpen(highlight.board.map { .board($0) } ?? .highlight(highlight))
+    } label: {
+      Text("See All", bundle: .module)
     }
   }
 }
