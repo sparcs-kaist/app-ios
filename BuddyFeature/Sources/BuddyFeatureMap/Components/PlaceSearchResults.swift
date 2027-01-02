@@ -15,7 +15,8 @@ struct PlaceListCard: View {
   let onSelect: (CampusPlace) -> Void
 
   var body: some View {
-    VStack(spacing: 0) {
+    // Lazy, as a single letter can match most of campus.
+    LazyVStack(spacing: 0) {
       ForEach(places) { place in
         Button {
           onSelect(place)

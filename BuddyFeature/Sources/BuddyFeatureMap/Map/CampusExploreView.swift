@@ -22,7 +22,6 @@ struct CampusExploreView: View {
   /// The ID of a place asked for elsewhere in the app, cleared once it shows.
   @Binding var placeToShow: String?
 
-  @State private var searchText = ""
   /// Search is this screen's own: a bar that opens a field over the map. The system's
   /// minimised `searchable` looks the same but never reports being closed — its `isPresented`
   /// binding, its focus and the environment's `isSearching` all stay true — so the results could
@@ -92,7 +91,10 @@ struct CampusExploreView: View {
     // Search is an overlay on the whole screen, which stays as it is underneath.
     .overlay {
       if isSearching {
-        searchResults
+        CampusSearchView(viewModel: viewModel, isFocused: $isSearchFocused, onClose: closeSearch) { place in
+          show(place)
+        }
+        .transition(.opacity)
       }
     }
     // What lies on the map is light or dark with it. The tab bar adapts to it by itself, and keeps
@@ -352,7 +354,7 @@ struct CampusExploreView: View {
   // MARK: - Pieces
 
   /// What search and its bar share, so the field opens right where the bar was.
-  private static let searchBarHeight: CGFloat = 48
+  private static let searchBarHeight = CampusSearchView.barHeight
 
   private var searchBar: some View {
     GlassEffectContainer(spacing: 10) {
@@ -437,91 +439,7 @@ struct CampusExploreView: View {
 
   private func closeSearch() {
     isSearchFocused = false
-    withAnimation(.snappy) {
-      isSearching = false
-      searchText = ""
-    }
-  }
-
-  /// The open search: a field and a close button where the search bar was, results below.
-  private var searchResults: some View {
-    VStack(spacing: 0) {
-      GlassEffectContainer(spacing: 10) {
-        HStack(spacing: 10) {
-          HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-              .font(.body.weight(.medium))
-              .foregroundStyle(.secondary)
-
-            TextField(text: $searchText, prompt: Text("Search places or codes", bundle: .module)) {
-              Text("Search", bundle: .module)
-            }
-            .focused($isSearchFocused)
-            .submitLabel(.search)
-            .autocorrectionDisabled()
-
-            if !searchText.isEmpty {
-              Button {
-                searchText = ""
-              } label: {
-                Image(systemName: "xmark.circle.fill")
-                  .foregroundStyle(.secondary)
-              }
-              .buttonStyle(.plain)
-              .accessibilityLabel(Text("Clear", bundle: .module))
-            }
-          }
-          .padding(.horizontal, 14)
-          .frame(height: Self.searchBarHeight)
-          .glassEffect(.regular.interactive(), in: .capsule)
-
-          Button(action: closeSearch) {
-            Image(systemName: "xmark")
-              .font(.system(size: 17, weight: .medium))
-              .frame(width: Self.searchBarHeight, height: Self.searchBarHeight)
-              .contentShape(.circle)
-          }
-          .buttonStyle(.plain)
-          .glassEffect(.regular.interactive(), in: .circle)
-          .accessibilityLabel(Text("Close", bundle: .module))
-        }
-      }
-      .padding(.horizontal)
-      .padding(.top, 6)
-      .padding(.bottom, 8)
-
-      searchResultsList
-    }
-    // Edge to edge and behind the keyboard, so the keyboard slides over it instead of lifting it.
-    .background {
-      Rectangle()
-        .fill(.regularMaterial)
-        .ignoresSafeArea()
-    }
-    .onAppear { isSearchFocused = true }
-    .transition(.opacity)
-  }
-
-  private var searchResultsList: some View {
-    ScrollView {
-      Group {
-        if !searchText.isEmpty {
-          PlaceSearchResults(viewModel: viewModel, query: searchText) { place in
-            analyticsService?.logEvent(CampusMapViewEvent.searchResultOpened)
-            show(place)
-          }
-        } else if !viewModel.pinnedPlaces.isEmpty {
-          VStack(alignment: .leading, spacing: 12) {
-            MapSectionHeader(title: String(localized: "Pinned", bundle: .module))
-            PlaceListCard(places: viewModel.pinnedPlaces, viewModel: viewModel) { show($0) }
-          }
-        }
-      }
-      .padding(.horizontal)
-      .padding(.vertical, 12)
-      .contentWidth()
-    }
-    .scrollDismissesKeyboard(.immediately)
+    withAnimation(.snappy) { isSearching = false }
   }
 }
 
