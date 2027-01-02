@@ -969,14 +969,14 @@ private extension UIColor {
   }
 }
 
-private extension String {
+extension String {
   /// Without the characters the map has no glyphs for: one of them would keep every name near it
-  /// from being drawn. Latin letters and punctuation are bundled with the styles, and Hangul,
-  /// kana and Chinese characters come from the system font.
+  /// from being drawn. Latin letters, punctuation and Roman numerals ("메타융합관 Ⅱ") are bundled with
+  /// the styles, and Hangul, kana and Chinese characters come from the system font.
   var drawableOnMap: String {
     String(String.UnicodeScalarView(unicodeScalars.filter { scalar in
       switch scalar.value {
-      case ..<0x200, 0x2000..<0x2100, 0x3000..<0xA000, 0xAC00..<0xD7A4: true
+      case ..<0x200, 0x2000..<0x2100, 0x2160..<0x2170, 0x3000..<0xA000, 0xAC00..<0xD7A4: true
       default: false
       }
     }))
