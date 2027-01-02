@@ -534,6 +534,7 @@ private struct CampusPlaceSheet: View {
         .environment(\.backgroundMaterial, nil)
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
+        .contentWidth()
       }
       .scrollDisabled(selectedDetent != .large)
       .scrollEdgeEffectStyle(.soft, for: .top)

@@ -35,6 +35,7 @@ struct CampusDirectionsSheet: View {
       }
       .padding(.horizontal, 16)
       .padding(.bottom, 16)
+      .contentWidth()
     }
     .scrollBounceBehavior(.basedOnSize)
     .safeAreaBar(edge: .top, spacing: 0) {
