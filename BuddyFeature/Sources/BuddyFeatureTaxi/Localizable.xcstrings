@@ -2119,6 +2119,38 @@
           }
         }
       }
+    },
+    "Luggage Not Saved" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luggage Not Saved"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캐리어가 저장되지 않음"
+          }
+        }
+      }
+    },
+    "Your group was created, but your luggage couldn't be saved. You can set it again in the group's ride info." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your group was created, but your luggage couldn't be saved. You can set it again in the group's ride info."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "방은 만들어졌지만 캐리어 여부를 저장하지 못했습니다. 방의 탑승 정보에서 다시 설정할 수 있습니다."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

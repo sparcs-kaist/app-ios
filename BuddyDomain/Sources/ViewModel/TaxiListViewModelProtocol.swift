@@ -31,5 +31,7 @@ public protocol TaxiListViewModelProtocol: Observable {
   func fetchData() async
   /// Loads the rides again because you asked, and says so if that fails.
   func refresh() async
-  func createRoom(title: String) async throws
+  /// Creates a group, throwing only if it wasn't created, so that trying again can't make a second
+  /// one. Returns whether everything about it was saved: false if your luggage wasn't.
+  func createRoom(title: String) async throws -> Bool
 }

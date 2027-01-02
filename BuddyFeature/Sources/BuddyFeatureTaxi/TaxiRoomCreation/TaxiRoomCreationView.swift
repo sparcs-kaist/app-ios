@@ -23,6 +23,10 @@ struct TaxiRoomCreationView: View {
   @State private var showAlert: Bool = false
   @State private var alertMessage: String = ""
   @State private var alertTitle: String = ""
+  /// Whether the group is being created, when it can't be created again or closed.
+  @State private var isCreating: Bool = false
+  /// The group was created but something about it wasn't saved, so the alert saying so closes this.
+  @State private var closesAfterAlert: Bool = false
 
   init(viewModel: TaxiListViewModelProtocol = TaxiListViewModel()) {
     _viewModel = State(wrappedValue: viewModel)
@@ -72,27 +76,23 @@ struct TaxiRoomCreationView: View {
           Button(String(localized: "Cancel", bundle: .module), systemImage: "xmark", role: .close) {
             dismiss()
           }
+          .disabled(isCreating)
         }
 
         ToolbarItem(placement: .confirmationAction) {
-          Button(String(localized: "Done", bundle: .module), systemImage: "arrow.up", role: .confirm) {
-            Task {
-              do {
-                try await viewModel.createRoom(title: title)
-                await viewModel.fetchData()
-                dismiss()
-              } catch {
-                logger.error("Failed to create room: \(error.localizedDescription, privacy: .public)")
-                self.alertTitle = String(localized: "Error", bundle: .module)
-                self.alertMessage = error.localizedDescription
-                self.showAlert = true
-              }
+          Button(role: .confirm, action: create) {
+            if isCreating {
+              ProgressView()
+                .tint(.white)
+            } else {
+              Label(String(localized: "Done", bundle: .module), systemImage: "arrow.up")
             }
           }
-          .disabled(!isValid)
+          .disabled(!isValid || isCreating)
         }
       }
     }
+    .interactiveDismissDisabled(isCreating)
     .onAppear {
       if let randomTitle = Constants.taxiDefaultRoomNames.randomElement() {
         title = randomTitle
@@ -111,13 +111,39 @@ struct TaxiRoomCreationView: View {
       }
     }
     .alert(alertTitle, isPresented: $showAlert, actions: {
-      Button(String(localized: "Okay", bundle: .module), role: .close) { }
+      Button(String(localized: "Okay", bundle: .module), role: .close) {
+        if closesAfterAlert { dismiss() }
+      }
     }, message: {
       Text(alertMessage)
     })
     .analyticsScreen(name: "Taxi Room Creation", class: String(describing: Self.self))
   }
   
+  private func create() {
+    guard !isCreating else { return }
+    isCreating = true
+    Task {
+      defer { isCreating = false }
+      do {
+        let isComplete = try await viewModel.createRoom(title: title)
+        await viewModel.fetchData()
+        if isComplete {
+          dismiss()
+        } else {
+          closesAfterAlert = true
+          showAlert(
+            title: String(localized: "Luggage Not Saved", bundle: .module),
+            message: String(localized: "Your group was created, but your luggage couldn't be saved. You can set it again in the group's ride info.", bundle: .module)
+          )
+        }
+      } catch {
+        logger.error("Failed to create room: \(error.localizedDescription, privacy: .public)")
+        showAlert(title: String(localized: "Error", bundle: .module), message: error.localizedDescription)
+      }
+    }
+  }
+
   private func isTitleValid(_ title: String) -> Bool {
     guard let regex = Constants.taxiRoomNameRegex else { return false }
     return title.wholeMatch(of: regex) != nil

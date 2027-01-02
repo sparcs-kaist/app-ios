@@ -89,11 +89,11 @@ public class TaxiListViewModel: TaxiListViewModelProtocol, ContentLoading {
     }
   }
 
-  public func createRoom(title: String) async throws {
-    guard let taxiRoomRepository else { return }
+  public func createRoom(title: String) async throws -> Bool {
+    guard let taxiRoomRepository else { throw NetworkError.notFound }
 
     // Safely capture values before any suspension
-    guard let source = source, let destination = destination else { return }
+    guard let source = source, let destination = destination else { throw NetworkError.notFound }
     let departureTime = roomDepartureTime
     let capacity = roomCapacity
 
@@ -107,6 +107,14 @@ public class TaxiListViewModel: TaxiListViewModelProtocol, ContentLoading {
 
     let room = try await taxiRoomRepository.createRoom(with: requestModel)
 
-    _ = try await taxiRoomRepository.updateCarrier(id: room.id, hasCarrier: hasCarrier)
+    // A new group starts without luggage.
+    guard hasCarrier else { return true }
+    do {
+      _ = try await taxiRoomRepository.updateCarrier(id: room.id, hasCarrier: true)
+      return true
+    } catch {
+      logger.error("Failed to save luggage for a new room: \(error.localizedDescription, privacy: .public)")
+      return false
+    }
   }
 }

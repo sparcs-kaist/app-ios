@@ -52,5 +52,5 @@ public class PreviewTaxiListViewModel: TaxiListViewModelProtocol {
   
   public func fetchData() async { }
   public func refresh() async { }
-  public func createRoom(title: String) async throws { }
+  public func createRoom(title: String) async throws -> Bool { true }
 }
