@@ -117,16 +117,22 @@ struct LectureDetailView: View {
     }
     .lectureScreenTitle(lecture.name)
     .toolbar {
-      // In lecture search's inspector, its navigation bar has these.
+      // At the bottom, within reach and with room for Add's label, leaving the top to the title and
+      // the Timetable button. In lecture search's inspector, its navigation bar has these.
       if let onToggleWishlist, !isInInspector {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .bottomBar) {
           WishlistToolbarButton(isWishlisted: isWishlisted, action: onToggleWishlist)
         }
+        .horizontalOnly()
       }
       if onAdd != nil, !isInInspector {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+          .horizontalOnly()
+        // Kept horizontal where bars are vertical, which would show only its symbol.
+        ToolbarItem(placement: .bottomBar) {
           addButton
         }
+        .horizontalOnly()
       }
     }
     .alert(String(localized: "Cannot Add Lecture", bundle: .module), isPresented: $showCannotAddLectureAlert, actions: {
@@ -167,12 +173,14 @@ struct LectureDetailView: View {
   @ViewBuilder
   private var addButton: some View {
     if isAdded {
-      Button(String(localized: "Added", bundle: .module), systemImage: "checkmark") { }
-        .disabled(true)
+      Button { } label: {
+        addLabel(Text("Added", bundle: .module), systemImage: "checkmark")
+      }
+      .disabled(true)
     } else {
       // Still tappable when it conflicts: it offers to replace what it overlaps, or says why it
       // cannot be added where replacing isn't offered.
-      Button(String(localized: "Add", bundle: .module), systemImage: "plus", role: isOverlapping ? .close : .confirm) {
+      Button(role: isOverlapping ? .close : .confirm) {
         if isOverlapping {
           if onReplace != nil {
             showReplaceAlert = true
@@ -187,9 +195,36 @@ struct LectureDetailView: View {
           }
           onAdd?()
         }
+      } label: {
+        addLabel(addTitle, systemImage: "plus")
       }
       // Not for an overlapping lecture, whose first tap asks to replace what it overlaps.
     }
+  }
+
+  private static let addLabelMaxWidth: CGFloat = 200
+
+  /// Names the timetable it adds to, as lecture search's title does.
+  private var addTitle: Text {
+    timetableName.isEmpty
+      ? Text("Add to Timetable", bundle: .module)
+      : Text("Add to \"\(timetableName)\"", bundle: .module)
+  }
+
+  /// A plain stack, since toolbars reduce a `Label` to its icon.
+  private func addLabel(_ title: Text, systemImage: String) -> some View {
+    HStack(spacing: 6) {
+      Image(systemName: systemImage)
+        .accessibilityHidden(true)
+      // A long name is cut in the middle, keeping what the button does in view.
+      title
+        .lineLimit(1)
+        .truncationMode(.middle)
+    }
+    // A bar gives its items all the width they ask for, so without a limit a long name runs over
+    // the heart and off the screen. This leaves room for both on the narrowest iPhones.
+    .frame(maxWidth: Self.addLabelMaxWidth)
+    .padding(.horizontal, 4)
   }
 
   /// Attaches the review sheet, then presents it on the next update. A sheet presented in the
