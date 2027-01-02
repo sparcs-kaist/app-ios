@@ -12,7 +12,9 @@ import Foundation
 /// error is an alert over it (`failureAlert`).
 @MainActor
 public protocol ContentLoading: AnyObject {
-  var state: LoadState { get set }
+  associatedtype State: FailableState
+
+  var state: State { get set }
   var alertState: AlertState? { get set }
   var isAlertPresented: Bool { get set }
   /// Whether there is anything on screen that a failure must not take away.
@@ -20,22 +22,30 @@ public protocol ContentLoading: AnyObject {
 }
 
 public extension ContentLoading {
-  /// Runs `operation`, which sets `state` to `.loaded` once what it fetched is there, going back to
+  /// Runs `operation`, which sets `state` to loaded once what it fetched is there, going back to
   /// `.loading` first if the last attempt failed.
   /// - Parameters:
   ///   - failureTitle: The title of the alert when there is already something on screen.
+  ///   - alerts: Whether to say so when there is already something on screen. Not for a reload
+  ///     nobody asked for, such as one on coming back to the screen.
   ///   - retry: What the alert's Try Again does.
   func load(
     failureTitle: String,
+    alerts: Bool = true,
     retry: @escaping @MainActor () async -> Void,
     _ operation: () async throws -> Void
   ) async {
-    if case .error = state { state = .loading }
+    if state.isError { state = .loading }
 
+    let start = ContinuousClock.now
     do {
       try await operation()
     } catch {
       if hasContent {
+        guard alerts else { return }
+        // Without a connection this fails at once, while the finger is still pulling to refresh.
+        // An alert then cuts the pull short and leaves the list hanging below the top.
+        try? await Task.sleep(until: start + .seconds(1), clock: .continuous)
         alertState = AlertState(title: failureTitle, message: error.localizedDescription, retry: retry)
         isAlertPresented = true
       } else {
