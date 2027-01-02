@@ -17,6 +17,8 @@ final class MainViewModel {
   /// A Taxi room whose chat to open, such as from a chat notification.
   var openedChatRoom: TaxiRoom? = nil
   var deepLinkedPost: AraPost? = nil
+  /// The comment to show on the Ara post being opened, such as from a comment notification.
+  var araCommentTarget: CommentTarget<Int>? = nil
   var alertState: AlertState? = nil
   var isAlertPresented: Bool = false
 
@@ -61,12 +63,16 @@ final class MainViewModel {
     }
   }
 
-    func resolvePost(id: Int) async {
+    func resolvePost(id: Int, commentID: Int? = nil) async {
     guard let araBoardUseCase else { return }
+
+    // Before the post arrives, as it may be open already and refreshing by itself.
+    araCommentTarget = CommentTarget(postID: id, commentID: commentID)
 
     do {
       deepLinkedPost = try await araBoardUseCase.fetchPost(origin: nil, postID: id)
     } catch {
+      araCommentTarget = nil
       alertState = .init(
         title: String(localized: "Post Not Found"),
         message: String(localized: "The post you are looking for could not be found.")

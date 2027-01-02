@@ -24,10 +24,10 @@ public struct InboxNotification: Identifiable, Equatable, Sendable {
     case other
   }
 
-  /// What a notification opens.
+  /// What a notification opens: the post, and the comment or reply on it, if the server says which.
   public enum Destination: Equatable, Sendable {
-    case feedPost(id: String)
-    case araPost(id: Int)
+    case feedPost(id: String, commentID: String? = nil)
+    case araPost(id: Int, commentID: Int? = nil)
   }
 
   public let id: String
@@ -70,10 +70,10 @@ public extension InboxNotification.Destination {
     switch category {
     case NotificationCategory.feedComment.rawValue, NotificationCategory.feedReply.rawValue:
       guard let postID = data["post_id"], !postID.isEmpty else { return nil }
-      self = .feedPost(id: postID)
+      self = .feedPost(id: postID, commentID: data["comment_id"].flatMap { $0.isEmpty ? nil : $0 })
     case NotificationCategory.araComment.rawValue, NotificationCategory.araReply.rawValue:
       guard let articleID = data["article_id"].flatMap(Int.init) else { return nil }
-      self = .araPost(id: articleID)
+      self = .araPost(id: articleID, commentID: data["comment_id"].flatMap(Int.init))
     default:
       return nil
     }

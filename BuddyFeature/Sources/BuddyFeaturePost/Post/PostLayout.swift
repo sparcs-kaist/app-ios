@@ -149,6 +149,8 @@ struct PostComments: View {
   let viewModel: any PostViewModelProtocol
   @Binding var comments: [AraPostComment]
   var showsTopDivider = true
+  /// The comment a notification opened, tinted for a moment.
+  var highlightedCommentID: Int? = nil
   let onReply: (AraPostComment) -> Void
   let onEdit: (AraPostComment) -> Void
   let onCommentDeleted: () -> Void
@@ -174,7 +176,8 @@ struct PostComments: View {
       onSetAuthorBlocked: { author, blocked in
         await viewModel.setAuthorBlocked(author, blocked: blocked)
       },
-      showsTopDivider: showsTopDivider
+      showsTopDivider: showsTopDivider,
+      highlightedCommentID: highlightedCommentID
     )
     .padding(.top, 4)
     .animation(.spring, value: comments.map(\.id))

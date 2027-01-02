@@ -16,6 +16,8 @@ import FirebaseAnalytics
 public struct FeedView: View {
   @State private var viewModel: FeedViewModelProtocol = FeedViewModel()
   @Binding private var path: NavigationPath
+  /// The comment to show on the post being opened, such as from a comment notification.
+  @Binding private var commentTarget: CommentTarget<String>?
   @Namespace private var namespace
 
   @State private var showSettingsSheet: Bool = false
@@ -28,19 +30,25 @@ public struct FeedView: View {
   @State private var imageAspects = FeedImageAspects()
   @State private var columnWidth: CGFloat = 0
 
-  public init(_ viewModel: FeedViewModelProtocol = FeedViewModel(), path: Binding<NavigationPath>) {
+  public init(
+    _ viewModel: FeedViewModelProtocol = FeedViewModel(),
+    path: Binding<NavigationPath>,
+    commentTarget: Binding<CommentTarget<String>?> = .constant(nil)
+  ) {
     self._viewModel = State(initialValue: viewModel)
     self._path = path
+    self._commentTarget = commentTarget
   }
 
   /// Opens what a notification in the list is about: a Feed post here, an Ara post on the Boards tab.
   private func open(_ destination: InboxNotification.Destination) {
     switch destination {
-    case .feedPost(let id):
+    case .feedPost(let id, let commentID):
+      commentTarget = CommentTarget(postID: id, commentID: commentID)
       path.append(id)
       refreshPost(id: id)
-    case .araPost(let id):
-      PendingDeepLink.post(.araPost(id: id))
+    case .araPost(let id, let commentID):
+      PendingDeepLink.post(.araPost(id: id, commentID: commentID))
     }
   }
 
@@ -62,6 +70,10 @@ public struct FeedView: View {
       }
       .onChange(of: viewModel.posts.map(\.id), initial: true) {
         imageAspects.prefetch(viewModel.posts)
+      }
+      // A comment that never turned up isn't scrolled to when the post is next opened.
+      .onChange(of: path.isEmpty) { _, isEmpty in
+        if isEmpty { commentTarget = nil }
       }
       .task {
         guard viewModel.state == .loading else { return }
@@ -116,7 +128,7 @@ public struct FeedView: View {
       .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
         showNotificationsSheet = false
         showSettingsSheet = false
-        if case .feedPost(let id) = notification.object as? DeepLink {
+        if case .feedPost(let id, _) = notification.object as? DeepLink {
           refreshPost(id: id)
         }
       }
@@ -156,7 +168,7 @@ public struct FeedView: View {
   @ViewBuilder
   private func postDestination(postID: String) -> some View {
     if let post = postBinding(id: postID) {
-      FeedPostView(post: post, onDelete: {
+      FeedPostView(post: post, commentTarget: $commentTarget, onDelete: {
         deletedPostID = postID
         await viewModel.deletePost(postID: postID)
       })

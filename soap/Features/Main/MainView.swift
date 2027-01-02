@@ -25,6 +25,8 @@ struct MainView: View {
   @State private var selectedTab: TabSelection = .feed
 
   @State private var feedPath = NavigationPath()
+  /// The comment to show on the Feed post being opened, such as from a comment notification.
+  @State private var feedCommentTarget: CommentTarget<String>?
   @State private var boardListPath = NavigationPath()
   @State private var taxiPath = NavigationPath()
   @State private var searchPath = NavigationPath()
@@ -45,13 +47,17 @@ struct MainView: View {
     TabView(selection: $selectedTab) {
       Tab("Feed", systemImage: "text.rectangle.page", value: .feed) {
         NavigationStack(path: $feedPath) {
-          FeedView(feedViewModel, path: $feedPath)
+          FeedView(feedViewModel, path: $feedPath, commentTarget: $feedCommentTarget)
         }
       }
 
       Tab("Boards", systemImage: "tray.full", value: .board) {
         NavigationStack(path: $boardListPath) {
-          BoardListView(boardListViewModel, deepLinkedPost: $viewModel.deepLinkedPost)
+          BoardListView(
+            boardListViewModel,
+            deepLinkedPost: $viewModel.deepLinkedPost,
+            commentTarget: $viewModel.araCommentTarget
+          )
         }
       }
 
@@ -131,14 +137,15 @@ struct MainView: View {
       Task {
         await viewModel.resolveTaxiChat(roomID: roomID)
       }
-    case .araPost(let id):
+    case .araPost(let id, let commentID):
       selectedTab = .board
       Task {
-        await viewModel.resolvePost(id: id)
+        await viewModel.resolvePost(id: id, commentID: commentID)
       }
-    case .feedPost(let id):
+    case .feedPost(let id, let commentID):
       // Opened as if chosen from the Feed, such as from a comment notification.
       selectedTab = .feed
+      feedCommentTarget = CommentTarget(postID: id, commentID: commentID)
       feedPath = NavigationPath()
       feedPath.append(id)
     case .timetable:

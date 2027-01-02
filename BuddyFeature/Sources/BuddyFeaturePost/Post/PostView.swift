@@ -49,9 +49,19 @@ public struct PostView: View {
 
   @State private var showsToolsTip = false
 
+  /// The comment to show once it loads, cleared when it has been.
+  @Binding private var commentTarget: CommentTarget<Int>?
+  @State private var spotlight = CommentSpotlight<Int>()
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
   let onPostDeleted: ((Int) -> Void)?
 
-  public init(post: AraPost, onPostDeleted: ((Int) -> Void)? = nil) {
+  public init(
+    post: AraPost,
+    commentTarget: Binding<CommentTarget<Int>?> = .constant(nil),
+    onPostDeleted: ((Int) -> Void)? = nil
+  ) {
+    _commentTarget = commentTarget
     _viewModel = State(initialValue: PostViewModel(post: post))
     self.onPostDeleted = onPostDeleted
   }
@@ -78,6 +88,7 @@ public struct PostView: View {
       .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
       .onChange(of: replyScrollTargetID) { _, id in
         guard let id else { return }
+        spotlight.release()
         // Wait a turn so the bottom spacer is laid out before scrolling.
         Task { @MainActor in
           withAnimation(.spring) {
@@ -168,10 +179,14 @@ public struct PostView: View {
       }
       .task {
         await viewModel.fetchPost()
+        showTargetComment(proxy: proxy)
       }
       .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
-        guard case .araPost(viewModel.post.id) = notification.object as? DeepLink else { return }
-        Task { await viewModel.fetchPost() }
+        guard case .araPost(viewModel.post.id, _) = notification.object as? DeepLink else { return }
+        Task {
+          await viewModel.fetchPost()
+          showTargetComment(proxy: proxy)
+        }
       }
       .task(id: viewModel.post.id) {
         await PostToolsTip.postOpened.donate()
@@ -218,6 +233,22 @@ public struct PostView: View {
 
   private func column(@ViewBuilder content: () -> some View) -> some View {
     PostColumn(summaryPhase: viewModel.summaryPhase, translationState: viewModel.translationState, content: content)
+      .holdsPosition(for: spotlight)
+  }
+
+  /// Scrolls to the comment the post was opened for and highlights it, if it's here.
+  private func showTargetComment(proxy: ScrollViewProxy) {
+    guard let target = commentTarget, target.postID == viewModel.post.id,
+          viewModel.comments.contains(where: { comment in
+            comment.id == target.commentID || comment.comments.contains { $0.id == target.commentID }
+          })
+    else { return }
+    commentTarget = nil
+    spotlight.show(target.commentID, reduceMotion: reduceMotion) { animation in
+      withAnimation(animation) {
+        proxy.scrollTo(target.commentID, anchor: .center)
+      }
+    }
   }
 
   private func postSection(proxy: ScrollViewProxy) -> some View {
@@ -243,6 +274,7 @@ public struct PostView: View {
       viewModel: viewModel,
       comments: $viewModel.comments,
       showsTopDivider: !usesPanes,
+      highlightedCommentID: spotlight.highlightedID,
       onReply: { selectedComment in
         // A reply replaces an edit in progress rather than sending as one.
         if commentOnEdit != nil {

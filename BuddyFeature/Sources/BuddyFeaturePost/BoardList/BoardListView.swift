@@ -15,13 +15,20 @@ import FirebaseAnalytics
 public struct BoardListView: View {
   @State private var viewModel: BoardListViewModelProtocol = BoardListViewModel()
   @Binding var deepLinkedPost: AraPost?
+  /// The comment to show on `deepLinkedPost`, such as from a comment notification.
+  @Binding private var commentTarget: CommentTarget<Int>?
   @State private var selectedHighlightPost: AraPost?
   /// The sections as saved in Settings, watched so the list follows a change made there.
   @AppStorage(BoardListSectionStore.key) private var savedSections: Data?
 
-  public init(_ viewModel: BoardListViewModelProtocol = BoardListViewModel(), deepLinkedPost: Binding<AraPost?> = .constant(nil)) {
+  public init(
+    _ viewModel: BoardListViewModelProtocol = BoardListViewModel(),
+    deepLinkedPost: Binding<AraPost?> = .constant(nil),
+    commentTarget: Binding<CommentTarget<Int>?> = .constant(nil)
+  ) {
     _viewModel = State(initialValue: viewModel)
     _deepLinkedPost = deepLinkedPost
+    _commentTarget = commentTarget
   }
 
   public var body: some View {
@@ -63,9 +70,13 @@ public struct BoardListView: View {
         .toolbar(.hidden, for: .tabBar)
     }
     .navigationDestination(item: $deepLinkedPost) { post in
-      PostView(post: post)
+      PostView(post: post, commentTarget: $commentTarget)
         .id(post.id)
         .toolbar(.hidden, for: .tabBar)
+    }
+    // A comment that never turned up isn't scrolled to when the post is next opened.
+    .onChange(of: deepLinkedPost == nil) { _, isClosed in
+      if isClosed { commentTarget = nil }
     }
     .analyticsScreen(name: "Board List", class: String(describing: Self.self))
     .task {

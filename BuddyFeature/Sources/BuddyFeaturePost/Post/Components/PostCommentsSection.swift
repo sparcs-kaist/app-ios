@@ -8,6 +8,7 @@
 import Foundation
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 
 struct PostCommentsSection: View {
   @Binding var comments: [AraPostComment]
@@ -22,6 +23,8 @@ struct PostCommentsSection: View {
   let onSetAuthorBlocked: (AraPostAuthor, Bool) async -> Void
   /// Separates an empty section from the post above it; off when the comments have a pane of their own.
   var showsTopDivider = true
+  /// The comment a notification opened, tinted for a moment.
+  var highlightedCommentID: Int? = nil
 
   var body: some View {
     VStack(spacing: 16) {
@@ -38,11 +41,11 @@ struct PostCommentsSection: View {
       } else {
         ForEach($comments) { $comment in
           VStack(spacing: 12) {
-            commentCell(comment: $comment, isThreaded: false)
+            commentCell(comment: $comment, isThreaded: false, spacingBelow: comment.comments.isEmpty ? 16 : 12)
               .id(comment.id)
 
             ForEach($comment.comments) { $thread in
-              commentCell(comment: $thread, isThreaded: true)
+              commentCell(comment: $thread, isThreaded: true, spacingBelow: thread.id == comment.comments.last?.id ? 16 : 12)
                 .id(thread.id)
             }
           }
@@ -51,7 +54,8 @@ struct PostCommentsSection: View {
     }
   }
 
-  private func commentCell(comment: Binding<AraPostComment>, isThreaded: Bool) -> some View {
+  /// `spacingBelow` is the gap to the next comment's divider, which ends this one's row.
+  private func commentCell(comment: Binding<AraPostComment>, isThreaded: Bool, spacingBelow: CGFloat) -> some View {
     PostCommentCell(
       comment: comment,
       isThreaded: isThreaded,
@@ -80,6 +84,11 @@ struct PostCommentsSection: View {
       onSetAuthorBlocked: comment.wrappedValue.isMine == true || comment.wrappedValue.author.blockableUserID == nil
         ? nil
         : { blocked in await onSetAuthorBlocked(comment.wrappedValue.author, blocked) }
+    )
+    // Each comment starts with its divider. `PostColumn` pads the sides by 16.
+    .commentHighlight(
+      comment.wrappedValue.id == highlightedCommentID,
+      outsets: EdgeInsets(top: 0, leading: 16, bottom: spacingBelow, trailing: 16)
     )
   }
 }

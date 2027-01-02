@@ -364,10 +364,10 @@ enum InboxPush {
       }
     }
     switch InboxNotification.Destination(category: data["category"], data: data) {
-    case .feedPost(let id):
-      PendingDeepLink.post(.feedPost(id: id))
-    case .araPost(let id):
-      PendingDeepLink.post(.araPost(id: id))
+    case .feedPost(let id, let commentID):
+      PendingDeepLink.post(.feedPost(id: id, commentID: commentID))
+    case .araPost(let id, let commentID):
+      PendingDeepLink.post(.araPost(id: id, commentID: commentID))
     case nil:
       break
     }

@@ -39,13 +39,20 @@ struct FeedPostView: View {
 
   @State private var viewModel: FeedPostViewModelProtocol
 
+  /// The comment to show once it loads, cleared when it has been.
+  @Binding private var commentTarget: CommentTarget<String>?
+  @State private var spotlight = CommentSpotlight<String>()
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
   init(
     post: Binding<FeedPost>,
     viewModel: FeedPostViewModelProtocol = FeedPostViewModel(),
+    commentTarget: Binding<CommentTarget<String>?> = .constant(nil),
     onDelete: (() async throws -> Void)?
   ) {
     self._post = post
     self._viewModel = State(initialValue: viewModel)
+    self._commentTarget = commentTarget
     self.onDelete = onDelete
   }
 
@@ -72,6 +79,7 @@ struct FeedPostView: View {
       .modifier(FeedPostNavigationBar(isPinned: usesPanes))
       .onChange(of: replyScrollTargetID) { _, id in
         guard let id else { return }
+        spotlight.release()
         // Wait a turn so the bottom spacer is laid out before scrolling.
         Task { @MainActor in
           withAnimation(.spring) {
@@ -81,11 +89,15 @@ struct FeedPostView: View {
       }
       .task(id: post.id) {
         await viewModel.fetchComments(postID: post.id, initial: true)
+        showTargetComment(proxy: proxy)
         await viewModel.fetchFeedUser()
       }
       .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
-        guard case .feedPost(post.id) = notification.object as? DeepLink else { return }
-        Task { await viewModel.fetchComments(postID: post.id, initial: true) }
+        guard case .feedPost(post.id, _) = notification.object as? DeepLink else { return }
+        Task {
+          await viewModel.fetchComments(postID: post.id, initial: true)
+          showTargetComment(proxy: proxy)
+        }
       }
       .refreshable {
         await viewModel.fetchComments(postID: post.id, initial: false)
@@ -141,6 +153,22 @@ struct FeedPostView: View {
         .padding(.bottom)
         .contentWidth()
     }
+    .holdsPosition(for: spotlight)
+  }
+
+  /// Scrolls to the comment the post was opened for and highlights it, if it's here.
+  private func showTargetComment(proxy: ScrollViewProxy) {
+    guard let target = commentTarget, target.postID == post.id,
+          viewModel.comments.contains(where: { comment in
+            comment.id == target.commentID || comment.replies.contains { $0.id == target.commentID }
+          })
+    else { return }
+    commentTarget = nil
+    spotlight.show(target.commentID, reduceMotion: reduceMotion) { animation in
+      withAnimation(animation) {
+        proxy.scrollTo(target.commentID, anchor: .center)
+      }
+    }
   }
 
   private var postSection: some View {
@@ -157,6 +185,7 @@ struct FeedPostView: View {
       comments: $viewModel.comments,
       commentCount: post.commentCount,
       showsLeadingDivider: !usesPanes,
+      highlightedCommentID: spotlight.highlightedID,
       onReply: { comment in
         viewModel.targetComment = comment
         isWritingCommentFocusState = true
