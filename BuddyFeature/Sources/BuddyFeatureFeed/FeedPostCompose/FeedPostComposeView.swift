@@ -49,6 +49,16 @@ struct FeedPostComposeView: View {
             FeedPostPhotoItemStrip(images: $viewModel.selectedImages)
               .disabled(viewModel.isUploading)
           }
+
+          if viewModel.isLoadingImages {
+            HStack(spacing: 8) {
+              ProgressView()
+              Text("Adding photos…", bundle: .module)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal)
+          }
         }
         .padding(.vertical)
         .contentWidth()
@@ -86,7 +96,7 @@ struct FeedPostComposeView: View {
           )
           .disabled(viewModel.text.isEmpty)
           .disabled(viewModel.text.count > 280)
-          .disabled(viewModel.isUploading)
+          .disabled(viewModel.isUploading || viewModel.isLoadingImages)
         }
       }
       // A single bar that follows the keyboard, rather than separate

@@ -1495,6 +1495,22 @@
           }
         }
       }
+    },
+    "Some photos couldn't be loaded. Try adding them again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some photos couldn't be loaded. Try adding them again."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일부 사진을 불러올 수 없습니다. 다시 추가해 주세요."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

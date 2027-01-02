@@ -25,6 +25,8 @@ protocol FeedPostComposeViewModelProtocol: Observable {
   var alertState: AlertState? { get }
   var isAlertPresented: Bool { get set }
   var isUploading: Bool { get }
+  /// Whether photos that were picked are still being loaded, and would be missing from a post.
+  var isLoadingImages: Bool { get }
 
   func fetchFeedUser() async
   func writePost() async throws
@@ -56,9 +58,8 @@ class FeedPostComposeViewModel: FeedPostComposeViewModelProtocol {
   var selectedComposeType: ComposeType = .anonymously
   var selectedItems: [PhotosPickerItem] = [] {
     didSet {
-      Task {
-        await self.loadImagesAndReconcile()
-      }
+      guard selectedItems != oldValue, !isRemovingFailedItems else { return }
+      loadImages()
     }
   }
   var selectedImages: [FeedPostPhotoItem] = []
@@ -66,6 +67,15 @@ class FeedPostComposeViewModel: FeedPostComposeViewModelProtocol {
   var alertState: AlertState? = nil
   var isAlertPresented: Bool = false
   var isUploading: Bool = false
+  private(set) var isLoadingImages: Bool = false
+
+  @ObservationIgnored private var imageLoading: Task<Void, Never>?
+  @ObservationIgnored private var isRemovingFailedItems = false
+  @ObservationIgnored private let loadImage: @MainActor @Sendable (PhotosPickerItem) async -> UIImage?
+
+  init(loadImage: @escaping @MainActor @Sendable (PhotosPickerItem) async -> UIImage? = FeedPostComposeViewModel.loadUIImage) {
+    self.loadImage = loadImage
+  }
 
   // MARK: - Dependencies
   @ObservationIgnored @Injected(\.userUseCase) private var userUseCase: UserUseCaseProtocol?
@@ -120,6 +130,7 @@ class FeedPostComposeViewModel: FeedPostComposeViewModelProtocol {
   }
 
   func submitPost() async -> Bool {
+    guard !isUploading, !isLoadingImages else { return false }
     isUploading = true
     defer { isUploading = false }
 
@@ -143,15 +154,22 @@ class FeedPostComposeViewModel: FeedPostComposeViewModelProtocol {
     }
   }
 
-  private func loadImagesAndReconcile() async {
+  private func loadImages() {
+    // A newer selection replaces one still loading, which would otherwise finish last and win.
+    imageLoading?.cancel()
+    isLoadingImages = true
+    imageLoading = Task { await loadImagesAndReconcile(selectedItems) }
+  }
+
+  private func loadImagesAndReconcile(_ selectedItems: [PhotosPickerItem]) async {
     var loaded: [FeedPostPhotoItem] = []
-    loaded.reserveCapacity(selectedItems.count)
+    var failedItems: [PhotosPickerItem] = []
 
     await withTaskGroup(of: (index: Int, item: FeedPostPhotoItem?)?.self) { group in
       for (idx, pickerItem) in selectedItems.enumerated() {
         group.addTask {
           guard let id = pickerItem.itemIdentifier else {
-            if let img = await self.loadUIImage(from: pickerItem) {
+            if let img = await self.loadImage(pickerItem) {
               return (
                 idx,
                 FeedPostPhotoItem(id: UUID().uuidString, image: img, spoiler: false, description: "")
@@ -160,7 +178,7 @@ class FeedPostComposeViewModel: FeedPostComposeViewModelProtocol {
             return (idx, nil)
           }
 
-          if let img = await self.loadUIImage(from: pickerItem) {
+          if let img = await self.loadImage(pickerItem) {
             return (idx, FeedPostPhotoItem(id: id, image: img, spoiler: false, description: ""))
           }
           return (idx, nil)
@@ -174,9 +192,23 @@ class FeedPostComposeViewModel: FeedPostComposeViewModelProtocol {
         }
       }
       loaded = temp.compactMap { $0 }
+      failedItems = zip(selectedItems, temp).filter { $0.1 == nil }.map(\.0)
     }
 
+    guard !Task.isCancelled else { return }
     self.selectedImages = reconcile(new: loaded, current: self.selectedImages)
+    isLoadingImages = false
+
+    guard !failedItems.isEmpty else { return }
+    // No longer ticked in the picker, so that they can be picked again.
+    isRemovingFailedItems = true
+    self.selectedItems.removeAll { failedItems.contains($0) }
+    isRemovingFailedItems = false
+    alertState = .init(
+      title: String(localized: "Unable to Add Photos", bundle: .module),
+      message: String(localized: "Some photos couldn't be loaded. Try adding them again.", bundle: .module)
+    )
+    isAlertPresented = true
   }
 
   private func reconcile(new: [FeedPostPhotoItem], current: [FeedPostPhotoItem]) -> [FeedPostPhotoItem] {
@@ -195,7 +227,7 @@ class FeedPostComposeViewModel: FeedPostComposeViewModelProtocol {
     }
   }
 
-  private func loadUIImage(from item: PhotosPickerItem) async -> UIImage? {
+  private static func loadUIImage(from item: PhotosPickerItem) async -> UIImage? {
     if let data = try? await item.loadTransferable(type: Data.self),
        let uiImage = UIImage(data: data) {
       return uiImage
