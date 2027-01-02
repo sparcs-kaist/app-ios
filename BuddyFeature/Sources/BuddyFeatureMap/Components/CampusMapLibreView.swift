@@ -183,7 +183,9 @@ struct CampusMapLibreView: UIViewRepresentable {
 
       // A style that is still loading gets everything in `didFinishLoading`.
       if let style = map.style, style.source(withIdentifier: ID.places) != nil {
-        if previous.places != content.places || previous.lectures != content.lectures { showPlaces(in: style) }
+        if !previous.places.elementsEqual(content.places, by: Self.looksSame) || previous.lectures != content.lectures {
+          showPlaces(in: style)
+        }
         if previous.selectedPlaceID != content.selectedPlaceID || previous.showsAllPlaces != content.showsAllPlaces {
           showSelection(in: style)
         }
@@ -216,8 +218,15 @@ struct CampusMapLibreView: UIViewRepresentable {
       let isFirst = camera == nil || isResized
       framedSize = map.bounds.size
       // Noted first, as moving can lay the map out again.
-      camera = content.camera
-      move(map, to: content.camera.target, animated: !isFirst)
+      let next = content.camera
+      camera = next
+      guard !isFirst else { return move(map, to: next.target, animated: false) }
+      // After what comes with it: a place's sheet takes longer to build than a frame, and the map would
+      // leap over the start of its move.
+      DispatchQueue.main.async { [weak self, weak map] in
+        guard let self, let map, camera == next else { return }
+        move(map, to: next.target, animated: true)
+      }
     }
 
     /// The file of the style to show, or nil while it is the one already showing.
@@ -559,6 +568,13 @@ struct CampusMapLibreView: UIViewRepresentable {
         return feature
       }
       (style.source(withIdentifier: ID.places) as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: features)
+    }
+
+    /// Whether the map shows two places alike. Their details, which load one by one, aren't on it, and
+    /// laying every name out again makes the map stutter.
+    private static func looksSame(_ a: CampusPlace, _ b: CampusPlace) -> Bool {
+      a.id == b.id && a.code == b.code && a.name == b.name && a.nameKo == b.nameKo && a.category == b.category
+        && a.latitude == b.latitude && a.longitude == b.longitude && a.priority == b.priority
     }
 
     /// Shuttle stops have markers of their own, known only once the places are.

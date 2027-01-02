@@ -216,9 +216,10 @@ struct CampusExploreView: View {
   }
 
   /// Markers follow the chips: a category's places, or every place, the lesser ones appearing as
-  /// the map is zoomed in.
+  /// the map is zoomed in. Not nearest first, which would have the map lay them out again at every step.
   private var mapPlaces: [CampusPlace] {
-    var places = filter.map(places(in:)) ?? viewModel.places
+    let shown = filter.map { Set(places(in: $0).map(\.id)) }
+    var places = viewModel.places.filter { shown?.contains($0.id) ?? true }
     let focused = directions.map { [$0.start.placeID, $0.destination.placeID] } ?? [selectedPlaceID]
     for place in focused.compactMap({ $0.flatMap(viewModel.place) }) where !places.contains(place) {
       places.append(place)
