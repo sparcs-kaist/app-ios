@@ -269,17 +269,21 @@ struct CampusPlaceDetailsDTO: Decodable {
   struct Notes: Decodable {
     let phone: String?
     let website: String?
+    /// Its page in English, if it has one of its own.
+    let websiteEn: String?
     /// By language.
     let description: [String: String]?
 
     enum CodingKeys: String, CodingKey {
       case phone, website, description
+      case websiteEn = "website_en"
     }
 
     init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
       phone = try container.decodeIfPresent(String.self, forKey: .phone)
       website = try container.decodeIfPresent(String.self, forKey: .website)
+      websiteEn = try container.decodeIfPresent(String.self, forKey: .websiteEn)
       // One language may be null. Whatever it is, it shouldn't cost the place its phone number.
       description = (try? container.decodeIfPresent([String: String?].self, forKey: .description))?.compactMapValues { $0 }
     }
@@ -308,9 +312,14 @@ struct CampusPlaceDetailsDTO: Decodable {
     return text?.isEmpty == false ? text : nil
   }
 
-  /// Only a web page: a tap on it opens whatever the address says.
   private var website: URL? {
-    guard let url = notes?.website.flatMap({ URL(string: $0) }),
+    let korean = webPage(notes?.website), english = webPage(notes?.websiteEn)
+    return prefersKorean ? korean ?? english : english ?? korean
+  }
+
+  /// Only a web page: a tap on it opens whatever the address says.
+  private func webPage(_ address: String?) -> URL? {
+    guard let url = address.flatMap({ URL(string: $0) }),
       ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { return nil }
     return url
   }

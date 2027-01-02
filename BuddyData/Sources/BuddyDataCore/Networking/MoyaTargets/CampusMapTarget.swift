@@ -59,7 +59,9 @@ extension CampusMapTarget: TargetType {
   public var headers: [String: String]? {
     [
       "Origin": "sparcsapp",
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
+      // Menus come in this language.
+      "Accept-Language": Bundle.main.preferredLocalizations.first ?? "ko"
     ]
   }
 }

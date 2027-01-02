@@ -417,6 +417,25 @@ struct CampusMapRepositoryTests {
     #expect(place.adding(both).phoneNumber == "042-350-2221" && place.adding(both).website == both.website)
   }
 
+  @Test func opensTheWebsiteInTheUsersLanguage() async throws {
+    let stub = try MapAPIStub(files: [:])
+    func website(_ notes: String) async throws -> String? {
+      stub.respond { _ in (200, #"{"id":"a","keywords":null,"hours":null,"menu":null,"notes":\#(notes)}"#) }
+      return try await stub.repository.fetchPlaceDetails(id: "a").website?.absoluteString
+    }
+    let isKorean = Locale.preferredLanguages.first?.hasPrefix("ko") ?? false
+
+    let both = try await website(#"{"website":"https://a.kr/kr","website_en":"https://a.kr/en"}"#)
+    #expect(both == (isKorean ? "https://a.kr/kr" : "https://a.kr/en"))
+    // One link serves both languages.
+    #expect(try await website(#"{"website":"https://a.kr/kr","website_en":null}"#) == "https://a.kr/kr")
+    #expect(try await website(#"{"website":"https://a.kr/kr","website_en":"tel:0423502221"}"#) == "https://a.kr/kr")
+  }
+
+  @Test func asksForMenusInTheAppsLanguage() {
+    #expect(CampusMapTarget.cafeteriaMenus(date: .now).headers?["Accept-Language"] == Bundle.main.preferredLocalizations.first)
+  }
+
   @Test func readsTheDescription() async throws {
     let stub = try MapAPIStub(files: [:])
     func summary(_ description: String) async throws -> String? {
