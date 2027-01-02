@@ -194,6 +194,70 @@
           }
         }
       }
+    },
+    "Unable to Search" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to Search"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "검색할 수 없음"
+          }
+        }
+      }
+    },
+    "Unable to load courses." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to load courses."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "강의를 불러올 수 없습니다."
+          }
+        }
+      }
+    },
+    "Unable to load posts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to load posts."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "게시물을 불러올 수 없습니다."
+          }
+        }
+      }
+    },
+    "Unable to load rides." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to load rides."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "택시 그룹을 불러올 수 없습니다."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

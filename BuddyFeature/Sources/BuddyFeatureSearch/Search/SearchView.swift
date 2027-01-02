@@ -32,11 +32,9 @@ public struct SearchView: View {
   public var body: some View {
     Group {
       if case let .error(message) = viewModel.state {
-        ContentUnavailableView(
-          message,
-          systemImage: "exclamationmark.circle",
-          description: Text("Please try again later.", bundle: .module)
-        )
+        LoadFailedView(String(localized: "Unable to Search", bundle: .module), message: message) {
+          await viewModel.scopedFetch()
+        }
       } else if !viewModel.hasCriteria {
         if viewModel.searchScope == .courses {
           ContentUnavailableView(
@@ -148,18 +146,31 @@ public struct SearchView: View {
     .analyticsScreen(name: "Search", class: String(describing: Self.self))
   }
   
+  /// Takes the place of a section's results when only that section couldn't be fetched.
+  private func failedNote(_ message: String) -> some View {
+    LoadFailedNote(message, alignment: .center) {
+      await viewModel.scopedFetch()
+    }
+    .frame(maxWidth: .infinity, minHeight: 100)
+    .padding(.vertical, 8)
+  }
+
   private func courseSection(courses: [CourseSummary]) -> some View {
     SearchSection(title: String(localized: "Courses", bundle: .module), searchScope: $viewModel.searchScope, targetScope: .courses) {
-      SearchContent(results: courses) { course in
-        NavigationLink(value: course) {
-          CourseCell(course: course)
-        }
-        .foregroundStyle(.primary)
-        .redacted(reason: viewModel.state == .loading ? .placeholder : [])
-        .disabled(viewModel.state == .loading)
-      } onLoadMore: {
-        if viewModel.searchScope == .courses {
-          await viewModel.loadCoursesNextPage()
+      if viewModel.state != .loading, viewModel.sectionErrors[.courses] != nil {
+        failedNote(String(localized: "Unable to load courses.", bundle: .module))
+      } else {
+        SearchContent(results: courses) { course in
+          NavigationLink(value: course) {
+            CourseCell(course: course)
+          }
+          .foregroundStyle(.primary)
+          .redacted(reason: viewModel.state == .loading ? .placeholder : [])
+          .disabled(viewModel.state == .loading)
+        } onLoadMore: {
+          if viewModel.searchScope == .courses {
+            await viewModel.loadCoursesNextPage()
+          }
         }
       }
     }
@@ -167,18 +178,22 @@ public struct SearchView: View {
   
   private func postSection(posts: [AraPost]) -> some View {
     SearchSection(title: String(localized: "Posts", bundle: .module), searchScope: $viewModel.searchScope, targetScope: .posts) {
-      SearchContent(results: posts) { post in
-        NavigationLink(value: post) {
-          PostListRow(post: post)
-        }
-        .foregroundStyle(.primary)
-        .padding()
-        .redacted(reason: viewModel.state == .loading ? .placeholder : [])
-        .disabled(viewModel.state == .loading)
-      } onLoadMore: {
-        if viewModel.searchScope == .posts {
-          Task {
-            await viewModel.loadAraNextPage()
+      if viewModel.state != .loading, viewModel.sectionErrors[.posts] != nil {
+        failedNote(String(localized: "Unable to load posts.", bundle: .module))
+      } else {
+        SearchContent(results: posts) { post in
+          NavigationLink(value: post) {
+            PostListRow(post: post)
+          }
+          .foregroundStyle(.primary)
+          .padding()
+          .redacted(reason: viewModel.state == .loading ? .placeholder : [])
+          .disabled(viewModel.state == .loading)
+        } onLoadMore: {
+          if viewModel.searchScope == .posts {
+            Task {
+              await viewModel.loadAraNextPage()
+            }
           }
         }
       }
@@ -187,14 +202,18 @@ public struct SearchView: View {
   
   private func taxiSection(rooms: [TaxiRoom]) -> some View {
     SearchSection(title: String(localized: "Rides", bundle: .module), searchScope: $viewModel.searchScope, targetScope: .taxi) {
-      SearchContent(results: rooms) { room in
-        TaxiRoomCell(room: room, withOutBackground: true)
-          .onTapGesture {
-            selectedRoom = room
-          }
-          .accessibilityAddTraits(.isButton)
-          .redacted(reason: viewModel.state == .loading ? .placeholder : [])
-          .disabled(viewModel.state == .loading)
+      if viewModel.state != .loading, viewModel.sectionErrors[.taxi] != nil {
+        failedNote(String(localized: "Unable to load rides.", bundle: .module))
+      } else {
+        SearchContent(results: rooms) { room in
+          TaxiRoomCell(room: room, withOutBackground: true)
+            .onTapGesture {
+              selectedRoom = room
+            }
+            .accessibilityAddTraits(.isButton)
+            .redacted(reason: viewModel.state == .loading ? .placeholder : [])
+            .disabled(viewModel.state == .loading)
+        }
       }
     }
     .sheet(item: $selectedRoom) {
