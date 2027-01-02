@@ -2801,7 +2801,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "로그 아웃"
+            "value" : "로그아웃"
           }
         }
       }
@@ -3418,6 +3418,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "송금하지 않음"
+          }
+        }
+      }
+    },
+    "Sign out of Buddy?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out of Buddy?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buddy에서 로그아웃하시겠습니까?"
           }
         }
       }

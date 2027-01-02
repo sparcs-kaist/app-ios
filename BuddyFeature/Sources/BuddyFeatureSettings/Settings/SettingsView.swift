@@ -21,6 +21,8 @@ public struct SettingsView: View {
   @Environment(\.dismiss) private var dismiss
   @State private var viewModel: SettingsViewModel
   @State private var showLogoutError: Bool = false
+  @State private var showSignOutConfirmation: Bool = false
+  @State private var isSigningOut: Bool = false
   @State private var isCrashlyticsEnabled: Bool = false
   @State private var showCreditView: Bool = false
 
@@ -109,18 +111,26 @@ public struct SettingsView: View {
 
         // Like Settings' own Sign Out: centred red text, without an icon.
         Section {
-          Button(String(localized: "Sign Out", bundle: .module), role: .destructive) {
-            Task {
-              do {
-                try await viewModel.signOut()
-              } catch {
-                logger.error("Failed to sign out: \(error.localizedDescription, privacy: .public)")
-                showLogoutError = true
-              }
+          Button(role: .destructive) {
+            showSignOutConfirmation = true
+          } label: {
+            if isSigningOut {
+              ProgressView()
+            } else {
+              Text("Sign Out", bundle: .module)
             }
           }
           .foregroundStyle(.red)
           .frame(maxWidth: .infinity)
+          .disabled(isSigningOut)
+          .confirmationDialog(
+            String(localized: "Sign out of Buddy?", bundle: .module),
+            isPresented: $showSignOutConfirmation,
+            titleVisibility: .visible
+          ) {
+            Button(String(localized: "Sign Out", bundle: .module), role: .destructive, action: signOut)
+            Button(String(localized: "Cancel", bundle: .module), role: .cancel) { }
+          }
         }
       }
       .navigationTitle(Text("Settings", bundle: .module))
@@ -145,6 +155,20 @@ public struct SettingsView: View {
     .analyticsScreen(name: "Settings", class: String(describing: Self.self))
   }
   
+  private func signOut() {
+    guard !isSigningOut else { return }
+    isSigningOut = true
+    Task {
+      defer { isSigningOut = false }
+      do {
+        try await viewModel.signOut()
+      } catch {
+        logger.error("Failed to sign out: \(error.localizedDescription, privacy: .public)")
+        showLogoutError = true
+      }
+    }
+  }
+
   private var appSettings: some View {
     Group {
       NavigationLink {
