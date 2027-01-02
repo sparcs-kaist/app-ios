@@ -23,6 +23,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   public var places: [CampusPlace] = []
   public var landmarks: [CampusLandmark] = []
   public var olevTimetable: OLEVTimetable = .empty
+  public private(set) var olevTimetableState: OLEVTimetableState = .loading
   public private(set) var pinnedPlaceIDs: [String] = []
   public private(set) var userLocation: UserLocation = .locating
 
@@ -37,6 +38,12 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   @ObservationIgnored private var freshMenuDays: Set<Date> = []
   /// Waits for the user to be done pinning before sending it.
   @ObservationIgnored private var pinSync: Task<Void, Never>?
+  /// The shuttle's timetable on its way.
+  @ObservationIgnored private var timetableRequest: Task<Void, Never>?
+  /// Whether the timetable couldn't be loaded the last time it was asked for.
+  @ObservationIgnored private var isTimetableStale = false
+  /// The last reload to follow a change of the user's own to a place's reviews.
+  @ObservationIgnored private(set) var reviewReload: Task<Void, Never>?
   /// Places whose details are as new as the map.
   @ObservationIgnored private var detailedPlaceIDs: Set<String> = []
   /// Details on their way, by the place's ID.
@@ -115,6 +122,8 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     if let fetching { return await fetching.value }
     let task = Task {
       guard (try? await load()) != nil else {
+        // Nobody asks for the timetable now, which a saved map would wait for in vain.
+        if olevTimetableState == .loading, timetableRequest == nil { olevTimetableState = .failed }
         fetching = nil
         return
       }
@@ -152,18 +161,12 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   /// The map is worth showing without these.
   private func loadExtras() async {
     guard let campusMapRepository else { return }
-    async let timetable = campusMapRepository.fetchOLEVTimetable(places: places)
+    async let timetable: Void = loadOLEVTimetable()
     let today = Calendar.kaist.startOfDay(for: .now)
     freshMenuDays = []
     cafeteriaMenus = cafeteriaMenus.filter { $0.key >= today }
     async let menus = campusMapRepository.fetchCafeteriaMenus(for: places, on: today)
     var isComplete = true
-    do {
-      olevTimetable = try await timetable ?? .empty
-    } catch {
-      isComplete = false
-      logger.error("Shuttle timetable unavailable: \(error.localizedDescription, privacy: .public)")
-    }
     do {
       cafeteriaMenus[today] = try await menus
       freshMenuDays.insert(today)
@@ -173,8 +176,30 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
       failedMenuDays.insert(today)
       logger.error("Cafeteria menus unavailable: \(error.localizedDescription, privacy: .public)")
     }
+    await timetable
     // With something missing, such as offline, the next return to the map tries again.
-    lastFetch = isComplete ? .now : nil
+    lastFetch = isComplete && !isTimetableStale ? .now : nil
+  }
+
+  public func loadOLEVTimetable() async {
+    if let timetableRequest { return await timetableRequest.value }
+    guard let campusMapRepository else { return }
+    if olevTimetableState == .failed { olevTimetableState = .loading }
+    // Not tied to the view that asked, which may leave before it arrives.
+    let request = Task {
+      defer { timetableRequest = nil }
+      do {
+        olevTimetable = try await campusMapRepository.fetchOLEVTimetable(places: places) ?? .empty
+        olevTimetableState = .loaded
+        isTimetableStale = false
+      } catch {
+        if olevTimetableState != .loaded { olevTimetableState = .failed }
+        isTimetableStale = true
+        logger.error("Shuttle timetable unavailable: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+    timetableRequest = request
+    await request.value
   }
 
   private func loadLandmarks() async {
@@ -417,6 +442,12 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     }
   }
 
+  /// Loads a place's reviews again after the user changed them, without keeping the user waiting:
+  /// the change is saved by then.
+  private func reloadReviews(for place: CampusPlace) {
+    reviewReload = Task { await loadReviews(for: place, sort: nil) }
+  }
+
   public func loadMoreReviews(for place: CampusPlace) async {
     guard let placeReviewRepository, let reviews = reviewsByPlaceID[place.id], let cursor = reviews.nextCursor,
           loadingCursors.insert(cursor).inserted else { return }
@@ -512,7 +543,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     noteChange(toReviewsOf: place.id)
     reviewsByPlaceID[place.id]?.mine.removeAll { $0.id == review.id }
     reviewsByPlaceID[place.id]?.mine.insert(review, at: 0)
-    await loadReviews(for: place, sort: nil)
+    reloadReviews(for: place)
   }
 
   public func rate(_ place: CampusPlace, stars: Int) async throws {
@@ -527,7 +558,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     if let index = reviewsByPlaceID[place.id]?.mine.firstIndex(where: { $0.id == changed.id }) {
       reviewsByPlaceID[place.id]?.mine[index] = changed
     }
-    await loadReviews(for: place, sort: nil)
+    reloadReviews(for: place)
   }
 
   public func deleteReview(_ review: PlaceReview, for place: CampusPlace) async throws {
@@ -537,7 +568,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     noteChange(toReviewsOf: place.id)
     reviewsByPlaceID[place.id]?.mine.removeAll { $0.id == review.id }
     reviewsByPlaceID[place.id]?.listed.removeAll { $0.id == review.id }
-    await loadReviews(for: place, sort: nil)
+    reloadReviews(for: place)
   }
 
   /// Uploads the photos that are still files on this device. Returns the server's IDs of them all, in order.

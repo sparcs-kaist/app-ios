@@ -16,6 +16,8 @@ public protocol CampusMapViewModelProtocol: Observable {
   /// The buildings and sculptures shown in 3D; empty until they are here.
   var landmarks: [CampusLandmark] { get }
   var olevTimetable: OLEVTimetable { get }
+  /// Stays `.loaded` when loading it again fails, as the one from before is still of use.
+  var olevTimetableState: OLEVTimetableState { get }
   /// Pinned place IDs, in the user's order; a new one goes last.
   var pinnedPlaceIDs: [String] { get }
   var userLocation: UserLocation { get }
@@ -26,6 +28,8 @@ public protocol CampusMapViewModelProtocol: Observable {
   func refreshIfNeeded() async
   /// Keeps `userLocation` up to date until the task is cancelled. Asks for permission the first time.
   func followLocation() async
+  /// Loads the shuttle's timetable, such as again after a failure.
+  func loadOLEVTimetable() async
   /// Fills in what only a place's own page says, such as its opening hours. Asks once per place, and
   /// again only after a failure.
   func loadDetails(for place: CampusPlace) async
@@ -58,7 +62,8 @@ public protocol CampusMapViewModelProtocol: Observable {
   /// Reports someone else's review to the admins.
   func reportReview(_ review: PlaceReview, reason: FeedReportType) async throws
   /// Posts a review of a place: 1...5 stars and, optionally, a few words and photos. Those
-  /// can't be changed afterwards, only deleted.
+  /// can't be changed afterwards, only deleted. Like `rate` and `deleteReview`, returns once the server
+  /// has saved it, and loads the place's reviews again after that.
   func writeReview(
     for place: CampusPlace,
     rating: Int,

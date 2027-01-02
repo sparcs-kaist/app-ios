@@ -73,6 +73,51 @@ extension MapTests {
       #expect(viewModel.places.map(\.id) == ["lib"])
     }
 
+    // MARK: - Shuttle
+
+    @Test("A timetable that couldn't be loaded is told apart from there being no buses")
+    func tellsOfAFailedTimetable() async {
+      defer { tearDownMapTestDependencies() }
+      map.timetableError = TestError.testFailure
+      let viewModel = CampusMapViewModel()
+      #expect(viewModel.olevTimetableState == .loading)
+      await viewModel.fetchPlaces()
+      #expect(viewModel.olevTimetableState == .failed)
+
+      map.timetableError = nil
+      map.timetable = OLEVTimetable(departures: [600], stops: [.init(placeID: "lib", offset: 0)])
+      await viewModel.loadOLEVTimetable()
+      #expect(viewModel.olevTimetableState == .loaded)
+      #expect(viewModel.olevStops.map(\.id) == ["lib"])
+    }
+
+    @Test("A saved map without a connection says the timetable is missing")
+    func tellsOfAMissingTimetableOffline() async {
+      defer { tearDownMapTestDependencies() }
+      map.savedPlaces = [Self.library]
+      map.placesResult = .failure(TestError.testFailure)
+      let viewModel = CampusMapViewModel()
+
+      await viewModel.fetchPlaces()
+
+      #expect(viewModel.state == .loaded)
+      #expect(viewModel.olevTimetableState == .failed)
+    }
+
+    @Test("A timetable already here stays when loading it again fails")
+    func keepsTheTimetable() async {
+      defer { tearDownMapTestDependencies() }
+      map.timetable = OLEVTimetable(departures: [600], stops: [.init(placeID: "lib", offset: 0)])
+      let viewModel = CampusMapViewModel()
+      await viewModel.fetchPlaces()
+
+      map.timetableError = TestError.testFailure
+      await viewModel.loadOLEVTimetable()
+
+      #expect(viewModel.olevTimetableState == .loaded)
+      #expect(viewModel.olevStops.map(\.id) == ["lib"])
+    }
+
     // MARK: - Details
 
     @Test("Details that couldn't be loaded are told apart from there being none")

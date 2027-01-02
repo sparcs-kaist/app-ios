@@ -303,26 +303,37 @@ struct PlaceDetailView: View {
 
   @ViewBuilder
   private var olevSection: some View {
-    OLEVArrivalsView(
-      stop: place,
-      timetable: viewModel.olevTimetable,
-      showsEdgePeeks: showsDepartureEdgePeeks
-    )
-
-    PlaceDetailSection(
-      title: String(localized: "Stops", bundle: .module),
-      trailing: AnyView(
-        Text("\(viewModel.olevStops.count) stops", bundle: .module)
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-      )
-    ) {
-      OLEVRouteList(
-        stops: viewModel.olevStops,
+    switch viewModel.olevTimetableState {
+    case .loading:
+      ProgressView()
+        .frame(maxWidth: .infinity, minHeight: 120)
+    case .failed:
+      // An empty timetable would read as no buses running.
+      LoadFailedNote(String(localized: "Couldn’t load OLEV departures.", bundle: .module)) {
+        await viewModel.loadOLEVTimetable()
+      }
+    case .loaded:
+      OLEVArrivalsView(
+        stop: place,
         timetable: viewModel.olevTimetable,
-        currentStopID: place.id,
-        onSelect: onSelectPlace
+        showsEdgePeeks: showsDepartureEdgePeeks
       )
+
+      PlaceDetailSection(
+        title: String(localized: "Stops", bundle: .module),
+        trailing: AnyView(
+          Text("\(viewModel.olevStops.count) stops", bundle: .module)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        )
+      ) {
+        OLEVRouteList(
+          stops: viewModel.olevStops,
+          timetable: viewModel.olevTimetable,
+          currentStopID: place.id,
+          onSelect: onSelectPlace
+        )
+      }
     }
   }
 

@@ -19,6 +19,8 @@ public final class MockCampusMapRepository: CampusMapRepositoryProtocol, @unchec
   public var onFetchDetails: @Sendable () async -> Void = {}
   public var detailsResult: Result<CampusPlaceDetails, Error> = .success(CampusPlaceDetails())
   public var timetable: OLEVTimetable?
+  /// Loading the timetable fails with this, until it is nil again.
+  public var timetableError: Error?
 
   public private(set) var fetchTilesCallCount = 0
   public private(set) var fetchDetailsCallCount = 0
@@ -47,7 +49,10 @@ public final class MockCampusMapRepository: CampusMapRepositoryProtocol, @unchec
     return try detailsResult.get()
   }
 
-  public func fetchOLEVTimetable(places: [CampusPlace]) async throws -> OLEVTimetable? { timetable }
+  public func fetchOLEVTimetable(places: [CampusPlace]) async throws -> OLEVTimetable? {
+    if let timetableError { throw timetableError }
+    return timetable
+  }
 
   public func fetchWalks(from start: CampusRoute.Point, to ends: [CampusRoute.Point]) async throws -> [CampusRoute?] {
     ends.map { _ in nil }

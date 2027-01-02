@@ -152,10 +152,19 @@ struct CampusDirectionsSheet: View {
       HStack {
         message(String(localized: "Directions Unavailable", bundle: .module))
         Spacer()
-        Button(String(localized: "Try Again", bundle: .module)) { directions.attempt += 1 }
+        Button(String(localized: "Try Again", bundle: .module), action: tryAgain)
           .font(.subheadline.weight(.semibold))
       }
       .padding(.trailing, 8)
+    }
+  }
+
+  private func tryAgain() {
+    if directions.mode == .olev, viewModel.olevTimetableState == .failed {
+      // The ride is looked for again as the timetable's state changes.
+      Task { await viewModel.loadOLEVTimetable() }
+    } else {
+      directions.attempt += 1
     }
   }
 

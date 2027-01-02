@@ -49,7 +49,33 @@ extension MapTests {
       try await viewModel.rate(place, stars: 5)
       gate.open()
       await stale.value
+      await viewModel.reviewReload?.value
 
+      #expect(viewModel.reviews(for: place).changeableRating?.rating == 5)
+      #expect(viewModel.reviews(for: place).summary?.count == 2)
+    }
+
+    @Test("Writing, rating and deleting don't wait for the reviews to load again")
+    func changesWithoutWaitingForTheReload() async throws {
+      defer { tearDownMapTestDependencies() }
+      let server = MockPlaceReviewRepository([review("a")])
+      let viewModel = makeViewModel(server)
+      await viewModel.loadReviews(for: place, sort: nil)
+
+      // Each of these would hang here if it waited.
+      let gate = Gate()
+      server.onFetchWritten { _ in await gate.pass() }
+      try await viewModel.writeReview(for: place, rating: 4, text: "Good", photos: [])
+      let written = try #require(viewModel.reviews(for: place).mine.first)
+      #expect(written.text == "Good")
+      try await viewModel.deleteReview(written, for: place)
+      #expect(viewModel.reviews(for: place).mine.isEmpty)
+      try await viewModel.rate(place, stars: 2)
+      try await viewModel.rate(place, stars: 5)
+      #expect(viewModel.reviews(for: place).changeableRating?.rating == 5)
+
+      gate.open()
+      await viewModel.reviewReload?.value
       #expect(viewModel.reviews(for: place).changeableRating?.rating == 5)
       #expect(viewModel.reviews(for: place).summary?.count == 2)
     }

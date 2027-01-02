@@ -96,6 +96,16 @@
         }
       }
     },
+    "Couldn’t load OLEV departures." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OLEV 출발 정보를 불러오지 못했습니다."
+          }
+        }
+      }
+    },
     "Couldn’t load more reviews." : {
       "localizations" : {
         "ko" : {

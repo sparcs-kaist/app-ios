@@ -278,17 +278,18 @@ struct CampusExploreView: View {
 
   private struct DirectionsRequest: Equatable {
     let directions: CampusDirections?
-    let hasTimetable: Bool
+    /// Nil unless going by shuttle.
+    let timetable: OLEVTimetableState?
     /// Where the user is, if that is one of the ends.
     let area: [Int]?
   }
 
-  /// A ride asked for before the timetable arrived is looked for again once it has, and a way from
+  /// A ride asked for before the timetable arrived is looked for again once it has, or hasn't, and a way from
   /// the user's location once they have moved on.
   private var directionsRequest: DirectionsRequest {
     DirectionsRequest(
       directions: directions,
-      hasTimetable: directions?.mode == .olev && !viewModel.olevTimetable.stops.isEmpty,
+      timetable: directions?.mode == .olev ? viewModel.olevTimetableState : nil,
       area: [directions?.start, directions?.destination].contains(.currentLocation) ? viewModel.currentArea : nil
     )
   }
@@ -336,7 +337,12 @@ struct CampusExploreView: View {
     do {
       switch directions.mode {
       case .walk: return try await viewModel.walk(from: start, to: end).map { .found(.walk($0)) } ?? .notFound
-      case .olev: return try await viewModel.olevTrip(from: start, to: end).map { .found(.olev($0)) } ?? .notFound
+      case .olev:
+        switch viewModel.olevTimetableState {
+        case .loading: return .finding
+        case .failed: return .failed
+        case .loaded: return try await viewModel.olevTrip(from: start, to: end).map { .found(.olev($0)) } ?? .notFound
+        }
       }
     } catch {
       return .failed
