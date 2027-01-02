@@ -8,7 +8,6 @@
 import SwiftUI
 import CoreLocation
 import BuddyDomain
-import Factory
 
 /// A ride from one place to another, in the user's map style: a marker at each end and, once known,
 /// the roads between them. With one end yet to be chosen it shows the other, and with neither, campus. The map holds still and
@@ -41,7 +40,6 @@ public struct CampusRideMap: View {
   @AppStorage(CampusMapStyle.storageKey) private var style: CampusMapStyle = .standard
   @AppStorage(CampusMapAppearance.storageKey) private var appearance: CampusMapAppearance = .standard
   @Environment(\.colorScheme) private var colorScheme
-  @Injected(\.campusMapRepository) private var campusMapRepository: CampusMapRepositoryProtocol?
 
   /// The credits sit just inside `insets`, unless they have some of their own.
   public init(
@@ -115,20 +113,7 @@ public struct CampusRideMap: View {
     .onChange(of: rideInsets) { frameRide() }
     .onChange(of: route) { frameRide() }
     .onChange(of: stops) { frameRide() }
-    .task {
-      guard tiles == nil else { return }
-      do {
-        // The saved map is there at once, with or without a connection.
-        if let saved = await campusMapRepository?.savedMap() {
-          tiles = saved.tiles
-        } else {
-          tiles = try await campusMapRepository?.fetchTiles()
-        }
-        hasFailed = tiles == nil
-      } catch {
-        hasFailed = !Task.isCancelled
-      }
-    }
+    .loadsCampusMapTiles(into: $tiles, hasFailed: $hasFailed)
   }
 
   private var label: Text {

@@ -7,7 +7,6 @@
 
 import SwiftUI
 import BuddyDomain
-import Factory
 
 /// Where a building is on campus, in the user's map style. The map holds still, so that a screen it
 /// is part of scrolls over it.
@@ -20,7 +19,6 @@ public struct CampusBuildingMap: View {
   @AppStorage(CampusMapStyle.storageKey) private var style: CampusMapStyle = .standard
   @AppStorage(CampusMapAppearance.storageKey) private var appearance: CampusMapAppearance = .standard
   @Environment(\.colorScheme) private var colorScheme
-  @Injected(\.campusMapRepository) private var campusMapRepository: CampusMapRepositoryProtocol?
 
   public init(building: CampusPlace) {
     self.building = building
@@ -64,19 +62,6 @@ public struct CampusBuildingMap: View {
         ProgressView()
       }
     }
-    .task {
-      guard tiles == nil else { return }
-      do {
-        // The saved map is there at once, with or without a connection.
-        if let saved = await campusMapRepository?.savedMap() {
-          tiles = saved.tiles
-        } else {
-          tiles = try await campusMapRepository?.fetchTiles()
-        }
-        hasFailed = tiles == nil
-      } catch {
-        hasFailed = !Task.isCancelled
-      }
-    }
+    .loadsCampusMapTiles(into: $tiles, hasFailed: $hasFailed)
   }
 }
