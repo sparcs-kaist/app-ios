@@ -9,6 +9,7 @@ import SwiftUI
 import Observation
 import Factory
 import BuddyDomain
+import BuddyFeatureShared
 
 /// Chooses the sections above the boards in the Boards tab, as Health's Edit Pinned does: the
 /// shown ones first, to drag into order or remove, then everything that can be added, by group.
@@ -25,14 +26,8 @@ public struct BoardSectionsSettingsView: View {
         ProgressView()
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       case .failed(let message):
-        ContentUnavailableView {
-          Label(String(localized: "Error", bundle: .module), systemImage: "wifi.exclamationmark")
-        } description: {
-          Text(message)
-        } actions: {
-          Button(String(localized: "Try Again", bundle: .module)) {
-            Task { await model.loadBoards() }
-          }
+        LoadFailedView(String(localized: "Unable to Load Boards", bundle: .module), message: message) {
+          await model.loadBoards()
         }
       case .loaded(let boards, let groups):
         BoardSectionsList(
@@ -84,7 +79,7 @@ final class BoardSectionsSettingsModel {
       let groups = Array(Set(boards.map(\.group))).sorted { $0.id < $1.id }
       boardsState = .loaded(boards: boards, groups: groups)
     } catch {
-      boardsState = .failed(message: String(localized: "Failed to load boards.", bundle: .module))
+      boardsState = .failed(message: error.localizedDescription)
     }
   }
 }

@@ -124,6 +124,24 @@ extension PostFeatureTests {
       #expect(model.state == .loaded([second]))
     }
 
+    @Test("A block list that can't be loaded again stays on screen")
+    @MainActor
+    func failedReloadKeepsBlockList() async {
+      let users = MockAraUserRepository()
+      let first = AraBlockedUser(id: 1, nickname: "One", profilePictureURL: nil)
+      users.fetchBlockedUsersResult = .success([first])
+      setupPostTestDependencies(araUserRepository: users)
+      defer { tearDownPostTestDependencies() }
+
+      let model = BlockedUsersModel()
+      await model.load()
+      users.fetchBlockedUsersResult = .failure(NetworkError.noConnection)
+      await model.load()
+
+      #expect(model.state == .loaded([first]))
+      #expect(model.isAlertPresented)
+    }
+
     @Test("A failed unblock puts the person back where they were")
     @MainActor
     func failedUnblock() async {

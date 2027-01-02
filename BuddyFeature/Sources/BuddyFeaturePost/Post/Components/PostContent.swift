@@ -184,14 +184,7 @@ private struct PostSummary: View {
       case let .finished(text):
         SummarisationView(text: text)
       case let .failed(message):
-        VStack(alignment: .leading, spacing: 8) {
-          Label(message, systemImage: "exclamationmark.triangle")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-          Button(String(localized: "Try Again", bundle: .module), systemImage: "arrow.clockwise", action: onRetry)
-            .font(.footnote)
-            .buttonStyle(.glass)
-        }
+        LoadFailedNote(message) { onRetry() }
       }
     }
     .sensoryFeedback(trigger: phase) { _, phase in
