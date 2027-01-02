@@ -812,22 +812,6 @@
         }
       }
     },
-    "Looks like there are no groups scheduled for this week. Be the first to create one!" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Looks like there are no groups scheduled for this week. Be the first to create one!"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이번 주에는 아직 방이 없습니다. 첫 방을 만들어 보세요!"
-          }
-        }
-      }
-    },
     "Me" : {
       "localizations" : {
         "en" : {
@@ -952,38 +936,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "택시가 없습니다."
-          }
-        }
-      }
-    },
-    "No Rides This Week" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Rides This Week"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이번주 택시가 없습니다."
-          }
-        }
-      }
-    },
-    "No rooms found for this week. Be the first one to create one!" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No rooms found for this week. Be the first one to create one!"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이번 주에는 아직 방이 없습니다. 첫 방을 만들어 보세요!"
           }
         }
       }
@@ -2260,6 +2212,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "신고를 보낼 수 없음"
+          }
+        }
+      }
+    },
+    "No Upcoming Rides" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Upcoming Rides"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예정된 택시가 없습니다."
+          }
+        }
+      }
+    },
+    "There are no groups in the next two weeks. Be the first to create one!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no groups in the next two weeks. Be the first to create one!"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앞으로 2주 동안 예정된 방이 없습니다. 첫 방을 만들어 보세요!"
           }
         }
       }

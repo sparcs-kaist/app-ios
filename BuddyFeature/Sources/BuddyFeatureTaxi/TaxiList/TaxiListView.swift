@@ -83,7 +83,7 @@ public struct TaxiListView: View {
     case let (nil, destination?):
       return String(localized: "No rooms found heading to \(destination.title.localized()). Be the first one to create one!", bundle: .module)
     case (nil, nil):
-      return String(localized: "No rooms found for this week. Be the first one to create one!", bundle: .module)
+      return String(localized: "There are no groups in the next two weeks. Be the first to create one!", bundle: .module)
     }
   }
 
@@ -99,7 +99,10 @@ public struct TaxiListView: View {
         }
         .onChange(of: scrollTarget) {
           withAnimation(.spring(duration: 0.35, bounce: 0.2, blendDuration: 0.15)) {
-            viewModel.selectedDate = viewModel.week.first(where: { $0.weekdaySymbol == scrollTarget }) ?? Date()
+            // A day past the week leaves the last one selected.
+            let week = viewModel.week
+            viewModel.selectedDate = week.first { $0.taxiDayID == scrollTarget }
+              ?? (scrollTarget == nil ? week.first : week.last) ?? Date()
           }
         }
       }
@@ -288,7 +291,7 @@ public struct TaxiListView: View {
 
   private func weekDaySelector(scrollViewProxy: ScrollViewProxy) -> some View {
     WeekDaySelector(selectedDate: $viewModel.selectedDate, week: viewModel.week) { day in
-      scrollViewProxy.scrollTo(day.weekdaySymbol, anchor: .top)
+      scrollViewProxy.scrollTo(day.taxiDayID, anchor: .top)
     }
     .padding(.horizontal)
     .redacted(reason: isInteractable ? [] : .placeholder)
@@ -385,7 +388,7 @@ public struct TaxiListView: View {
   }
 
   private func emptyView() -> some View {
-    ContentUnavailableView(String(localized: "No Rides This Week", bundle: .module), systemImage: "car.2.fill", description: Text("Looks like there are no groups scheduled for this week. Be the first to create one!", bundle: .module))
+    ContentUnavailableView(String(localized: "No Upcoming Rides", bundle: .module), systemImage: "car.2.fill", description: Text("There are no groups in the next two weeks. Be the first to create one!", bundle: .module))
   }
 }
 

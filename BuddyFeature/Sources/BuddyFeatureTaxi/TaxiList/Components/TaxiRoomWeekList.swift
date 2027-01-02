@@ -11,14 +11,23 @@ import BuddyFeatureShared
 
 /// A single day's worth of taxi rooms, carrying a stable identity for `ForEach`.
 private struct TaxiDaySection: Identifiable {
-  /// The weekday symbol, unique within a week and used as the scroll target id.
+  /// Used as the scroll target id.
   let id: String
-  let day: Date
+  let title: String
   let rooms: [TaxiRoom]
 }
 
-/// The loaded taxi-room list, filtered by the selected route and grouped by day
-/// of the week. Shows an empty-result state when nothing matches.
+extension Date {
+  /// Names this day among the list's sections, which reach past the week, where weekdays repeat.
+  var taxiDayID: String {
+    let day = Calendar.current.dateComponents([.year, .month, .day], from: self)
+    return "\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)"
+  }
+}
+
+/// The loaded taxi-room list, filtered by the selected route and grouped by day: the week in the
+/// day selector, then any later days with rides, which can be created two weeks ahead. Shows an
+/// empty-result state when nothing matches.
 struct TaxiRoomWeekList: View {
   let week: [Date]
   let source: TaxiLocation?
@@ -31,8 +40,6 @@ struct TaxiRoomWeekList: View {
   /// Route-filtered rooms grouped by day, computed once per input change rather
   /// than filtered inline inside `ForEach` on every body evaluation.
   private let sections: [TaxiDaySection]
-  /// Whether any room matched the selected route, independent of day grouping.
-  private let hasMatchingRooms: Bool
 
   init(
     rooms: [TaxiRoom],
@@ -59,23 +66,30 @@ struct TaxiRoomWeekList: View {
       return matchesSource && matchesDestination
     }
 
-    self.hasMatchingRooms = !filteredRooms.isEmpty
-    self.sections = week.compactMap { day in
-      let roomsForDay = filteredRooms.filter { calendar.isDate($0.departAt, inSameDayAs: day) }
-      guard !roomsForDay.isEmpty else { return nil }
-      return TaxiDaySection(id: day.weekdaySymbol, day: day, rooms: roomsForDay)
-    }
+    let today = calendar.startOfDay(for: week.first ?? Date())
+    self.sections = Dictionary(grouping: filteredRooms) { calendar.startOfDay(for: $0.departAt) }
+      .filter { $0.key >= today }
+      .sorted { $0.key < $1.key }
+      .map { day, rooms in
+        let isThisWeek = week.contains { calendar.isDate($0, inSameDayAs: day) }
+        return TaxiDaySection(
+          id: day.taxiDayID,
+          // Past the week a weekday alone would read as this week's.
+          title: isThisWeek ? day.weekdaySymbol : day.taxiDayString,
+          rooms: rooms
+        )
+      }
   }
 
   var body: some View {
     Group {
-      if !hasMatchingRooms {
+      if sections.isEmpty {
         emptyResult
       } else {
         ForEach(sections) { section in
           VStack(spacing: 12) {
             HStack(alignment: .bottom) {
-              Text(section.day.weekdaySymbol)
+              Text(section.title)
                 .font(.title3)
                 .fontWeight(.bold)
               Spacer()
