@@ -69,6 +69,11 @@ struct LectureDetailView: View {
 
   @State private var showCannotAddLectureAlert: Bool = false
   @State private var showReplaceAlert: Bool = false
+  /// Whether Friends and Reviews are on screen. They come in together, once it is known whether any
+  /// friends share the lecture: Friends coming in later would push the reviews down.
+  @State private var showsFriendsAndReviews = false
+  /// Set when Friends has taken too long for Reviews to wait for it.
+  @State private var hasWaitedForFriends = false
 
   var body: some View {
     ScrollView {
@@ -93,26 +98,31 @@ struct LectureDetailView: View {
           onOpenSyllabus: syllabusURL == nil ? nil : { presentSyllabus() }
         )
 
-        if let friends = viewModel.friends, !friends.isEmpty {
-          LectureFriendsSection(friends: friends)
-        }
+        if showsFriendsAndReviews {
+          if let friends = viewModel.friends, !friends.isEmpty {
+            LectureFriendsSection(friends: friends)
+          }
 
-        // Lecture Reviews
-        LectureReviewsSection(
-          gradeLetter: lecture.gradeLetter,
-          loadLetter: lecture.loadLetter,
-          speechLetter: lecture.speechLetter,
-          state: viewModel.state,
-          reviews: $viewModel.reviews,
-          reviewDigest: viewModel.reviewDigest,
-          reviewSummaries: viewModel.reviewSummaries,
-          sectionSubtitles: viewModel.course?.sectionSubtitles ?? [:],
-          ownReview: viewModel.ownReview(of: lecture),
-          writtenReviewIDs: viewModel.writtenReviewIDs,
-          canWriteReview: viewModel.canWriteReview(of: lecture),
-          onWriteReview: { presentReviewCompose() },
-          onEditReview: { presentReviewCompose(editing: $0) }
-        )
+          // Lecture Reviews
+          LectureReviewsSection(
+            gradeLetter: lecture.gradeLetter,
+            loadLetter: lecture.loadLetter,
+            speechLetter: lecture.speechLetter,
+            state: viewModel.state,
+            reviews: $viewModel.reviews,
+            reviewDigest: viewModel.reviewDigest,
+            reviewSummaries: viewModel.reviewSummaries,
+            sectionSubtitles: viewModel.course?.sectionSubtitles ?? [:],
+            ownReview: viewModel.ownReview(of: lecture),
+            writtenReviewIDs: viewModel.writtenReviewIDs,
+            canWriteReview: viewModel.canWriteReview(of: lecture),
+            onWriteReview: { presentReviewCompose() },
+            onEditReview: { presentReviewCompose(editing: $0) }
+          )
+        } else {
+          ProgressView()
+            .frame(maxWidth: .infinity, minHeight: 120)
+        }
       }
       .padding([.horizontal, .bottom])
       .contentWidth()
@@ -128,6 +138,14 @@ struct LectureDetailView: View {
       await courseFetch
       await reviewsFetch
       await friendsFetch
+    }
+    .task {
+      try? await Task.sleep(for: .seconds(3))
+      hasWaitedForFriends = true
+    }
+    // Once shown they stay, such as while the reviews load again after writing one.
+    .onChange(of: viewModel.state != .loading && (viewModel.hasFetchedFriends || hasWaitedForFriends), initial: true) { _, isReady in
+      if isReady { showsFriendsAndReviews = true }
     }
     .lectureScreenTitle(lecture.name)
     .toolbar {

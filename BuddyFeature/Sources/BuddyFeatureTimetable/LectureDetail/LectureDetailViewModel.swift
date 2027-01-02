@@ -25,6 +25,8 @@ class LectureDetailViewModel {
   var course: Course? = nil
   /// Friends sharing this lecture or its course; `nil` until loaded, or when it couldn't be.
   var friends: LectureFriends? = nil
+  /// Whether it is known if any friends share it, or that they couldn't be loaded.
+  private(set) var hasFetchedFriends = false
   /// The on-device summary of `reviews`.
   let reviewDigest = ReviewDigestModel(source: "LectureDetailView")
   /// On-device summaries of single reviews.
@@ -91,6 +93,7 @@ class LectureDetailViewModel {
 
   /// Not worth an error on screen: without it the detail simply has no Friends section.
   func fetchFriends(lectureID: Int) async {
+    defer { hasFetchedFriends = true }
     guard let friendUseCase else { return }
     do {
       friends = try await friendUseCase.fetchLectureFriends(lectureID: lectureID)
