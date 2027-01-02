@@ -63,7 +63,12 @@ struct PlaceDetailView: View {
       }
 
       facilities
-      hoursSection
+      if place.openingHours != nil || place.hoursNote != nil {
+        // The day and the status change while the sheet is open.
+        TimelineView(.everyMinute) { context in
+          hoursSection(at: context.date)
+        }
+      }
       details
 
       PlaceReviewsSection(place: place, viewModel: viewModel)
@@ -335,51 +340,49 @@ struct PlaceDetailView: View {
     }
   }
 
-  @ViewBuilder
-  private var hoursSection: some View {
-    if place.openingHours != nil || place.hoursNote != nil {
-      PlaceDetailSection(title: String(localized: "Hours", bundle: .module)) {
-        VStack(alignment: .leading, spacing: 12) {
-          if let hours = place.openingHours {
-            Button {
-              withAnimation(.snappy) { showsAllHours.toggle() }
-            } label: {
-              HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                  OpeningStatusText(status: hours.status(at: .now))
-                  // Once open, the rows say so themselves.
-                  if !showsAllHours, let notice = hours.specialHoursNotice(at: .now) {
-                    Text(notice)
-                      .font(.footnote)
-                      .foregroundStyle(.orange)
-                  }
+  private func hoursSection(at date: Date) -> some View {
+    PlaceDetailSection(title: String(localized: "Hours", bundle: .module)) {
+      VStack(alignment: .leading, spacing: 12) {
+        if let hours = place.openingHours {
+          Button {
+            withAnimation(.snappy) { showsAllHours.toggle() }
+          } label: {
+            HStack {
+              VStack(alignment: .leading, spacing: 2) {
+                // As the strip at the top says: a cafeteria goes by its meals.
+                OpeningStatusText(status: viewModel.openingStatus(of: place, at: date) ?? hours.status(at: date))
+                // Once open, the rows say so themselves.
+                if !showsAllHours, let notice = hours.specialHoursNotice(at: date) {
+                  Text(notice)
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
                 }
-                Spacer()
-                Image(systemName: "chevron.down")
-                  .rotationEffect(.degrees(showsAllHours ? 180 : 0))
-                  .foregroundStyle(.secondary)
               }
-              .frame(minHeight: 44)
-              .contentShape(.rect)
+              Spacer()
+              Image(systemName: "chevron.down")
+                .rotationEffect(.degrees(showsAllHours ? 180 : 0))
+                .foregroundStyle(.secondary)
             }
-            .buttonStyle(.plain)
-            .accessibilityValue(
-              showsAllHours ? Text("Expanded", bundle: .module) : Text("Collapsed", bundle: .module)
-            )
-
-            if showsAllHours {
-              Divider()
-              WeeklyHoursView(hours: hours)
-            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
           }
-          if let note = place.hoursNote {
-            Text(note)
-              .font(.footnote)
-              .foregroundStyle(.secondary)
+          .buttonStyle(.plain)
+          .accessibilityValue(
+            showsAllHours ? Text("Expanded", bundle: .module) : Text("Collapsed", bundle: .module)
+          )
+
+          if showsAllHours {
+            Divider()
+            WeeklyHoursView(hours: hours, date: date)
           }
         }
-        .font(.subheadline)
+        if let note = place.hoursNote {
+          Text(note)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
       }
+      .font(.subheadline)
     }
   }
 
@@ -502,9 +505,10 @@ private struct DividedRows<Content: View>: View {
 /// The seven days from today on campus, today in bold. A day with other hours than usual says its date and why.
 struct WeeklyHoursView: View {
   let hours: OpeningHours
+  let date: Date
 
   var body: some View {
-    let days = OpeningHours.weekAhead(from: .now)
+    let days = OpeningHours.weekAhead(from: date)
 
     Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 6) {
       ForEach(days, id: \.self) { day in
