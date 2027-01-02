@@ -62,7 +62,7 @@ struct TaxiChatListView: View {
           .id(selectedRoom.id)
       } else {
         ContentUnavailableView {
-          Label(String(localized: "Select a room", bundle: .module), systemImage: "bubble.left.and.text.bubble.right")
+          Label(String(localized: "Select a Chat", bundle: .module), systemImage: "bubble.left.and.text.bubble.right")
         }
       }
     }
@@ -73,6 +73,7 @@ struct TaxiChatListView: View {
     .task {
       await viewModel.fetchData()
     }
+    .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
     .analyticsScreen(name: "Taxi Chat List", class: String(describing: Self.self))
   }
 
@@ -110,7 +111,9 @@ struct TaxiChatListView: View {
       case .loaded(let onGoing, let done):
         loadedView(onGoing: onGoing, done: done)
       case .error(let message):
-        errorView(errorMessage: message)
+        LoadFailedView(String(localized: "Unable to Load Chats", bundle: .module), message: message) {
+          await viewModel.fetchData()
+        }
       }
     }
     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
@@ -190,27 +193,9 @@ struct TaxiChatListView: View {
       .contentWidth()
     }
   }
-
-  private func errorView(errorMessage: String) -> some View {
-    ContentUnavailableView(
-      label: {
-        Label(String(localized: "Error", bundle: .module), systemImage: "fuelpump.exclamationmark.fill")
-      },
-      description: {
-        Text(errorMessage)
-      },
-      actions: {
-        Button(String(localized: "Try Again", bundle: .module)) {
-          Task {
-            await viewModel.fetchData()
-          }
-        }
-      }
-    )
-  }
 }
 
-
+#if DEBUG
 // MARK: - Previews
 // The view provides its own NavigationSplitView, so previews must not wrap it
 // in a navigation container.
@@ -227,3 +212,4 @@ struct TaxiChatListView: View {
 #Preview("Error State") {
   TaxiChatListView(viewModel: PreviewTaxiChatListViewModel(state: .error(message: "Something went wrong")))
 }
+#endif

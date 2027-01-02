@@ -30,6 +30,7 @@ struct TaxiSettingsView: View {
           .redacted(reason: .placeholder)
       case .loaded:
         loadedView
+          .disabled(vm.isSaving)
       case .error(let message):
         ContentUnavailableView(String(localized: "Error", bundle: .module), systemImage: "wifi.exclamationmark", description: Text(message))
       }
@@ -43,17 +44,18 @@ struct TaxiSettingsView: View {
     }
     .toolbar {
       ToolbarItem(placement: .confirmationAction) {
-        Button(String(localized: "Done", bundle: .module), systemImage: "checkmark", role: .confirm) {
-          Task {
+        if vm.isSaving {
+          ProgressView()
+        } else {
+          Button(String(localized: "Done", bundle: .module), systemImage: "checkmark", role: .confirm) {
             if hasNumberChanged {
               showAlert = true
-              return
+            } else {
+              save()
             }
-            await vm.editInformation()
-            dismiss()
           }
+          .disabled(!isValid)
         }
-        .disabled(!isValid)
       }
     }
     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
@@ -65,10 +67,7 @@ struct TaxiSettingsView: View {
       Button(role: .cancel) { }
 
       Button(role: .confirm, action: {
-        Task {
-          await vm.editInformation()
-          dismiss()
-        }
+        save()
       }, label: {
         Text("Confirm", bundle: .module)
       })
@@ -76,6 +75,15 @@ struct TaxiSettingsView: View {
       Text("Phone number can be set only once. Is the number you want to use correct?\n\n\(vm.phoneNumber.formatPhoneNumber())", bundle: .module)
     })
     .analyticsScreen(name: "Taxi Settings", class: String(describing: Self.self))
+  }
+
+  /// Closes the screen only once everything is saved; otherwise the alert says what wasn't.
+  private func save() {
+    Task {
+      if await vm.editInformation() {
+        dismiss()
+      }
+    }
   }
 
   @ViewBuilder
@@ -91,7 +99,7 @@ struct TaxiSettingsView: View {
   @ViewBuilder
   var loadedView: some View {
     List {
-      Section(header: Text("Profile", bundle: .module)) {
+      Section {
         HStack {
           Text("Nickname", bundle: .module)
           Spacer()
@@ -150,6 +158,10 @@ struct TaxiSettingsView: View {
               vm.residence = String(vm.residence.prefix(Constants.taxiResidenceMaxLength))
             }
         }
+      } header: {
+        Text("Profile", bundle: .module)
+      } footer: {
+        Text("Tap a value to change it. Your phone number can't be changed once it's set.", bundle: .module)
       }
 
       Section(header: Text("Service", bundle: .module)) {

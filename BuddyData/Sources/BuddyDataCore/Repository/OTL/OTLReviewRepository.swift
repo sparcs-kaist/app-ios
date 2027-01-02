@@ -40,6 +40,17 @@ public final class OTLReviewRepository: OTLReviewRepositoryProtocol, Sendable {
       )
   }
 
+  public func fetchWrittenReviews() async throws -> [LectureReview] {
+    let response = try await provider.request(.fetchWrittenReviews)
+    return try response.map(WrittenReviewsDTO.self).reviews.map { $0.toModel() }
+  }
+
+  public func updateReview(reviewID: Int, content: String, grade: Int, load: Int, speech: Int) async throws {
+    _ = try await provider.request(
+      .updateReview(reviewID: reviewID, content: content, grade: grade, load: load, speech: speech)
+    )
+  }
+
   public func likeReview(reviewID: Int) async throws {
     _ = try await provider.request(.likeReview(reviewID: reviewID))
   }

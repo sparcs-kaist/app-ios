@@ -72,6 +72,48 @@ struct FeedViewModelTests {
     tearDownFeedTestDependencies()
   }
 
+  @Test("A refresh that fails keeps the posts on screen and offers to try again")
+  @MainActor
+  func failedRefreshKeepsPosts() async {
+    let mockUseCase = MockFeedPostUseCase()
+    mockUseCase.fetchPostsResult = .success(FeedTestFixtures.makePostPage(posts: [FeedTestFixtures.makePost(id: "1")]))
+    setupFeedTestDependencies(feedPostUseCase: mockUseCase)
+    defer { tearDownFeedTestDependencies() }
+
+    let viewModel = FeedViewModel()
+    await viewModel.fetchInitialData()
+
+    mockUseCase.fetchPostsResult = .failure(NetworkError.noConnection)
+    await viewModel.refreshFeed()
+
+    #expect(viewModel.state == .loaded)
+    #expect(viewModel.posts.map(\.id) == ["1"])
+    #expect(viewModel.isAlertPresented)
+
+    mockUseCase.fetchPostsResult = .success(FeedTestFixtures.makePostPage(posts: [FeedTestFixtures.makePost(id: "2")]))
+    await viewModel.alertState?.retry?()
+    #expect(viewModel.posts.map(\.id) == ["2"])
+  }
+
+  @Test("Trying again after the first load failed shows the posts")
+  @MainActor
+  func retryAfterFirstLoadFailed() async {
+    let mockUseCase = MockFeedPostUseCase()
+    mockUseCase.fetchPostsResult = .failure(NetworkError.noConnection)
+    setupFeedTestDependencies(feedPostUseCase: mockUseCase)
+    defer { tearDownFeedTestDependencies() }
+
+    let viewModel = FeedViewModel()
+    await viewModel.fetchInitialData()
+    #expect(viewModel.state == .error(message: NetworkError.noConnection.localizedDescription))
+    #expect(!viewModel.isAlertPresented)
+
+    mockUseCase.fetchPostsResult = .success(FeedTestFixtures.makePostPage(posts: [FeedTestFixtures.makePost(id: "1")]))
+    await viewModel.fetchInitialData()
+    #expect(viewModel.state == .loaded)
+    #expect(viewModel.posts.count == 1)
+  }
+
   @Test("deletePost removes post from list on success")
   @MainActor
   func deletePostSuccess() async {

@@ -32,8 +32,13 @@ public actor TaxiChatUseCase: TaxiChatUseCaseProtocol {
   /// Whether the socket has connected since this room's chats were first asked for, so that
   /// connecting again means it was dropped for a while.
   private var hasSocketConnected: Bool = false
-  private var hasInitialChatsBeenFetched: Bool = false
+  /// Loading the room's chats, in progress or done; nil before it starts and after it fails.
+  private var initialLoad: Task<Void, Error>?
+  /// Whether the socket has delivered this room's chats.
+  private var hasReceivedChats: Bool = false
   private var flatChats: [TaxiChat] = []
+  /// The server's answer to the request for older chats in progress; nil until it comes.
+  private var olderChats: [TaxiChat]?
   /// When this room's latest chat was sent, as of the last time it was marked read.
   private var lastReadChatTime: Date?
 
@@ -45,19 +50,23 @@ public actor TaxiChatUseCase: TaxiChatUseCaseProtocol {
   private let taxiChatRepository: TaxiChatRepositoryProtocol?
   private let taxiRoomRepository: TaxiRoomRepositoryProtocol?
   private let authUseCase: AuthUseCaseProtocol?
+  /// How long to wait for the socket to deliver the chats asked for before giving up on them.
+  private let chatsTimeout: Duration
 
   public init(
     taxiChatService: TaxiChatServiceProtocol?,
     userUseCase: UserUseCaseProtocol?,
     taxiChatRepository: TaxiChatRepositoryProtocol?,
     taxiRoomRepository: TaxiRoomRepositoryProtocol?,
-    authUseCase: AuthUseCaseProtocol?
+    authUseCase: AuthUseCaseProtocol?,
+    chatsTimeout: Duration = .seconds(10)
   ) {
     self.taxiChatService = taxiChatService
     self.userUseCase = userUseCase
     self.taxiChatRepository = taxiChatRepository
     self.taxiRoomRepository = taxiRoomRepository
     self.authUseCase = authUseCase
+    self.chatsTimeout = chatsTimeout
   }
 
   public func setRoom(_ room: TaxiRoom) {
@@ -68,32 +77,68 @@ public actor TaxiChatUseCase: TaxiChatUseCaseProtocol {
     taxiChatService?.reconnect()
   }
 
-  public func fetchInitialChats() async {
-    guard !hasInitialChatsBeenFetched, let room else { return }
-    guard let taxiChatRepository else { return }
+  public func fetchInitialChats() async throws {
+    if let initialLoad { return try await initialLoad.value }
 
-    hasInitialChatsBeenFetched = true
+    let load = Task { try await self.loadInitialChats() }
+    initialLoad = load
+    try await load.value
+  }
 
-    await bind()
-    await prepareSocketForChats()
-
+  private func loadInitialChats() async throws {
     do {
+      guard let taxiChatRepository, let room else { throw NetworkError.notFound }
+
+      if observationTasks.isEmpty { await bind() }
+      await prepareSocketForChats()
+
       try await taxiChatRepository.fetchChats(roomID: room.id)
+      try await waitForChats()
     } catch {
+      initialLoad = nil
       logger.error("Failed to fetch initial chats: \(error.localizedDescription, privacy: .public)")
+      throw error
     }
   }
 
-  public func fetchChats(before date: Date) async {
-    guard let taxiChatRepository, let room else { return }
+  /// The server answers a request for chats through the socket, so a request that succeeds may
+  /// still bring nothing, such as when the socket isn't connected.
+  private func waitForChats() async throws {
+    let deadline = ContinuousClock.now + chatsTimeout
+    while !hasReceivedChats {
+      guard ContinuousClock.now < deadline else { throw NetworkError.timeout }
+      try await Task.sleep(for: .milliseconds(50))
+    }
+  }
 
-    await prepareSocketForChats()
+  public func fetchOlderChats() async throws -> Bool {
+    guard let taxiChatRepository, let room else { throw NetworkError.notFound }
+    guard let earliest = earliestChatTime(roomID: room.id) else { return false }
 
     do {
-      try await taxiChatRepository.fetchChats(roomID: room.id, before: date)
+      await prepareSocketForChats()
+      olderChats = nil
+      try await taxiChatRepository.fetchChats(roomID: room.id, before: earliest)
+
+      // As for the first chats, the answer comes through the socket, if it comes.
+      let deadline = ContinuousClock.now + chatsTimeout
+      while true {
+        if let olderChats {
+          guard olderChats.contains(where: { $0.roomID == room.id }) else { return false }
+          // Wait until they are in the chats too, or the next request would ask for them again.
+          if let time = earliestChatTime(roomID: room.id), time < earliest { return true }
+        }
+        guard ContinuousClock.now < deadline else { throw NetworkError.timeout }
+        try await Task.sleep(for: .milliseconds(50))
+      }
     } catch {
-      logger.error("Failed to fetch chats before \(date, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      logger.error("Failed to fetch older chats: \(error.localizedDescription, privacy: .public)")
+      throw error
     }
+  }
+
+  private func earliestChatTime(roomID: String) -> Date? {
+    flatChats.lazy.filter { $0.roomID == roomID }.map(\.time).min()
   }
 
   public func sendChat(_ content: String?, type: TaxiChat.ChatType) async throws {
@@ -155,6 +200,7 @@ public actor TaxiChatUseCase: TaxiChatUseCaseProtocol {
     let connectionStream = await taxiChatService.connectionStream()
     let serviceChatStream = await taxiChatService.chatStream()
     let serviceRoomUpdateStream = await taxiChatService.roomUpdateStream()
+    let olderChatsStream = await taxiChatService.olderChatsStream()
 
     // is socket(TaxiChatService) connected
     observationTasks.append(Task { [weak self] in
@@ -169,6 +215,13 @@ public actor TaxiChatUseCase: TaxiChatUseCaseProtocol {
       for await chats in serviceChatStream {
         guard let self else { return }
         await self.handleServiceChats(chats, roomID: roomID)
+      }
+    })
+
+    observationTasks.append(Task { [weak self] in
+      for await chats in olderChatsStream {
+        guard let self else { return }
+        await self.setOlderChats(chats)
       }
     })
 
@@ -210,16 +263,27 @@ public actor TaxiChatUseCase: TaxiChatUseCaseProtocol {
     }
   }
 
+  private func setOlderChats(_ chats: [TaxiChat]) {
+    olderChats = chats
+  }
+
   private func handleServiceChats(_ chats: [TaxiChat], roomID: String) async {
     // The socket's chats are shared by every room you are in, so a chat in another room must
     // not mark this one read: only read when this room's latest chat changes.
     let latestChat = chats.last { $0.roomID == roomID }
+    // Another of your rooms' chats don't mean this one's have arrived.
+    if chats.isEmpty || latestChat != nil { hasReceivedChats = true }
     if let latestChat, latestChat.time != lastReadChatTime {
       lastReadChatTime = latestChat.time
       try? await taxiChatRepository?.readChats(roomID: roomID)
     }
     flatChats = chats
     await chatBroadcaster.yield(chats)
+
+    // A chat sent after this room's couldn't be loaded would otherwise show without those before it.
+    if latestChat != nil, initialLoad == nil {
+      Task { try? await self.fetchInitialChats() }
+    }
   }
 
   private func handleRoomUpdate(roomID: String) async {

@@ -77,7 +77,7 @@ class LectureSearchViewModel {
   @ObservationIgnored private var lastQuery = Query()
   /// Bumped for every new search so a slow response cannot overwrite a newer one.
   @ObservationIgnored private var searchGeneration = 0
-  @ObservationIgnored private var selectedSemester: Semester?
+  @ObservationIgnored private(set) var selectedSemester: Semester?
   /// The search generation whose next page is being fetched, so `loadMore()` runs once at a time.
   /// Keyed by generation so a stale request from a previous search cannot block the new one.
   @ObservationIgnored private var loadingMoreGeneration: Int?

@@ -23,8 +23,10 @@ public struct DDayInlineWidgetView: View {
 			Text("Starts in \(daysUntil) days", bundle: .module)
 		case .semesterEnded:
 			Text("Semester ended", bundle: .module)
-		case .error:
+		case .signInRequired:
 			Text("Sign in Required", bundle: .module)
+		case .unavailable:
+			Text("Couldn't load D-Day", bundle: .module)
 		}
 	}
 }

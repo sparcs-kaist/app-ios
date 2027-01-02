@@ -12,6 +12,8 @@ import BuddyDomain
 struct LectureInformationSection: View {
   let lecture: Lecture
   let lectureClass: LectureClass?
+  /// Shows a row for the syllabus when set.
+  let onOpenSyllabus: (() -> Void)?
 
   @Environment(\.openCourse) private var openCourse
 
@@ -55,7 +57,10 @@ struct LectureInformationSection: View {
       if let lectureClass {
         LectureDetailRow(
           title: String(localized: "Classroom", bundle: .module),
-          description: "\(lectureClass.buildingCode) \(lectureClass.roomName)"
+          // Blank until the class is given a room.
+          description: lectureClass.location.trimmingCharacters(in: .whitespaces).isEmpty
+            ? String(localized: "Unknown", bundle: .module)
+            : lectureClass.location
         )
       }
       LectureDetailRow(title: String(localized: "Capacity", bundle: .module), description: String(lecture.capacity))
@@ -65,7 +70,35 @@ struct LectureInformationSection: View {
           .map { $0.description }
           .joined(separator: "\n")
       )
+      if let onOpenSyllabus {
+        syllabusRow(action: onOpenSyllabus)
+      }
     }
+  }
+
+  /// A `LectureDetailRow` to tap, with what it opens in place of a value.
+  @ViewBuilder
+  private func syllabusRow(action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      HStack {
+        Text("Syllabus", bundle: .module)
+          .foregroundStyle(.secondary)
+        Spacer()
+        HStack(spacing: 4) {
+          Text("View", bundle: .module)
+          Image(systemName: "chevron.right")
+            .font(.footnote.weight(.semibold))
+            .accessibilityHidden(true)
+        }
+        .foregroundStyle(.tint)
+      }
+      .font(.callout)
+      .padding(.vertical, 4)
+      // Up to the dividers, past the space between rows.
+      .contentShape(Rectangle().inset(by: -8))
+    }
+    .buttonStyle(.plain)
+    Divider()
   }
 
   private var viewCourseLabel: some View {

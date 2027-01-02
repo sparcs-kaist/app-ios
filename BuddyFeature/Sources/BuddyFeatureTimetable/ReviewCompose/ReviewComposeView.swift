@@ -15,7 +15,30 @@ import os
 private let logger = Logger(subsystem: "org.sparcs.soap", category: "ReviewComposeView")
 
 struct ReviewComposeView: View {
-  let lecture: Lecture
+  let lectureID: Int
+  let lectureName: String
+  /// The review being edited; `nil` when writing a new one.
+  let review: LectureReview?
+  /// Called once the review has been saved.
+  let onSave: () -> Void
+
+  init(
+    lectureID: Int,
+    lectureName: String,
+    editing review: LectureReview? = nil,
+    onSave: @escaping () -> Void = {}
+  ) {
+    self.lectureID = lectureID
+    self.lectureName = lectureName
+    self.review = review
+    self.onSave = onSave
+    if let review {
+      _grade = State(initialValue: Self.rating(from: review.grade))
+      _load = State(initialValue: Self.rating(from: review.load))
+      _speech = State(initialValue: Self.rating(from: review.speech))
+      _content = State(initialValue: review.content)
+    }
+  }
 
   @Environment(\.dismiss) private var dismiss
   @Injected(\.v2ReviewUseCase) private var reviewUseCase: ReviewUseCaseProtocol?
@@ -34,14 +57,16 @@ struct ReviewComposeView: View {
         TextField(
           "",
           text: $content,
-          prompt: Text("Share your thoughts on \(lecture.name)...", bundle: .module),
+          prompt: Text("Share your thoughts on \(lectureName)...", bundle: .module),
           axis: .vertical
         )
           .padding()
           .contentWidth()
       }
       .scrollDismissesKeyboard(.immediately)
-      .navigationTitle(String(localized: "Write a Review", bundle: .module))
+      .navigationTitle(review == nil
+        ? String(localized: "Write a Review", bundle: .module)
+        : String(localized: "Edit Review", bundle: .module))
       .scrollEdgeEffectStyle(.soft, for: .top)
       .navigationBarTitleDisplayMode(.inline)
       .safeAreaBar(edge: .top) {
@@ -87,6 +112,11 @@ struct ReviewComposeView: View {
         .buttonStyle(.glass)
       }
       .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(String(localized: "Close", bundle: .module), systemImage: "xmark", role: .close) {
+            dismiss()
+          }
+        }
         ToolbarItem(placement: .topBarTrailing) {
           Button(
             role: .confirm,
@@ -96,17 +126,29 @@ struct ReviewComposeView: View {
                 isUploading = true
                 defer { isUploading = false }
                 do {
-                  try await reviewUseCase
-                    .writeReview(
-                      lectureID: lecture.id,
-                      content: content,
-                      grade: grade,
-                      load: load,
-                      speech: speech
-                    )
+                  if let review {
+                    try await reviewUseCase
+                      .updateReview(
+                        reviewID: review.id,
+                        content: content,
+                        grade: grade,
+                        load: load,
+                        speech: speech
+                      )
+                  } else {
+                    try await reviewUseCase
+                      .writeReview(
+                        lectureID: lectureID,
+                        content: content,
+                        grade: grade,
+                        load: load,
+                        speech: speech
+                      )
+                  }
+                  onSave()
                   dismiss()
                 } catch {
-                  logger.error("Failed to write review: \(error.localizedDescription, privacy: .public)")
+                  logger.error("Failed to save review: \(error.localizedDescription, privacy: .public)")
                   showErrorAlert = true
                 }
               }
@@ -130,6 +172,17 @@ struct ReviewComposeView: View {
       })
     }
     .analyticsScreen(name: "Review Compose", class: String(describing: Self.self))
+  }
+
+  /// The picker's value for a review's letter.
+  private static func rating(from letter: String) -> Int {
+    switch letter {
+    case "B": 4
+    case "C": 3
+    case "D": 2
+    case "F": 1
+    default: 5
+    }
   }
 }
 

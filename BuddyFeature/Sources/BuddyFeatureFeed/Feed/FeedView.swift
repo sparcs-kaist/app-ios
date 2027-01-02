@@ -15,7 +15,11 @@ import FirebaseAnalytics
 
 public struct FeedView: View {
   @State private var viewModel: FeedViewModelProtocol = FeedViewModel()
-  @Binding private var path: NavigationPath
+  /// The post open over the tab bar.
+  @Binding private var openedPostID: String?
+  @State private var path = NavigationPath()
+  /// The comment to show on the post being opened, such as from a comment notification.
+  @Binding private var commentTarget: CommentTarget<String>?
   @Namespace private var namespace
 
   @State private var showSettingsSheet: Bool = false
@@ -28,19 +32,25 @@ public struct FeedView: View {
   @State private var imageAspects = FeedImageAspects()
   @State private var columnWidth: CGFloat = 0
 
-  public init(_ viewModel: FeedViewModelProtocol = FeedViewModel(), path: Binding<NavigationPath>) {
+  public init(
+    _ viewModel: FeedViewModelProtocol = FeedViewModel(),
+    openedPostID: Binding<String?>,
+    commentTarget: Binding<CommentTarget<String>?> = .constant(nil)
+  ) {
     self._viewModel = State(initialValue: viewModel)
-    self._path = path
+    self._openedPostID = openedPostID
+    self._commentTarget = commentTarget
   }
 
   /// Opens what a notification in the list is about: a Feed post here, an Ara post on the Boards tab.
   private func open(_ destination: InboxNotification.Destination) {
     switch destination {
-    case .feedPost(let id):
-      path.append(id)
+    case .feedPost(let id, let commentID):
+      commentTarget = CommentTarget(postID: id, commentID: commentID)
+      openedPostID = id
       refreshPost(id: id)
-    case .araPost(let id):
-      PendingDeepLink.post(.araPost(id: id))
+    case .araPost(let id, let commentID):
+      PendingDeepLink.post(.araPost(id: id, commentID: commentID))
     }
   }
 
@@ -52,16 +62,28 @@ public struct FeedView: View {
   public var body: some View {
     feedList
       .scrollEdgeEffectStyle(.soft, for: .top)
-      // The logo stands in for the title, which still names the screen for VoiceOver and the back
-      // button of the screens pushed from here.
+      // The logo stands in for the title, which still names the screen for VoiceOver.
       .navigationTitle(Text("Feed", bundle: .module))
       .toolbarTitleDisplayMode(.inline)
-      .navigationDestination(for: String.self) { postID in
-        postDestination(postID: postID)
-          .id(postID)
+      .pushOverTabBar(item: openedPost) { opened in
+        // Another post may take its place, such as from a notification.
+        let postID = openedPostID ?? opened.postID
+        PushOverTabBarStack(path: $path, backTitle: Text("Feed", bundle: .module)) {
+          postDestination(postID: postID)
+            .id(postID)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
+          if case .feedPost = notification.object as? DeepLink { return }
+          // Anything else opens in another tab, underneath.
+          openedPostID = nil
+        }
       }
       .onChange(of: viewModel.posts.map(\.id), initial: true) {
         imageAspects.prefetch(viewModel.posts)
+      }
+      // A comment that never turned up isn't scrolled to when the post is next opened.
+      .onChange(of: openedPostID == nil) { _, isClosed in
+        if isClosed { commentTarget = nil }
       }
       .task {
         guard viewModel.state == .loading else { return }
@@ -116,7 +138,7 @@ public struct FeedView: View {
       .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
         showNotificationsSheet = false
         showSettingsSheet = false
-        if case .feedPost(let id) = notification.object as? DeepLink {
+        if case .feedPost(let id, _) = notification.object as? DeepLink {
           refreshPost(id: id)
         }
       }
@@ -141,11 +163,7 @@ public struct FeedView: View {
           .navigationTransition(.zoom(sourceID: "ComposeView", in: namespace))
           .interactiveDismissDisabled()
       }
-      .alert(viewModel.alertState?.title ?? String(localized: "Error", bundle: .module), isPresented: $viewModel.isAlertPresented, actions: {
-        Button(String(localized: "Okay", bundle: .module), role: .close) { }
-      }, message: {
-        Text(viewModel.alertState?.message ?? String(localized: "Unexpected Error", bundle: .module))
-      })
+      .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
       .background {
         BackgroundGradientView(color: .accentColor)
           .ignoresSafeArea()
@@ -153,10 +171,17 @@ public struct FeedView: View {
       .analyticsScreen(name: "Feed", class: String(describing: Self.self))
   }
 
+  private var openedPost: Binding<OpenedPost?> {
+    Binding(
+      get: { openedPostID.map(OpenedPost.init) },
+      set: { openedPostID = $0?.postID }
+    )
+  }
+
   @ViewBuilder
   private func postDestination(postID: String) -> some View {
     if let post = postBinding(id: postID) {
-      FeedPostView(post: post, onDelete: {
+      FeedPostView(post: post, commentTarget: $commentTarget, onDelete: {
         deletedPostID = postID
         await viewModel.deletePost(postID: postID)
       })
@@ -198,7 +223,10 @@ public struct FeedView: View {
         case .loaded:
           contentView
         case .error(let message):
-          errorView(message: message)
+          LoadFailedView(String(localized: "Unable to Load Feed", bundle: .module), message: message) {
+            await viewModel.fetchInitialData()
+          }
+          .containerRelativeFrame(.vertical)
         }
       }
       .scrollTargetLayout()
@@ -224,7 +252,7 @@ public struct FeedView: View {
     ForEach($viewModel.posts) { $post in
       VStack(spacing: 0) {
         Button {
-          path.append(post.id)
+          openedPostID = post.id
         } label: {
           FeedPostRow(post: $post, onPostDeleted: { postID in
             Task {
@@ -268,14 +296,12 @@ public struct FeedView: View {
     .redacted(reason: .placeholder)
   }
 
-  private func errorView(message: String) -> some View {
-    ContentUnavailableView(
-      String(localized: "Error", bundle: .module),
-      systemImage: "questionmark.text.page",
-      description: Text(message)
-    )
-  }
+}
 
+/// The post open over the tab bar: the same screen whichever post it is.
+private struct OpenedPost: Identifiable {
+  let postID: String
+  var id: String { "post" }
 }
 
 private extension ToolbarContent {
@@ -293,36 +319,33 @@ private extension ToolbarContent {
   }
 }
 
-
+#if DEBUG
 // MARK: - Previews
 
 #Preview("Loading") {
-  @Previewable @State var path = NavigationPath()
-  NavigationStack(path: $path) {
-    FeedView(PreviewFeedViewModel(state: .loading, posts: FeedPost.mockList), path: $path)
+  NavigationStack {
+    FeedView(PreviewFeedViewModel(state: .loading, posts: FeedPost.mockList), openedPostID: .constant(nil))
   }
 }
 
 #Preview("Loaded") {
-  @Previewable @State var path = NavigationPath()
-  NavigationStack(path: $path) {
-    FeedView(PreviewFeedViewModel(state: .loaded, posts: FeedPost.mockList), path: $path)
+  NavigationStack {
+    FeedView(PreviewFeedViewModel(state: .loaded, posts: FeedPost.mockList), openedPostID: .constant(nil))
   }
 }
 
 #Preview("Error") {
-  @Previewable @State var path = NavigationPath()
-  NavigationStack(path: $path) {
-    FeedView(PreviewFeedViewModel(state: .error(message: "Something went wrong")), path: $path)
+  NavigationStack {
+    FeedView(PreviewFeedViewModel(state: .error(message: "Something went wrong")), openedPostID: .constant(nil))
   }
 }
 
 #Preview("Empty") {
-  @Previewable @State var path = NavigationPath()
-  NavigationStack(path: $path) {
-    FeedView(PreviewFeedViewModel(state: .loaded, posts: []), path: $path)
+  NavigationStack {
+    FeedView(PreviewFeedViewModel(state: .loaded, posts: []), openedPostID: .constant(nil))
   }
 }
+#endif
 
 /// Fetches a post the Feed hasn't loaded; the post's own view replaces this once it arrives.
 private struct FeedPostLoadingView: View {
@@ -334,14 +357,8 @@ private struct FeedPostLoadingView: View {
   var body: some View {
     Group {
       if let errorMessage {
-        ContentUnavailableView {
-          Label(String(localized: "Unable to Load Post", bundle: .module), systemImage: "exclamationmark.triangle")
-        } description: {
-          Text(errorMessage)
-        } actions: {
-          Button(String(localized: "Try Again", bundle: .module)) {
-            Task { await fetch() }
-          }
+        LoadFailedView(String(localized: "Unable to Load Post", bundle: .module), message: errorMessage) {
+          await fetch()
         }
       } else {
         ProgressView()

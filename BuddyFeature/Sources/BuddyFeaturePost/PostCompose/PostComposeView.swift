@@ -37,13 +37,15 @@ struct PostComposeView: View {
   @State private var errorMessage: String = ""
 
   @State private var isUploading: Bool = false
+  /// Whether photos that were picked are still being loaded, and would be missing from the post.
+  @State private var isLoadingPhotos: Bool = false
 
-  /// Called once an edit is saved, so the post can be fetched again.
+  /// Called once the post is written or an edit saved, so what shows it can be fetched again.
   private let onSaved: () -> Void
 
-  init(board: AraBoard) {
+  init(board: AraBoard, onSaved: @escaping () -> Void = {}) {
     _viewModel = State(initialValue: PostComposeViewModel(board: board))
-    self.onSaved = {}
+    self.onSaved = onSaved
   }
 
   /// Edits `post`. Its board, topic and name type can't change.
@@ -170,9 +172,7 @@ struct PostComposeView: View {
                 defer { isUploading = false }
                 do {
                   try await viewModel.submit()
-                  if isEditingPost {
-                    onSaved()
-                  }
+                  onSaved()
                   dismiss()
                 } catch {
                   logger.error("Failed to write post: \(error.localizedDescription, privacy: .public)")
@@ -182,7 +182,7 @@ struct PostComposeView: View {
               }
             },
             label: {
-              if isUploading {
+              if isUploading || isLoadingPhotos {
                 ProgressView()
               } else {
                 Label(String(localized: "Done", bundle: .module), systemImage: "arrow.up")
@@ -191,7 +191,7 @@ struct PostComposeView: View {
           )
           .disabled(viewModel.title.isEmpty)
           .disabled(viewModel.editor.isEmpty)
-          .disabled(isUploading)
+          .disabled(isUploading || isLoadingPhotos)
         }
       }
       .safeAreaBar(edge: .bottom) {
@@ -219,7 +219,9 @@ struct PostComposeView: View {
       }
       .onChange(of: pickedPhotos) { _, items in
         guard !items.isEmpty else { return }
+        isLoadingPhotos = true
         Task {
+          defer { isLoadingPhotos = false }
           var images: [UIImage] = []
           for item in items {
             if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
@@ -229,6 +231,10 @@ struct PostComposeView: View {
           // Placed at the cursor, like a photo added in Notes.
           viewModel.editor.insertImages(images)
           pickedPhotos = []
+          if images.count < items.count {
+            errorMessage = String(localized: "Some photos couldn't be loaded. Try adding them again.", bundle: .module)
+            showErrorAlert = true
+          }
         }
       }
       .alert(String(localized: "Error", bundle: .module), isPresented: $showErrorAlert, actions: {

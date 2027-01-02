@@ -24,7 +24,9 @@ struct MainView: View {
 
   @State private var selectedTab: TabSelection = .feed
 
-  @State private var feedPath = NavigationPath()
+  @State private var openedFeedPostID: String?
+  /// The comment to show on the Feed post being opened, such as from a comment notification.
+  @State private var feedCommentTarget: CommentTarget<String>?
   @State private var boardListPath = NavigationPath()
   @State private var taxiPath = NavigationPath()
   @State private var searchPath = NavigationPath()
@@ -44,14 +46,20 @@ struct MainView: View {
   var body: some View {
     TabView(selection: $selectedTab) {
       Tab("Feed", systemImage: "text.rectangle.page", value: .feed) {
-        NavigationStack(path: $feedPath) {
-          FeedView(feedViewModel, path: $feedPath)
+        NavigationStack {
+          FeedView(feedViewModel, openedPostID: $openedFeedPostID, commentTarget: $feedCommentTarget)
         }
       }
 
       Tab("Boards", systemImage: "tray.full", value: .board) {
         NavigationStack(path: $boardListPath) {
-          BoardListView(boardListViewModel, deepLinkedPost: $viewModel.deepLinkedPost)
+          BoardListView(
+            boardListViewModel,
+            deepLinkedPost: $viewModel.deepLinkedPost,
+            commentTarget: $viewModel.araCommentTarget,
+            linkAlert: viewModel.postAlertState,
+            isLinkAlertPresented: $viewModel.isPostAlertPresented
+          )
         }
       }
 
@@ -90,17 +98,14 @@ struct MainView: View {
 //      }
 //
 //    }
-    .onOpenURL { url in
-      guard let deepLink = DeepLink(url: url) else { return }
-      PendingDeepLink.post(deepLink)
-    }
     .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { notification in
       guard let deepLink = notification.object as? DeepLink else { return }
       _ = PendingDeepLink.take()
       handle(deepLink: deepLink)
     }
     .onAppear {
-      // Raised by an App Intent before this view existed, e.g. on a cold launch.
+      // Raised before this view existed, e.g. by an App Intent on a cold launch, or by a link
+      // opened while signed out.
       if let deepLink = PendingDeepLink.take() { handle(deepLink: deepLink) }
     }
     .alert(viewModel.alertState?.title ?? "Error", isPresented: $viewModel.isAlertPresented) {
@@ -131,16 +136,16 @@ struct MainView: View {
       Task {
         await viewModel.resolveTaxiChat(roomID: roomID)
       }
-    case .araPost(let id):
+    case .araPost(let id, let commentID):
       selectedTab = .board
       Task {
-        await viewModel.resolvePost(id: id)
+        await viewModel.resolvePost(id: id, commentID: commentID)
       }
-    case .feedPost(let id):
+    case .feedPost(let id, let commentID):
       // Opened as if chosen from the Feed, such as from a comment notification.
       selectedTab = .feed
-      feedPath = NavigationPath()
-      feedPath.append(id)
+      feedCommentTarget = CommentTarget(postID: id, commentID: commentID)
+      openedFeedPostID = id
     case .timetable:
       selectedTab = .timetable
     }
@@ -151,7 +156,7 @@ struct MainView: View {
   private var isTabViewAccessoryEnabled: Bool {
     switch selectedTab {
     case .feed:
-      return feedPath.isEmpty
+      return openedFeedPostID == nil
     case .board:
       return boardListPath.isEmpty
     case .taxi:

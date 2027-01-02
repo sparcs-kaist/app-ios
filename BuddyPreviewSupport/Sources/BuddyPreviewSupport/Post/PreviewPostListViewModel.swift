@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 14/02/2026.
 //
 
+#if DEBUG
 import Foundation
 import BuddyDomain
 
@@ -47,4 +48,4 @@ public final class PreviewPostListViewModel: PostListViewModelProtocol {
 
   public func bind() { }
 }
-
+#endif

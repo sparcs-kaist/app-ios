@@ -11,6 +11,8 @@ import Foundation
 public protocol TaxiChatListViewModelProtocol: Observable {
   // MARK: - ViewModel Properties
   var state: TaxiChatListViewState { get }
+  var alertState: AlertState? { get set }
+  var isAlertPresented: Bool { get set }
   var taxiUser: TaxiUser? { get }
   /// Unread chats by room ID. Rooms with none may be missing.
   var unreadCounts: [String: Int] { get }

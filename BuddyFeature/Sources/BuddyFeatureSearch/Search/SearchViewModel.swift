@@ -33,6 +33,9 @@ class SearchViewModel {
   var taxiRooms: [TaxiRoom] = []
 
   var state: ViewState = .loaded
+  /// Why each section that couldn't be fetched wasn't. One server being down takes away only its
+  /// own section, so `state` is an error only when nothing in the chosen scope arrived.
+  private(set) var sectionErrors: [SearchScope: String] = [:]
 
   // Infinite Scroll Properties
   var isLoadingMore: Bool = false
@@ -98,6 +101,10 @@ class SearchViewModel {
   /// Courses are only listed in the All and Courses scopes.
   private var showsCourses: Bool {
     searchScope == .all || searchScope == .courses
+  }
+
+  private var shownSections: [SearchScope] {
+    searchScope == .all ? [.courses, .posts, .taxi] : [searchScope]
   }
 
   private var keyword: String {
@@ -234,7 +241,7 @@ class SearchViewModel {
     if needsFullFetch || (needsCourseFetch && showsCourses) {
       startFetch(debounced: false)
     } else {
-      state = .loaded
+      finishLoading()
     }
   }
 
@@ -247,6 +254,7 @@ class SearchViewModel {
       courses.removeAll()
       posts.removeAll()
       taxiRooms.removeAll()
+      sectionErrors.removeAll()
       state = .loaded
       return
     }
@@ -261,79 +269,109 @@ class SearchViewModel {
         await self.fetchAll(generation: generation)
       } else {
         await self.fetchCoursesIfShown(generation: generation)
+        guard generation == self.fetchGeneration else { return }
+        self.finishLoading()
       }
     }
   }
 
   private func fetchAll(generation: Int) async {
-    guard let taxiRoomRepository, let araBoardUseCase, let taxiLocationUseCase else { return }
     let keyword = self.keyword
 
     // Posts and rides are only ever matched by keyword.
     guard !keyword.isEmpty else {
       posts.removeAll()
       taxiRooms.removeAll()
+      sectionErrors[.posts] = nil
+      sectionErrors[.taxi] = nil
       hasMorePages = false
       needsFullFetch = false
       await fetchCoursesIfShown(generation: generation)
+      guard generation == fetchGeneration else { return }
+      finishLoading()
       return
     }
     state = .loading
 
+    async let courseFetch: Void = fetchCoursesIfShown(generation: generation)
+    async let postFetch = fetchPosts(matching: keyword)
+    async let roomFetch = fetchRooms(matching: keyword)
+    let (_, postResult, roomResult) = await (courseFetch, postFetch, roomFetch)
+    guard generation == fetchGeneration else { return }
+
+    switch postResult {
+    case .success(let page):
+      totalPages = page.pages
+      currentPage = page.currentPage
+      posts = page.results
+      hasMorePages = currentPage < totalPages
+      sectionErrors[.posts] = nil
+    case .failure(let error):
+      logger.error("Failed to search posts: \(error.localizedDescription, privacy: .public)")
+      posts.removeAll()
+      hasMorePages = false
+      sectionErrors[.posts] = error.localizedDescription
+    }
+
+    switch roomResult {
+    case .success(let rooms):
+      taxiRooms = rooms
+      sectionErrors[.taxi] = nil
+    case .failure(let error):
+      logger.error("Failed to search rides: \(error.localizedDescription, privacy: .public)")
+      taxiRooms.removeAll()
+      sectionErrors[.taxi] = error.localizedDescription
+    }
+
+    // What failed is tried again the next time the scope changes.
+    needsFullFetch = sectionErrors[.posts] != nil || sectionErrors[.taxi] != nil
+    finishLoading()
+  }
+
+  private func fetchPosts(matching keyword: String) async -> Result<AraPostPage, Error> {
+    guard let araBoardUseCase else { return .failure(NetworkError.unauthorized) }
     do {
-      let postPage = try await araBoardUseCase.fetchPosts(
+      return .success(try await araBoardUseCase.fetchPosts(
         type: .all,
         page: 1,
         pageSize: pageSize,
         searchKeyword: keyword
-      )
-      let fetchedRooms = try await taxiRoomRepository.fetchRooms()
-
-      try await taxiLocationUseCase.fetchLocations()
-      let matchedLocations = await taxiLocationUseCase.queryLocation(keyword)
-
-      var added: Set<TaxiRoom> = []
-      var matchedRooms: [TaxiRoom] = []
-
-      for room in fetchedRooms {
-        for location in matchedLocations {
-          if (room.source.id == location.id || room.destination.id == location.id) && added.insert(room).inserted {
-            matchedRooms.append(room)
-          }
-        }
-        if room.title.lowercased().contains(keyword.lowercased()) && added.insert(room).inserted {
-          matchedRooms.append(room)
-        }
-      }
-
-      guard generation == fetchGeneration else { return }
-      self.totalPages = postPage.pages
-      self.currentPage = postPage.currentPage
-      self.posts = postPage.results
-      self.hasMorePages = currentPage < totalPages
-      self.taxiRooms = matchedRooms
-      self.needsFullFetch = false
-
-      await fetchCoursesIfShown(generation: generation)
+      ))
     } catch {
-      guard generation == fetchGeneration else { return }
-      logger.error("Failed to load search results: \(error.localizedDescription, privacy: .public)")
-      state = .error(message: error.localizedDescription)
+      return .failure(error)
+    }
+  }
+
+  /// The rides with a title, or a place they leave from or go to, matching `keyword`.
+  private func fetchRooms(matching keyword: String) async -> Result<[TaxiRoom], Error> {
+    guard let taxiRoomRepository, let taxiLocationUseCase else { return .failure(NetworkError.unauthorized) }
+    do {
+      let rooms = try await taxiRoomRepository.fetchRooms()
+      try await taxiLocationUseCase.fetchLocations()
+      let locationIDs = Set(await taxiLocationUseCase.queryLocation(keyword).map(\.id))
+
+      return .success(rooms.filter { room in
+        locationIDs.contains(room.source.id)
+          || locationIDs.contains(room.destination.id)
+          || room.title.lowercased().contains(keyword.lowercased())
+      })
+    } catch {
+      return .failure(error)
     }
   }
 
   /// Leaves courses stale in the Posts and Rides scopes; `needsCourseFetch` stays set, so they are
   /// fetched once a scope that lists them is chosen.
   private func fetchCoursesIfShown(generation: Int) async {
-    guard showsCourses else {
-      state = .loaded
-      return
-    }
+    guard showsCourses else { return }
     await fetchCourses(generation: generation)
   }
 
   private func fetchCourses(generation: Int) async {
-    guard let courseUseCase else { return }
+    guard let courseUseCase else {
+      sectionErrors[.courses] = NetworkError.unauthorized.localizedDescription
+      return
+    }
     let query = lastCourseQuery
     state = .loading
 
@@ -345,11 +383,21 @@ class SearchViewModel {
       self.hasMoreCourses = page.count == Self.coursePageSize
       // The query may have changed meanwhile, if the scope was switched while this was in flight.
       self.needsCourseFetch = query != lastCourseQuery
-      self.state = .loaded
+      self.sectionErrors[.courses] = nil
     } catch {
       guard generation == fetchGeneration else { return }
       logger.error("Failed to load courses: \(error.localizedDescription, privacy: .public)")
-      state = .error(message: error.localizedDescription)
+      courses.removeAll()
+      sectionErrors[.courses] = error.localizedDescription
+    }
+  }
+
+  private func finishLoading() {
+    let errors = shownSections.compactMap { sectionErrors[$0] }
+    if let message = errors.first, errors.count == shownSections.count {
+      state = .error(message: message)
+    } else {
+      state = .loaded
     }
   }
 

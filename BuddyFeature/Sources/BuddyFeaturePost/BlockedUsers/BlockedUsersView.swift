@@ -9,6 +9,7 @@ import SwiftUI
 import Observation
 import Factory
 import BuddyDomain
+import BuddyFeatureShared
 import os
 
 private let logger = Logger(subsystem: "org.sparcs.soap", category: "BlockedUsersView")
@@ -25,15 +26,9 @@ public struct BlockedUsersView: View {
       case .loading:
         ProgressView()
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-      case .failed(let message):
-        ContentUnavailableView {
-          Label(String(localized: "Error", bundle: .module), systemImage: "wifi.exclamationmark")
-        } description: {
-          Text(message)
-        } actions: {
-          Button(String(localized: "Try Again", bundle: .module)) {
-            Task { await model.load() }
-          }
+      case .error(let message):
+        LoadFailedView(String(localized: "Unable to Load Blocked Users", bundle: .module), message: message) {
+          await model.load()
         }
       case .loaded(let users) where users.isEmpty:
         ContentUnavailableView(
@@ -58,14 +53,7 @@ public struct BlockedUsersView: View {
     }
     .navigationTitle(String(localized: "Blocked Users", bundle: .module))
     .navigationBarTitleDisplayMode(.inline)
-    .alert(
-      model.alertState?.title ?? String(localized: "Error", bundle: .module),
-      isPresented: $model.isAlertPresented
-    ) {
-      Button(String(localized: "Okay", bundle: .module), role: .close) { }
-    } message: {
-      Text(model.alertState?.message ?? "")
-    }
+    .failureAlert(model.alertState, isPresented: $model.isAlertPresented)
     .task { await model.load() }
     .refreshable { await model.load() }
   }
@@ -95,30 +83,40 @@ private struct BlockedUserRow: View {
 /// The block list, and unblocking from it.
 @MainActor
 @Observable
-final class BlockedUsersModel {
-  enum State: Equatable {
+final class BlockedUsersModel: ContentLoading {
+  enum State: FailableState, Equatable {
     case loading
     case loaded([AraBlockedUser])
-    case failed(message: String)
+    case error(message: String)
+
+    var isError: Bool {
+      if case .error = self { true } else { false }
+    }
   }
 
-  private(set) var state: State = .loading
+  var state: State = .loading
   var alertState: AlertState?
   var isAlertPresented = false
+
+  var hasContent: Bool {
+    if case .loaded = state { true } else { false }
+  }
 
   @ObservationIgnored @Injected(\.araUserRepository) private var araUserRepository: AraUserRepositoryProtocol?
   @ObservationIgnored @Injected(\.analyticsService) private var analyticsService: AnalyticsServiceProtocol?
 
   func load() async {
     guard let araUserRepository else { return }
-    if case .failed = state { state = .loading }
-    do {
-      state = .loaded(try await araUserRepository.fetchBlockedUsers())
-    } catch {
-      logger.error("Failed to fetch blocked users: \(error.localizedDescription, privacy: .public)")
-      // A refresh that fails keeps the list already shown.
-      if case .loaded = state { return }
-      state = .failed(message: String(localized: "Failed to load blocked users.", bundle: .module))
+    await load(
+      failureTitle: String(localized: "Unable to Load Blocked Users", bundle: .module),
+      retry: { [weak self] in await self?.load() }
+    ) {
+      do {
+        state = .loaded(try await araUserRepository.fetchBlockedUsers())
+      } catch {
+        logger.error("Failed to fetch blocked users: \(error.localizedDescription, privacy: .public)")
+        throw error
+      }
     }
   }
 

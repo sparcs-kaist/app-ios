@@ -48,6 +48,9 @@ public struct UpcomingClassSmallWidgetView: View {
     } else if entry.signInRequired {
       Text("Sign in to see upcoming classes.", bundle: .module)
         .multilineTextAlignment(.center)
+    } else if entry.loadFailed {
+      Text("Couldn't load your classes. Open Buddy to try again.", bundle: .module)
+        .multilineTextAlignment(.center)
     } else {
       VStack(alignment: .leading) {
         Text(Date.now.formatted(.dateTime.weekday(.wide)))

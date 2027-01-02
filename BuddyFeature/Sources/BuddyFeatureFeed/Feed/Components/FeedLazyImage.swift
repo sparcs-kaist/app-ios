@@ -15,6 +15,7 @@ struct FeedLazyImage: View {
   let maxHeight: CGFloat
   let onTap: () -> Void
 
+  @Environment(\.redactionReasons) private var redactionReasons
   @Environment(SpoilerContents.self) private var spoilerContents
   @Environment(FeedImageAspects.self) private var imageAspects: FeedImageAspects?
 
@@ -28,8 +29,13 @@ struct FeedLazyImage: View {
     imageAspects?.aspect(for: item) ?? placeholderAspect
   }
 
+  /// Loading placeholders use mock posts, whose pictures should not be fetched.
+  private var isPlaceholder: Bool {
+    redactionReasons.contains(.placeholder)
+  }
+
   var body: some View {
-    LazyImage(url: item.url) { state in
+    LazyImage(url: isPlaceholder ? nil : item.url) { state in
       Group {
         if let swiftUIImage = state.image {
           // Try to get the real pixel size to decide fit vs fill
@@ -45,7 +51,7 @@ struct FeedLazyImage: View {
             .background(Color(.systemBackground))
             .frame(width: cell.width, height: cell.height)
             .background(Color(.secondarySystemBackground))
-        } else if state.error != nil {
+        } else if state.error != nil, !isPlaceholder {
           let size = fitSize(aspect: placeholderAspect)
           Placeholder(width: size.width, height: size.height, systemImage: "exclamationmark.triangle")
         } else {

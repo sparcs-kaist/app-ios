@@ -113,8 +113,10 @@ struct WeekTimetableView: View {
   }
 }
 
+#if DEBUG
 #Preview {
   NavigationStack {
     WeekTimetableView(timetable: .mockList[0]) { _ in }
   }
 }
+#endif

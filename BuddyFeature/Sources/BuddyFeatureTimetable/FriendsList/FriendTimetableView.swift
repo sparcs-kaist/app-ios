@@ -61,16 +61,15 @@ struct FriendTimetableView: View {
       }
     }
     .task { await viewModel.load() }
-    .alert(item: $viewModel.alertState) { state in
-      Alert(
-        title: Text(state.title),
-        message: Text(state.message),
-        dismissButton: .default(Text("OK", bundle: .module))
-      )
-    }
+    .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
     .sheet(item: $selectedLecture) { item in
       NavigationStack {
-        LectureDetailView(lecture: item.lecture, onAdd: nil, lectureClass: item.lectureClass)
+        LectureDetailView(
+          lecture: item.lecture,
+          onAdd: nil,
+          lectureClass: item.lectureClass,
+          syllabusURL: shownTerm.flatMap { item.lecture.syllabusURL(year: $0.year, semester: $0.semester) }
+        )
           .toolbar {
             ToolbarItem(placement: .cancellationAction) {
               Button(String(localized: "Close", bundle: .module), systemImage: "xmark", role: .close) {
@@ -83,6 +82,12 @@ struct FriendTimetableView: View {
       .presentationDetents([.medium, .large])
       .trailingPresentationPlacement()
     }
+  }
+
+  /// The semester of the timetable on screen, which the menu is ahead of while another loads.
+  private var shownTerm: FriendTimetableTerm? {
+    guard case .loaded(let friendTimetable) = viewModel.state else { return nil }
+    return friendTimetable.term
   }
 
   /// Whether the friend is in class, as their row in the friends list says, kept current by
@@ -121,7 +126,7 @@ struct FriendTimetableView: View {
 
   @ViewBuilder
   private func content(gridHeight: CGFloat, isWide: Bool) -> some View {
-    switch viewModel.viewState {
+    switch viewModel.state {
     case .loading:
       // The loaded layout with placeholder lectures, so the grid and list don't pop in.
       timetableLayout(Self.placeholder, gridHeight: gridHeight, isWide: isWide)
@@ -136,14 +141,8 @@ struct FriendTimetableView: View {
         Text("\(viewModel.friend.name) hasn’t shared a timetable or enrolled in any lectures yet.", bundle: .module)
       }
     case .error(let message):
-      ContentUnavailableView {
-        Label(String(localized: "Unable to Load Timetable", bundle: .module), systemImage: "exclamationmark.triangle")
-      } description: {
-        Text(message)
-      } actions: {
-        Button(String(localized: "Try Again", bundle: .module)) {
-          Task { await viewModel.load() }
-        }
+      LoadFailedView(String(localized: "Unable to Load Timetable", bundle: .module), message: message) {
+        await viewModel.load()
       }
     case .loaded(let friendTimetable):
       timetableLayout(friendTimetable, gridHeight: gridHeight, isWide: isWide)
@@ -291,12 +290,12 @@ struct FriendTimetableView: View {
   }
 
   private var showsSemesterMenu: Bool {
-    !viewModel.terms.isEmpty || viewModel.viewState == .loading
+    !viewModel.terms.isEmpty || viewModel.state == .loading
   }
 
   /// The semesters, or a semester's timetable, loading.
   private var isLoadingTerm: Bool {
-    viewModel.isLoadingTimetable || viewModel.viewState == .loading
+    viewModel.isLoadingTimetable || viewModel.state == .loading
   }
 
   private func showLecture(_ item: LectureItem) {

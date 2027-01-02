@@ -29,6 +29,12 @@ struct ContentView: View {
       await viewModel.onActivation()
     }
     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
+    // Here rather than in the main screen, which isn't there while signed out: the link then waits
+    // until you have signed in.
+    .onOpenURL { url in
+      guard let deepLink = DeepLink(url: url) else { return }
+      PendingDeepLink.post(deepLink)
+    }
     .onChange(of: scenePhase) { oldPhase, newPhase in
       guard newPhase == .active, oldPhase != .active else { return }
       Task {

@@ -84,8 +84,10 @@ public struct DDaySmallWidgetView: View {
 					Spacer()
 				}
 			}
-		case .error:
+		case .signInRequired:
 			signInRequiredView
+		case .unavailable:
+			unavailableView
 		}
 	}
 	
@@ -105,5 +107,17 @@ public struct DDaySmallWidgetView: View {
 	private var signInRequiredView: some View {
 		Text("Sign in to check D-Day.", bundle: .module)
 			.multilineTextAlignment(.center)
+	}
+
+	private var unavailableView: some View {
+		VStack(spacing: 6) {
+			Image(systemName: "exclamationmark.triangle")
+				.font(.title2)
+
+			Text("Couldn't load D-Day. Open Buddy to try again.", bundle: .module)
+				.font(.footnote)
+				.multilineTextAlignment(.center)
+		}
+		.foregroundStyle(.secondary)
 	}
 }

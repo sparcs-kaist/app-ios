@@ -39,14 +39,8 @@ public struct DepartmentPicker: View {
         ProgressView()
           .frame(maxWidth: .infinity)
       case .error(let message):
-        ContentUnavailableView {
-          Label(String(localized: "Unable to Load Departments", bundle: .module), systemImage: "exclamationmark.circle")
-        } description: {
-          Text(message)
-        } actions: {
-          Button(String(localized: "Retry", bundle: .module)) {
-            Task { await onRetry() }
-          }
+        LoadFailedView(String(localized: "Unable to Load Departments", bundle: .module), message: message) {
+          await onRetry()
         }
       case .loaded:
         DepartmentSelectionSections(

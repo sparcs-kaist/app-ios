@@ -52,6 +52,12 @@ public struct ClassesOnDayIntent: AppIntent {
   public init() {}
 
   public func perform() async throws -> some ProvidesDialog & ShowsSnippetView {
+    guard !TokenStorage().isSignedOut else {
+      return .result(
+        dialog: "Sign in to Buddy to see your classes.",
+        view: ClassesOnDaySnippetView(events: [])
+      )
+    }
     guard let active = await ActiveTimetableResolver.app()?.resolve() else {
       return .result(
         dialog: "Buddy couldn't load your timetable. Open Buddy and try again.",

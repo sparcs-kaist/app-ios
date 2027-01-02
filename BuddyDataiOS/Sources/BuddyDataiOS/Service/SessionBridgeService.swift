@@ -43,6 +43,11 @@ public final class SessionBridgeService: NSObject, WCSessionDelegate, SessionBri
     }
   }
 
+  public func clearTimetable() {
+    // Empty data rather than a missing key, as for the credit summary below.
+    send([BridgeKeys.timetable: Data()], includingSelectedTheme: false)
+  }
+
   public func updateSelectedTheme() {
     send([:], includingSelectedTheme: true)
   }

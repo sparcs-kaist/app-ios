@@ -18,9 +18,9 @@ struct ChatGeneralMessage: View {
 
       switch type {
       case .entrance:
-        Text("\(authorName ?? "unknown") has joined", bundle: .module)
+        Text("\(authorName ?? String(localized: "Unknown", bundle: .module)) has joined", bundle: .module)
       case .exit:
-        Text("\(authorName ?? "unknown") has left", bundle: .module)
+        Text("\(authorName ?? String(localized: "Unknown", bundle: .module)) has left", bundle: .module)
       default:
         EmptyView()
       }

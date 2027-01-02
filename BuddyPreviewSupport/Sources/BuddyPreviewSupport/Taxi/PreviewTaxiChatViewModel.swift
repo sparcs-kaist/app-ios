@@ -5,6 +5,7 @@
 //  Created by 하정우 on 3/7/26.
 //
 
+#if DEBUG
 import Foundation
 import BuddyDomain
 import UIKit
@@ -25,12 +26,16 @@ public final class PreviewTaxiChatViewModel: TaxiChatViewModelProtocol {
   public var isLeaveRoomAvailable: Bool = true
   public var isCommitSettlementAvailable: Bool = true
   public var isCommitPaymentAvailable: Bool = true
+  public var hasBankAccount: Bool = true
+  public var isSendBankAccountAvailable: Bool = false
   public var isArrivalToggleEnabled: Bool = true
   public var isArrived: Bool = false
   public var hasCarrier: Bool = true
   public var arrivedCount: Int = 1
   public var account: String? = TaxiUser.mock.account
-  public var topChatID: String?
+  public var isAccountUnknown: Bool = false
+  public var isLoadingOlderChats: Bool = false
+  public var hasOlderChatsFailed: Bool = false
   
   public init(state: TaxiChatViewState) {
     self.state = state
@@ -39,12 +44,15 @@ public final class PreviewTaxiChatViewModel: TaxiChatViewModelProtocol {
   public func setup() async { }
   public func enterChat() { }
   public func exitChat() { }
-  public func loadMoreChats() async { }
+  public func loadOlderChats() async { }
+  public func retryOlderChats() async { }
   public func fetchInitialChats() async { }
   public func sendChat(_ message: String, type: TaxiChat.ChatType) { }
   public func leaveRoom() async throws { }
   public func commitSettlement(settlementAmount: Int) { }
   public func commitPayment() { }
+  public func refreshTaxiUser() async { }
+  public func sendBankAccount() async { }
   public func updateArrival(isArrived: Bool) {
     self.isArrived = isArrived
   }
@@ -116,3 +124,4 @@ private extension PreviewTaxiChatViewModel {
     ]
   }
 }
+#endif

@@ -99,7 +99,7 @@ private struct GradeEntryLectureList: View {
 	let grade: (Lecture) -> Binding<LectureGrade?>
 
 	var body: some View {
-		VStack(alignment: .leading) {
+		VStack(alignment: .leading, spacing: 10) {
 			Text("\(lectures.count) Lectures", bundle: .module)
 				.font(.title3)
 				.fontWeight(.bold)
@@ -184,6 +184,7 @@ private extension LectureGrade {
 	}
 }
 
+#if DEBUG
 #Preview {
 	let item = TakenSemester(id: "2025-Autumn", title: "2025 Autumn", semester: nil)
 	let timetable = Timetable.mockList[0]
@@ -199,3 +200,4 @@ private extension LectureGrade {
 		)
 	}
 }
+#endif

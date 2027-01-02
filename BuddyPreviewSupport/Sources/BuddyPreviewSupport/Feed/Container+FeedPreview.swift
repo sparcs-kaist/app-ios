@@ -3,6 +3,7 @@
 //  BuddyPreviewSupport
 //
 
+#if DEBUG
 import Factory
 import BuddyDomain
 
@@ -16,3 +17,4 @@ extension Container {
     Container.shared.feedImageUseCase.preview { nil }
   }
 }
+#endif

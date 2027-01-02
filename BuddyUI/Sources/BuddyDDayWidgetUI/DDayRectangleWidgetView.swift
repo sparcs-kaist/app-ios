@@ -84,8 +84,10 @@ public struct DDayRectangleWidgetView: View {
 					.frame(height: 8)
 					.padding(.top, 4)
 			}
-		case .error:
+		case .signInRequired:
 			signInRequiredView
+		case .unavailable:
+			unavailableView
 		}
 	}
 	
@@ -105,6 +107,30 @@ public struct DDayRectangleWidgetView: View {
 			
 			HStack {
 				Text("Open Buddy on your iPhone to continue", bundle: .module)
+					.multilineTextAlignment(.leading)
+				Spacer()
+			}
+			.minimumScaleFactor(0.8)
+		}
+	}
+
+	private var unavailableView: some View {
+		VStack(alignment: .leading, spacing: 2) {
+			HStack(alignment: .center) {
+				Circle()
+					.frame(width: 12, height: 12)
+					.padding(.top, 2)
+
+				Text("Couldn't load D-Day", bundle: .module)
+					.minimumScaleFactor(0.75)
+					.lineLimit(1)
+					.fontWeight(.semibold)
+			}
+			.foregroundStyle(accentColor)
+			.widgetAccentable()
+
+			HStack {
+				Text("Open Buddy to try again", bundle: .module)
 					.multilineTextAlignment(.leading)
 				Spacer()
 			}

@@ -21,12 +21,14 @@ protocol TaxiSettingsViewModelProtocol: Observable {
   var residence: String { get set }
   var showBadge: Bool { get set }
   var showAlert: Bool { get set }
-  var alertContent: LocalizedStringResource { get set }
+  var alertContent: String { get set }
+  var isSaving: Bool { get }
   var user: TaxiUser? { get }
   var state: TaxiSettingsViewModel.ViewState { get }
 
   func fetchUser() async
-  func editInformation() async
+  /// Saves what changed. Returns false, with an alert naming what failed, unless all of it was saved.
+  func editInformation() async -> Bool
 }
 
 @Observable
@@ -37,13 +39,23 @@ class TaxiSettingsViewModel: TaxiSettingsViewModelProtocol {
     case error(message: LocalizedStringResource)
   }
 
-  enum ErrorType {
-    case fetch
-    case bank
+  private enum Field {
+    case bankAccount
+    case phoneNumber
     case badge
-    case phone
     case nickname
     case residence
+
+    /// Matches the field's label in the form.
+    var title: String {
+      switch self {
+      case .bankAccount: String(localized: "Bank Account", bundle: .module)
+      case .phoneNumber: String(localized: "Phone Number", bundle: .module)
+      case .badge: String(localized: "Show Badge", bundle: .module)
+      case .nickname: String(localized: "Nickname", bundle: .module)
+      case .residence: String(localized: "Preferred Location", bundle: .module)
+      }
+    }
   }
 
   // MARK: - Dependencies
@@ -59,7 +71,8 @@ class TaxiSettingsViewModel: TaxiSettingsViewModelProtocol {
   var residence: String = ""
   var showBadge: Bool = false
   var showAlert: Bool = false
-  var alertContent: LocalizedStringResource = ""
+  var alertContent: String = ""
+  private(set) var isSaving: Bool = false
   var user: TaxiUser?
   var state: ViewState = .loading
 
@@ -82,135 +95,84 @@ class TaxiSettingsViewModel: TaxiSettingsViewModelProtocol {
     state = .loaded
   }
 
-  func editInformation() async {
-    guard let userUseCase else { return }
+  func editInformation() async -> Bool {
+    guard !isSaving, let userUseCase, let taxiUserRepository else { return false }
 
-    if let bankName, !bankNumber.isEmpty {
-      await editBankAccount(bankName: bankName, bankNumber: bankNumber)
+    isSaving = true
+    defer { isSaving = false }
+
+    var failedFields: [Field] = []
+    func save(_ field: Field, _ edit: () async throws -> Void) async {
+      do {
+        try await edit()
+      } catch {
+        logger.error("Failed to save \(String(describing: field), privacy: .public): \(error.localizedDescription, privacy: .public)")
+        crashlyticsService?.recordException(error: error)
+        failedFields.append(field)
+      }
+    }
+
+    if let account = editedBankAccount {
+      await save(.bankAccount) { try await taxiUserRepository.editBankAccount(account: account) }
     }
     if !phoneNumber.isEmpty && user?.phoneNumber != phoneNumber.formatPhoneNumber() {
-      await registerPhoneNumber(phoneNumber: phoneNumber.formatPhoneNumber())
+      await save(.phoneNumber) {
+        try await taxiUserRepository.registerPhoneNumber(phoneNumber: phoneNumber.formatPhoneNumber())
+      }
     }
-    if user?.badge != showBadge {
-      await editBadge(showBadge: showBadge)
+    // Only a registered number has a badge.
+    if !phoneNumber.isEmpty, !failedFields.contains(.phoneNumber), user?.badge != showBadge {
+      await save(.badge) { try await taxiUserRepository.editBadge(showBadge: showBadge) }
     }
     if user?.nickname != nickname {
-      await editNickname()
+      await save(.nickname) { try await taxiUserRepository.editNickname(nickname: nickname) }
     }
-    await editResidenceIfNeeded()
+    if let residence = editedResidence {
+      await save(.residence) {
+        if residence.isEmpty {
+          try await taxiUserRepository.deleteResidence()
+        } else {
+          try await taxiUserRepository.registerResidence(residence: residence)
+        }
+      }
+    }
+
+    // The edits stand even if this fails. What's typed stays, so a field that failed can be retried
+    // without sending the saved ones again.
     do {
       try await userUseCase.fetchTaxiUser()
+      user = await userUseCase.taxiUser
     } catch {
       logger.error("Failed to fetch user information: \(error.localizedDescription, privacy: .public)")
-      handleException(error: error, type: .fetch)
     }
+
+    guard !failedFields.isEmpty else { return true }
+    let fields = failedFields.map(\.title).formatted(.list(type: .and))
+    alertContent = String(
+      localized: "These changes couldn't be saved: \(fields). Check them and try again.",
+      bundle: .module
+    )
+    showAlert = true
+    return false
   }
 
-  private func editNickname() async {
-    guard let taxiUserRepository else { return }
-
-    do {
-      try await taxiUserRepository.editNickname(nickname: nickname)
-    } catch {
-      logger.error("Failed to edit nickname: \(error.localizedDescription, privacy: .public)")
-      handleException(error: error, type: .nickname)
+  /// The account to save: empty to remove it, or nil if it hasn't changed or is half filled in.
+  private var editedBankAccount: String? {
+    let current = (user?.account ?? "").split(separator: " ")
+    let currentAccount = if let name = current.first, let number = current.last { "\(name) \(number)" } else { "" }
+    let account: String
+    switch (bankName, bankNumber.isEmpty) {
+    case (let bankName?, false): account = "\(bankName) \(bankNumber)"
+    case (nil, true): account = ""
+    default: return nil
     }
+    return account == currentAccount ? nil : account
   }
 
-  private func editResidenceIfNeeded() async {
+  /// The residence to save: empty to remove it, or nil if it hasn't changed.
+  private var editedResidence: String? {
     let trimmedResidence = residence.trimmingCharacters(in: .whitespacesAndNewlines)
     let currentResidence = (user?.residence ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-
-    guard currentResidence != trimmedResidence else { return }
-
-    if trimmedResidence.isEmpty {
-      await deleteResidence()
-    } else {
-      await registerResidence(residence: trimmedResidence)
-    }
-  }
-
-  private func registerResidence(residence: String) async {
-    guard let taxiUserRepository else { return }
-
-    do {
-      try await taxiUserRepository.registerResidence(residence: residence)
-      self.residence = residence
-    } catch {
-      logger.error("Failed to register residence: \(error.localizedDescription, privacy: .public)")
-      handleException(error: error, type: .residence)
-    }
-  }
-
-  private func deleteResidence() async {
-    guard let taxiUserRepository else { return }
-
-    do {
-      try await taxiUserRepository.deleteResidence()
-      residence = ""
-    } catch {
-      logger.error("Failed to delete residence: \(error.localizedDescription, privacy: .public)")
-      handleException(error: error, type: .residence)
-    }
-  }
-
-  private func editBankAccount(bankName: String, bankNumber: String) async {
-    guard let taxiUserRepository else { return }
-
-    do {
-      try await taxiUserRepository.editBankAccount(account: "\(bankName) \(bankNumber)")
-    } catch {
-      logger.error("Failed to edit bank account: \(error.localizedDescription, privacy: .public)")
-      handleException(error: error, type: .bank)
-    }
-  }
-
-  private func registerPhoneNumber(phoneNumber: String) async {
-    guard let taxiUserRepository else { return }
-
-    do {
-      try await taxiUserRepository.registerPhoneNumber(phoneNumber: phoneNumber)
-    } catch {
-      logger.error("Failed to register phone number: \(error.localizedDescription, privacy: .public)")
-      handleException(error: error, type: .phone)
-    }
-  }
-
-  private func editBadge(showBadge: Bool) async {
-    guard let taxiUserRepository else { return }
-
-    do {
-      try await taxiUserRepository.editBadge(showBadge: showBadge)
-    } catch {
-      logger.error("Failed to edit badge: \(error.localizedDescription, privacy: .public)")
-      handleException(error: error, type: .badge)
-    }
-  }
-
-  private func handleException(error: Error, type: ErrorType) {
-//    if error.isNetworkMoyaError {
-//      alertContent = "You are not connected to the Internet."
-//    } else {
-//      alertContent = {
-//        switch type {
-//        case .badge:
-//          return "An unexpected error occurred while updating badge information. Please try again later."
-//        case .bank:
-//          return "An unexpected error occurred while updating bank account information. Please try again later."
-//        case .phone:
-//          return "An unexpected error occurred while updating phone number information. Please try again later."
-//        case .fetch:
-//          return "An unexpected error occurred while fetching user information. Please try again later."
-//        }
-//      }()
-//      crashlyticsService?.recordException(error: error)
-//    }
-
-    if type == .fetch {
-      state = .error(message: alertContent)
-      return
-    }
-
-    showAlert = true
+    return currentResidence == trimmedResidence ? nil : trimmedResidence
   }
 }

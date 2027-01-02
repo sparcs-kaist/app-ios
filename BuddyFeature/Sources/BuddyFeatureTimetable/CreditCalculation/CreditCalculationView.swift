@@ -40,14 +40,8 @@ struct CreditCalculationView: View {
 				.redacted(reason: .placeholder)
 				.disabled(true)
 			case .error(let message):
-				ContentUnavailableView {
-					Label(String(localized: "Error", bundle: .module), systemImage: "exclamationmark.triangle")
-				} description: {
-					Text(message)
-				} actions: {
-					Button(String(localized: "Retry", bundle: .module)) {
-						Task { await viewModel.load() }
-					}
+				LoadFailedView(String(localized: "Unable to Load Credits", bundle: .module), message: message) {
+					await viewModel.load()
 				}
 			case .loaded:
 				CreditsOverview(
@@ -413,11 +407,11 @@ struct GPASummaryContent: View {
 	}
 }
 
-/// A title over "value/total", e.g. "GPA" over "3.7/4.3".
-private struct SummaryValue: View {
+/// A title over "value/total", e.g. "GPA" over "3.7/4.3", or over the value alone.
+struct SummaryValue: View {
 	let title: String
 	let value: String
-	let total: String
+	let total: String?
 	let alignment: HorizontalAlignment
 
 	var body: some View {
@@ -426,7 +420,7 @@ private struct SummaryValue: View {
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 
-			Text("\(value)\(Text(verbatim: "/\(total)").textScale(.secondary).fontWeight(.regular).foregroundStyle(.secondary))")
+			Text("\(value)\(Text(verbatim: total.map { "/\($0)" } ?? "").textScale(.secondary).fontWeight(.regular).foregroundStyle(.secondary))")
 				.font(.title2)
 				.fontWeight(.bold)
 				.fontDesign(.rounded)
@@ -530,6 +524,7 @@ struct ThickLinearProgressViewStyle: ProgressViewStyle {
 	}
 }
 
+#if DEBUG
 #Preview {
 	let timetables = Timetable.mockList
 	let semesters = [
@@ -573,3 +568,4 @@ struct ThickLinearProgressViewStyle: ProgressViewStyle {
 		))
 	}
 }
+#endif

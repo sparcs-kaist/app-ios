@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import BuddyDomain
 
 /// When the ride leaves, as chips: the day, the time, and a countdown once departure is under 12
 /// hours away. They sit on one line when they fit, and otherwise put the day on a line of its own
@@ -35,13 +36,13 @@ struct TaxiDepartureChips: View {
 
   private var dayChip: some View {
     chip(systemImage: "calendar", tint: .secondary) {
-      Text(date.taxiDayString)
+      Text(date.taxiDepartureDayString)
     }
   }
 
   private var timeChip: some View {
     chip(systemImage: "clock", tint: .primary) {
-      Text(date.formatted(date: .omitted, time: .shortened))
+      Text(date.koreaTimeString)
         .monospacedDigit()
     }
   }

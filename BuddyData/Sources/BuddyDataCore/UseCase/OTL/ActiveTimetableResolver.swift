@@ -46,6 +46,9 @@ public struct ActiveTimetable: Sendable, Equatable {
 /// 2. the current semester's My Table, when that selection is My Table or empty,
 ///    or the current semester has none.
 ///
+/// Resolves to nil when nothing could be loaded and nothing is cached, rather than to an empty
+/// timetable, which would read as a day without classes.
+///
 /// Works in the app, widgets and App Intents, and offline through the shared cache.
 public struct ActiveTimetableResolver: Sendable {
   private let useCase: TimetableUseCaseBackgroundProtocol
@@ -65,8 +68,8 @@ public struct ActiveTimetableResolver: Sendable {
     guard let semester = await useCase.getCurrentSemester() else { return nil }
 
     if let saved = selection(semester), saved.matches(semester), let id = saved.timetableID {
-      let table = await useCase.getTable(timetableID: id)
-      if !table.lectures.isEmpty || !table.activities.isEmpty {
+      if let table = await useCase.getTable(timetableID: id),
+         !table.lectures.isEmpty || !table.activities.isEmpty {
         var title: String?
         if includingTitle {
           title = await useCase.getTableList()
@@ -81,7 +84,9 @@ public struct ActiveTimetableResolver: Sendable {
       }
     }
 
-    let myTable = await useCase.getMyTable(year: semester.year, semester: semester.semesterType)
+    guard let myTable = await useCase.getMyTable(year: semester.year, semester: semester.semesterType) else {
+      return nil
+    }
     return ActiveTimetable(source: .myTable, semester: semester, timetable: myTable)
   }
 }

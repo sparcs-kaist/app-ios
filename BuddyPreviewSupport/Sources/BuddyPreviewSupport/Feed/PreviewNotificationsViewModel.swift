@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 04/12/2026.
 //
 
+#if DEBUG
 import Foundation
 import Observation
 import BuddyDomain
@@ -70,3 +71,4 @@ public final class PreviewNotificationsViewModel: NotificationsViewModelProtocol
     ),
   ]
 }
+#endif

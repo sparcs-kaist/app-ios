@@ -1435,7 +1435,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "로그 아웃 실패"
+            "value" : "로그아웃 실패"
           }
         }
       }

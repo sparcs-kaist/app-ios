@@ -7,9 +7,13 @@
 
 import Foundation
 
-public enum TaxiListViewState: Equatable {
+public enum TaxiListViewState: FailableState, Equatable {
   case loading
   case loaded(rooms: [TaxiRoom], locations: [TaxiLocation])
   case empty
   case error(message: String)
+
+  public var isError: Bool {
+    if case .error = self { true } else { false }
+  }
 }

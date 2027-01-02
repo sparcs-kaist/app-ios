@@ -17,7 +17,7 @@ struct ChatCollectionView: UIViewRepresentable {
   let room: TaxiRoom
   let user: TaxiUser?
   let isCommitPaymentAvailable: Bool
-  let onCommitPayment: () -> Void
+  let onSendPayment: () -> Void
   let safeAreaInsets: EdgeInsets
   let scrollToBottomTrigger: Int
   /// Whether the rows run on under iPhone Duo's vertical bar, for when the bar holds nothing of
@@ -25,6 +25,8 @@ struct ChatCollectionView: UIViewRepresentable {
   var runsUnderVerticalBar: Bool = false
   /// Called with a photo's id when its bubble is tapped.
   var onImageTap: (String) -> Void = { _ in }
+  /// Called when the earliest messages come near, and again whenever they still are after a change.
+  var onReachTop: () -> Void = { }
 
   func makeUIView(context: Context) -> UICollectionView {
     let collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout(coordinator: context.coordinator))
@@ -32,6 +34,7 @@ struct ChatCollectionView: UIViewRepresentable {
     collectionView.keyboardDismissMode = .interactive
     collectionView.topEdgeEffect.style = .soft
     collectionView.dataSource = context.coordinator
+    collectionView.delegate = context.coordinator
     collectionView.register(UICollectionViewCell.self, forCellWithReuseIdentifier: "cell")
     return collectionView
   }
@@ -110,8 +113,10 @@ struct ChatCollectionView: UIViewRepresentable {
     context.coordinator.room = room
     context.coordinator.user = user
     context.coordinator.isCommitPaymentAvailable = isCommitPaymentAvailable
-    context.coordinator.onCommitPayment = onCommitPayment
+    context.coordinator.onSendPayment = onSendPayment
     context.coordinator.onImageTap = onImageTap
+    context.coordinator.onReachTop = onReachTop
+    context.coordinator.redactionReasons = context.environment.redactionReasons
 
     if shouldReload {
       // Capture whether the user is pinned to the bottom *before* the reload
@@ -121,7 +126,10 @@ struct ChatCollectionView: UIViewRepresentable {
       // Once the chat is on screen, rows are updated in place and new ones inserted rather than
       // every cell rebuilt, so what a row holds open, such as a rider's card, survives a message
       // arriving. A list that shrank or changed earlier on is reloaded whole.
-      if context.coordinator.hasInitialScroll, items.count >= oldItems.count {
+      let isPrepending = context.coordinator.hasInitialScroll && Self.hasOlderItems(items, than: oldItems)
+      if isPrepending {
+        insertHoldingPosition(collectionView, oldItems: oldItems)
+      } else if context.coordinator.hasInitialScroll, items.count >= oldItems.count {
         let changed = oldItems.indices
           .filter { oldItems[$0] != items[$0] }
           .map { IndexPath(item: $0, section: 0) }
@@ -145,10 +153,14 @@ struct ChatCollectionView: UIViewRepresentable {
       if !context.coordinator.hasInitialScroll {
         context.coordinator.hasInitialScroll = true
 
+        let coordinator = context.coordinator
         DispatchQueue.main.async {
           scrollToBottom(collectionView, animated: false)
+          // Before this the list is at its top only because it hasn't been moved yet.
+          coordinator.hasSettled = true
+          coordinator.checkTop(collectionView)
         }
-      } else if wasAtBottom {
+      } else if wasAtBottom, !isPrepending || items.last?.id != oldItems.last?.id {
         // A received message arrived while already scrolled to the bottom:
         // follow it. If the user had scrolled up to read history, stay put.
         DispatchQueue.main.async {
@@ -166,13 +178,71 @@ struct ChatCollectionView: UIViewRepresentable {
     }
   }
 
+  /// Whether `items` are `oldItems` with others added among or before them, the first of them
+  /// before the earliest message so far.
+  private static func hasOlderItems(_ items: [ChatRenderItem], than oldItems: [ChatRenderItem]) -> Bool {
+    // The first is a day's separator, which older messages from the same day go under.
+    guard items.count > oldItems.count, oldItems.count > 1,
+          items[1].id != oldItems[1].id else { return false }
+    let oldIDs = oldItems.map(\.id)
+    let known = Set(oldIDs)
+    return items.lazy.map(\.id).filter(known.contains).elementsEqual(oldIDs)
+  }
+
+  /// Inserts the rows new to the coordinator's items, older messages mostly, leaving the ones on
+  /// screen exactly where they are.
+  private func insertHoldingPosition(_ collectionView: UICollectionView, oldItems: [ChatRenderItem]) {
+    let newIndex = Dictionary(items.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+    let known = Set(oldItems.map(\.id))
+    let inserted = items.indices.filter { !known.contains(items[$0].id) }.map { IndexPath(item: $0, section: 0) }
+
+    // The topmost message on screen. Not a day's separator, which may now go further up.
+    let anchor = collectionView.indexPathsForVisibleItems.sorted().first {
+      if case .daySeparator = oldItems[$0.item] { false } else { true }
+    }
+    let anchorY = anchor.flatMap { collectionView.layoutAttributesForItem(at: $0)?.frame.minY }
+    let distance = anchorY.map { $0 - collectionView.contentOffset.y }
+
+    let changed = oldItems.indices.filter { old in
+      newIndex[oldItems[old].id].map { items[$0] != oldItems[old] } ?? false
+    }
+    let visible = collectionView.indexPathsForVisibleItems.map(\.item)
+    let reconfigured = Set(changed + visible).compactMap { newIndex[oldItems[$0].id] }
+
+    UIView.performWithoutAnimation {
+      collectionView.insertItems(at: inserted)
+      collectionView.reconfigureItems(at: reconfigured.map { IndexPath(item: $0, section: 0) })
+      collectionView.layoutIfNeeded()
+
+      guard let anchor, let distance, let index = newIndex[oldItems[anchor.item].id] else { return }
+      // Rows are measured as they come on screen, which moves those below, so it takes a few goes.
+      for _ in 0..<5 {
+        guard let y = collectionView.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame.minY else { return }
+        let offset = y - distance
+        guard abs(offset - collectionView.contentOffset.y) > 0.5 else { break }
+        collectionView.contentOffset.y = offset
+        collectionView.layoutIfNeeded()
+      }
+
+      // Messages that didn't fill the screen were at its top; with more above, they end at its bottom.
+      let insets = collectionView.adjustedContentInset
+      let lowest = max(collectionView.contentSize.height + insets.bottom - collectionView.bounds.height, -insets.top)
+      if collectionView.contentOffset.y > lowest, !collectionView.isTracking {
+        collectionView.contentOffset.y = lowest
+      }
+    }
+
+    let coordinator = collectionView.delegate as? Coordinator
+    DispatchQueue.main.async { coordinator?.checkTop(collectionView) }
+  }
+
   func makeCoordinator() -> Coordinator {
     Coordinator(
       items: items,
       room: room,
       user: user,
       isCommitPaymentAvailable: isCommitPaymentAvailable,
-      onCommitPayment: onCommitPayment,
+      onSendPayment: onSendPayment,
       onImageTap: onImageTap
     )
   }
@@ -236,38 +306,54 @@ struct ChatCollectionView: UIViewRepresentable {
 
   // MARK: - Coordinator
 
-  final class Coordinator: NSObject, UICollectionViewDataSource {
+  final class Coordinator: NSObject, UICollectionViewDataSource, UICollectionViewDelegate {
     var items: [ChatRenderItem]
     var room: TaxiRoom
     var user: TaxiUser?
     var isCommitPaymentAvailable: Bool
-    var onCommitPayment: () -> Void
+    var onSendPayment: () -> Void
     var onImageTap: (String) -> Void
+    var onReachTop: () -> Void = { }
+    /// A hosted cell doesn't inherit the environment, so it's passed on.
+    var redactionReasons: RedactionReasons = []
     var leadingInset: CGFloat = 0
     var trailingInset: CGFloat = 0
     var previousBottomInset: CGFloat = 0
     var previousScrollTrigger: Int = 0
 
     var hasInitialScroll = false
-    private var badgeByAuthorID: Dictionary<String, Bool>
+    /// Whether the list has been moved to its latest messages, where it opens.
+    var hasSettled = false
+
+    /// How near the earliest message has to be for those before it to be asked for, so they are
+    /// usually there by the time it's reached.
+    private static let topDistance: CGFloat = 400
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+      checkTop(scrollView)
+    }
+
+    func checkTop(_ scrollView: UIScrollView) {
+      guard hasSettled,
+            scrollView.contentOffset.y + scrollView.adjustedContentInset.top < Self.topDistance else { return }
+      // Not at once: scrolling can come from a SwiftUI update, which mustn't change state.
+      DispatchQueue.main.async { self.onReachTop() }
+    }
 
     init(
       items: [ChatRenderItem],
       room: TaxiRoom,
       user: TaxiUser?,
       isCommitPaymentAvailable: Bool,
-      onCommitPayment: @escaping () -> Void,
+      onSendPayment: @escaping () -> Void,
       onImageTap: @escaping (String) -> Void
     ) {
       self.items = items
       self.room = room
       self.user = user
       self.isCommitPaymentAvailable = isCommitPaymentAvailable
-      self.onCommitPayment = onCommitPayment
+      self.onSendPayment = onSendPayment
       self.onImageTap = onImageTap
-      badgeByAuthorID = Dictionary(uniqueKeysWithValues: room.participants.map {
-        ($0.id, $0.badge)
-      })
     }
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
@@ -281,6 +367,7 @@ struct ChatCollectionView: UIViewRepresentable {
       let item = items[indexPath.item]
       cell.contentConfiguration = UIHostingConfiguration {
         chatItem(item)
+          .redacted(reason: redactionReasons)
       }
       .margins(.all, 0)
       return cell
@@ -330,12 +417,12 @@ struct ChatCollectionView: UIViewRepresentable {
             ChatAccountBubble(
               content: chat.content,
               isCommitPaymentAvailable: self.isCommitPaymentAvailable,
-              markAsSent: self.onCommitPayment
+              sendPayment: self.onSendPayment
             )
           case .share:
             ChatShareBubble(room: self.room)
           default:
-            Text("not supported", bundle: .module)
+            Text("Unsupported message", bundle: .module)
           }
         }
         .padding(.horizontal, ChatCollectionView.rowPadding)
@@ -351,15 +438,10 @@ struct ChatCollectionView: UIViewRepresentable {
     private func safeAreaInsets(for view: UIView) -> UIEdgeInsets {
       view.safeAreaInsets
     }
-
-    func hasBadge(authorID: String?) -> Bool {
-      guard let authorID else { return false }
-      return badgeByAuthorID[authorID] ?? false
-    }
   }
 }
 
-
+#if DEBUG
 #Preview {
   let mock: [TaxiChat] = TaxiChat.mockList
   let builder = ChatRenderItemBuilder(
@@ -374,9 +456,10 @@ struct ChatCollectionView: UIViewRepresentable {
     room: TaxiRoom.mock,
     user: TaxiUser.mock,
     isCommitPaymentAvailable: false,
-    onCommitPayment: {},
+    onSendPayment: {},
     safeAreaInsets: EdgeInsets(),
     scrollToBottomTrigger: 0
   )
     .ignoresSafeArea()
 }
+#endif

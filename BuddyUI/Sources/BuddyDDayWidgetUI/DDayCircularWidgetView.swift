@@ -57,8 +57,10 @@ public struct DDayCircularWidgetView: View {
 			.gaugeStyle(.accessoryCircularCapacity)
 			.tint(accentColor)
 			.widgetAccentable()
-		case .error:
+		case .signInRequired:
 			signInRequiredView
+		case .unavailable:
+			unavailableView
 		}
 	}
 	
@@ -77,5 +79,10 @@ public struct DDayCircularWidgetView: View {
 			Image(systemName: "arrow.up.right.square")
 			Text("Sign in", bundle: .module)
 		}
+	}
+
+	private var unavailableView: some View {
+		Image(systemName: "exclamationmark.triangle")
+			.accessibilityLabel(Text("Couldn't load D-Day", bundle: .module))
 	}
 }

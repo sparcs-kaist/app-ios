@@ -83,6 +83,7 @@ struct ActivityTimeConflictView: View {
   }
 }
 
+#if DEBUG
 #Preview("Adjust activity time") {
   @Previewable @State var time = TimetableTimeSelection(day: .mon, begin: 660, end: 720)
   NavigationStack {
@@ -96,3 +97,4 @@ struct ActivityTimeConflictView: View {
     ActivityTimetableCreationView(timetable: .mock, title: "Study group", time: $time)
   }
 }
+#endif

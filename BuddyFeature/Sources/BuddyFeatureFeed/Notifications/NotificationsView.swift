@@ -7,6 +7,7 @@
 
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 import BuddyPreviewSupport
 
 /// Comments and replies on your Feed and Ara posts, newest first. Taxi's notifications are left
@@ -39,20 +40,20 @@ struct NotificationsView: View {
             }
           }
           ToolbarItem(placement: .primaryAction) {
-            Button(String(localized: "Mark All as Read", bundle: .module), systemImage: "checkmark.circle") {
+            Button {
               Task { await viewModel.markAllRead() }
+            } label: {
+              // Not a `Label`: the toolbar shows only its icon, even with `.titleAndIcon`.
+              HStack(spacing: 4) {
+                Image(systemName: "checkmark")
+                  .accessibilityHidden(true)
+                Text("Read All", bundle: .module)
+              }
             }
             .disabled(!viewModel.hasUnread)
           }
         }
-        .alert(
-          viewModel.alertState?.title ?? String(localized: "Error", bundle: .module),
-          isPresented: $viewModel.isAlertPresented
-        ) {
-          Button(String(localized: "Okay", bundle: .module), role: .close) { }
-        } message: {
-          Text(viewModel.alertState?.message ?? String(localized: "Unexpected Error", bundle: .module))
-        }
+        .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
     }
     .task {
       await viewModel.fetchInitialData()
@@ -63,16 +64,10 @@ struct NotificationsView: View {
   private var content: some View {
     switch viewModel.state {
     case .loading:
-      ProgressView()
+      skeleton
     case .error(let message):
-      ContentUnavailableView {
-        Label(String(localized: "Unable to Load Notifications", bundle: .module), systemImage: "wifi.exclamationmark")
-      } description: {
-        Text(message)
-      } actions: {
-        Button(String(localized: "Try Again", bundle: .module)) {
-          Task { await viewModel.refresh() }
-        }
+      LoadFailedView(String(localized: "Unable to Load Notifications", bundle: .module), message: message) {
+        await viewModel.refresh()
       }
     case .loaded:
       list
@@ -97,9 +92,7 @@ struct NotificationsView: View {
             row(notification)
           }
         } header: {
-          Text(group.section.title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
+          sectionHeader(group.section.title)
         }
       }
 
@@ -109,13 +102,8 @@ struct NotificationsView: View {
           .listRowSeparator(.hidden)
       } else if viewModel.loadMoreFailed {
         // The last row stays on screen, so it won't ask for the page again by itself.
-        VStack(spacing: 4) {
-          Text("Unable to load more notifications.", bundle: .module)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-          Button(String(localized: "Try Again", bundle: .module)) {
-            Task { await viewModel.retryLoadMore() }
-          }
+        LoadFailedNote(String(localized: "Unable to load more notifications.", bundle: .module), alignment: .center) {
+          await viewModel.retryLoadMore()
         }
         .frame(maxWidth: .infinity)
         .listRowSeparator(.hidden)
@@ -126,6 +114,54 @@ struct NotificationsView: View {
     .refreshable { await viewModel.refresh() }
   }
 
+  /// The list's own shape with placeholder rows, so nothing jumps when notifications arrive.
+  private var skeleton: some View {
+    List {
+      Section {
+        ForEach(Self.placeholders) { notification in
+          NotificationRow(notification: notification)
+            .notificationRowLayout()
+        }
+      } header: {
+        sectionHeader(NotificationSection.today.title)
+      }
+    }
+    .listStyle(.plain)
+    .scrollContentWidth()
+    .redacted(reason: .placeholder)
+    .scrollDisabled(true)
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+  }
+
+  /// Read, so no unread dot or tint colours the skeleton, and of varied lengths, as real ones are.
+  /// Their text is only ever shown redacted.
+  private static let placeholders: [InboxNotification] = (0..<10).map { index in
+    let titles = ["Lost my umbrella near N1", "Anyone up for dinner tonight?", "Shuttle bus times"]
+    let bodies = [
+      "I had the same problem with the shuttle this morning, so I ended up walking all the way.",
+      "Thanks for sharing.",
+      "Where was this taken? It looks amazing!",
+      "I think I saw it at the front desk."
+    ]
+    return InboxNotification(
+      id: "placeholder-\(index)",
+      kind: .feedComment(name: "Nickname"),
+      title: nil,
+      body: bodies[index % bodies.count],
+      destination: nil,
+      isRead: true,
+      createdAt: .now.addingTimeInterval(-3_600),
+      postTitle: titles[index % titles.count]
+    )
+  }
+
+  private func sectionHeader(_ title: String) -> some View {
+    Text(title)
+      .font(.subheadline.weight(.semibold))
+      .foregroundStyle(.secondary)
+  }
+
   private func row(_ notification: InboxNotification) -> some View {
     Button {
       open(notification)
@@ -133,10 +169,9 @@ struct NotificationsView: View {
       NotificationRow(notification: notification)
     }
     .buttonStyle(.plain)
-    .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 16))
+    .notificationRowLayout()
     // Unread rows are tinted, along with their dot, so what's new stands out at a glance.
     .listRowBackground(notification.isRead ? Color.clear : Color.indigo.opacity(0.08))
-    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 18 }
     .swipeActions(edge: .leading) {
       if !notification.isRead {
         Button(String(localized: "Mark as Read", bundle: .module), systemImage: "envelope.open") {
@@ -231,6 +266,14 @@ private struct NotificationRow: View {
   }
 }
 
+private extension View {
+  /// Insets and separator shared by the list's rows and their placeholders.
+  func notificationRowLayout() -> some View {
+    listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 16))
+      .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 18 }
+  }
+}
+
 private extension VerticalAlignment {
   /// The middle of a notification's title line, which its unread dot is centred on.
   enum NotificationTitle: AlignmentID {
@@ -277,6 +320,12 @@ private extension InboxNotification {
   }
 }
 
+#if DEBUG
 #Preview {
   NotificationsView(PreviewNotificationsViewModel()) { _ in }
 }
+
+#Preview("Loading") {
+  NotificationsView(PreviewNotificationsViewModel(state: .loading, notifications: [])) { _ in }
+}
+#endif

@@ -46,19 +46,19 @@ private func lectureClass(_ day: DayType, _ begin: Int, _ end: Int) -> LectureCl
 private actor StubTimetables: TimetableUseCaseBackgroundProtocol {
   var semester: Semester?
   var tables: [Int: Timetable]
-  var myTable: Timetable
+  var myTable: Timetable?
   var list: [SemesterWithTimetables]
 
-  init(semester: Semester?, tables: [Int: Timetable] = [:], myTable: Timetable, list: [SemesterWithTimetables] = []) {
+  init(semester: Semester?, tables: [Int: Timetable] = [:], myTable: Timetable?, list: [SemesterWithTimetables] = []) {
     self.semester = semester
     self.tables = tables
     self.myTable = myTable
     self.list = list
   }
 
-  func getCurrentMyTable() async -> Timetable { myTable }
-  func getMyTable(year: Int, semester: SemesterType) async -> Timetable { myTable }
-  func getTable(timetableID: Int) async -> Timetable { tables[timetableID] ?? Timetable(id: "\(timetableID)", lectures: []) }
+  func getCurrentMyTable() async -> Timetable? { myTable }
+  func getMyTable(year: Int, semester: SemesterType) async -> Timetable? { myTable }
+  func getTable(timetableID: Int) async -> Timetable? { tables[timetableID] }
   private(set) var tableListCalls = 0
   func getTableList() async -> [SemesterWithTimetables] {
     tableListCalls += 1
@@ -297,6 +297,24 @@ struct ActiveTimetableResolverTests {
   @Test func needsACurrentSemester() async {
     #expect(await resolve(selection: nil, tables: [:], semester: nil) == nil)
   }
+
+  /// Not an empty timetable, which Siri and the widgets would read as having no classes.
+  @Test func resolvesToNothingWhenNoTableCouldBeLoaded() async {
+    let stub = StubTimetables(semester: autumn2026, myTable: nil)
+    for id in [42, nil] {
+      let resolver = ActiveTimetableResolver(useCase: stub, selection: { _ in
+        .init(year: 2026, semester: .autumn, timetableID: id)
+      })
+      #expect(await resolver.resolve() == nil)
+    }
+  }
+
+  @Test func anEmptyTableThatLoadedStillResolves() async {
+    let empty = Timetable(id: "2026-Autumn-myTable", lectures: [])
+    let stub = StubTimetables(semester: autumn2026, myTable: empty)
+    let active = await ActiveTimetableResolver(useCase: stub, selection: { _ in nil }).resolve()
+    #expect(active?.timetable == empty)
+  }
 }
 
 // MARK: - Siri's write rules
@@ -454,7 +472,7 @@ struct TimetableSiriPlumbingTests {
 
     let offline = TimetableUseCaseBackground(otlTimetableRepository: offlineRepository(), cache: cache)
     #expect(await offline.getMyTable(year: 2025, semester: .spring) == fresh)
-    #expect(await offline.getMyTable(year: 2024, semester: .autumn).lectures.isEmpty)
+    #expect(await offline.getMyTable(year: 2024, semester: .autumn) == nil)
   }
 
   @Test func currentSemesterSurvivesOffline() async throws {
@@ -477,7 +495,7 @@ struct TimetableSiriPlumbingTests {
     let useCase = CachedTimetableUseCase(cache: cache)
     #expect(await useCase.getCurrentSemester() == autumn2026)
     #expect(await useCase.getTable(timetableID: 42) == planB)
-    #expect(await useCase.getMyTable(year: 2026, semester: .autumn).id == "my")
+    #expect(await useCase.getMyTable(year: 2026, semester: .autumn)?.id == "my")
     #expect(await useCase.getTableList().first?.timetables == [TimetableHeader(id: 42, name: "Plan B")])
 
     let active = await ActiveTimetableResolver(
@@ -534,9 +552,18 @@ struct TimetableSiriPlumbingTests {
     #expect(current?.year == 2026 && current?.semesterType == .autumn)
     #expect(await adapter.getTableList() == [SemesterWithTimetables(year: 2026, semester: .autumn,
                                                                      timetables: [TimetableHeader(id: 42, name: "Plan B")])])
-    #expect(await adapter.getTable(timetableID: 42).id == "42")
-    // A semester the app doesn't know yields an empty table, not an error.
-    #expect(await adapter.getMyTable(year: 2019, semester: .spring).lectures.isEmpty)
+    #expect(await adapter.getTable(timetableID: 42)?.id == "42")
+    // A semester the app doesn't know has no table, rather than an empty one.
+    #expect(await adapter.getMyTable(year: 2019, semester: .spring) == nil)
+  }
+
+  @Test func adapterReportsAFailedLoadAsNoTable() async throws {
+    let app = TimetableUseCase(otlTimetableRepository: offlineRepository(),
+                               cache: TimetableCache(modelContainer: try makeContainer()))
+    let adapter = TimetableUseCaseBackgroundAdapter(app)
+    #expect(await adapter.getTable(timetableID: 42) == nil)
+    #expect(await adapter.getCurrentMyTable() == nil)
+    #expect(await ActiveTimetableResolver(useCase: adapter, selection: { _ in nil }).resolve() == nil)
   }
 
   // MARK: Helpers

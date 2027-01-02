@@ -32,13 +32,12 @@ public struct TimetableView: View {
   @State private var selectedLecture: LectureItem? = nil
   @State private var showSearchSheet: Bool = false
 	@State private var showActivityCreationSheet: Bool = false
+  @State private var showFriends = false
   @State private var selectedDetent: PresentationDetent = .medium
   @State private var scrollPosition = ScrollPosition(edge: .top)
   @State private var path = NavigationPath()
   /// The full-screen lecture search, while it is open.
   @State private var searchSession: LectureSearchSession?
-  /// Whether the window has room for the full-screen search's two panes and its inspector.
-  @State private var isSearchWide = false
   @AppStorage(LectureSearchStyle.storageKey) private var lectureSearchStyle: LectureSearchStyle = .standard
   /// Shared with the Credits screen, so its data loads once and grade edits show here too.
   @State private var creditViewModel = CreditCalculationViewModel()
@@ -61,10 +60,7 @@ public struct TimetableView: View {
 
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.scenePhase) private var scenePhase
-  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.verticalSizeClass) private var verticalSizeClass
-
-  @State private var rootSize: CGSize?
 
   /// Keeps the grid usable on short (landscape) screens where `80%` of the
   /// available height would otherwise squash it.
@@ -75,7 +71,7 @@ public struct TimetableView: View {
       NavigationStack(path: $path) {
         ScrollView {
           content(
-            gridHeight: gridHeight(for: reader.size),
+            gridHeight: max(reader.size.height * 0.8, Self.minimumGridHeight),
             isWide: reader.size.width > LayoutMetrics.twoColumnWidthThreshold
           )
           .padding()
@@ -101,7 +97,7 @@ public struct TimetableView: View {
           ToolbarItem(placement: .topBarTrailing) {
             Button(String(localized: "Friends", bundle: .module), systemImage: "person.2") {
               FindFriendsTip().invalidate(reason: .actionPerformed)
-              path.append(TimetableRoute.friends)
+              showFriends = true
             }
           }
           .matchedTransitionSource(id: "friends", in: friendsTransition)
@@ -127,23 +123,36 @@ public struct TimetableView: View {
         }
         .navigationDestination(for: TimetableRoute.self) { route in
           switch route {
-          case .lectureSearch:
-            if let selectedSemester = viewModel.selectedSemester, let searchSession {
-              LectureSearchPage(
-                session: searchSession,
-                timetableDisplayName: displayName,
-                selectedSemester: selectedSemester,
-                containerSize: reader.size,
-                path: $path
-              )
-            }
           case .credits:
             CreditCalculationView(viewModel: creditViewModel)
               .navigationTransition(.zoom(sourceID: CreditsSummaryCard.transitionID, in: creditsTransition))
-          case .friends:
-            // On the path rather than `isPresented`, so a friend it pushes by value lands above it.
+          }
+        }
+        // Over the tab bar rather than pushed with it hidden: going back from a push while searching
+        // left the search field and keyboard over the timetable, in place of its bars.
+        .fullScreenCover(isPresented: $showFriends) {
+          NavigationStack {
             FriendsListView()
-              .navigationTransition(.zoom(sourceID: "friends", in: friendsTransition))
+          }
+          .dismissesOnDeepLink()
+          .navigationTransition(.zoom(sourceID: "friends", in: friendsTransition))
+        }
+        .pushOverTabBar(item: $searchSession) { session in
+          if let selectedSemester = viewModel.selectedSemester {
+            LectureSearchCover(
+              session: session,
+              timetableDisplayName: displayName,
+              selectedSemester: selectedSemester
+            )
+            .onReceive(NotificationCenter.default.publisher(for: .buddyInternalDeepLink)) { _ in
+              searchSession = nil
+            }
+          }
+        }
+        .onChange(of: searchSession == nil) { _, isClosed in
+          // The lecture that was open in the search is no longer previewed.
+          if isClosed {
+            viewModel.candidateLecture = nil
           }
         }
         .sheet(item: $selectedLecture) { (item: LectureItem) in
@@ -151,7 +160,10 @@ public struct TimetableView: View {
             LectureDetailView(
               lecture: item.lecture,
               onAdd: nil,
-              lectureClass: item.lectureClass
+              lectureClass: item.lectureClass,
+              syllabusURL: viewModel.selectedSemester.flatMap {
+                item.lecture.syllabusURL(year: $0.year, semester: $0.semesterType)
+              }
             )
             // On a short screen, such as a phone in landscape or iPhone Duo's outer display, the
             // sheet covers the timetable and its bar is vertical; Close leads that bar.
@@ -219,69 +231,8 @@ public struct TimetableView: View {
         }
         .analyticsScreen(name: "Timetable", class: String(describing: Self.self))
       }
-      // Over the stack rather than on its screens, so the full-screen search's timetable preview
-      // is one view that stays in place as its screens are pushed and popped.
-      .overlay(alignment: .top) {
-        if let searchSession, !path.isEmpty {
-          LectureSearchPreviewOverlay(preview: searchSession.preview)
-        }
-      }
-      .animation(.smooth(duration: 0.2), value: path.isEmpty)
-      // On the stack rather than its root, so errors also show over the full-screen search, such
-      // as a lecture that could not be added.
-      .alert(
-        viewModel.alertState?.title ?? String(localized: "Error", bundle: .module),
-        isPresented: $viewModel.isAlertPresented,
-        actions: {
-          Button(String(localized: "Okay", bundle: .module), role: .close) { }
-        }, message: {
-          Text(viewModel.alertState?.message ?? String(localized: "Unexpected Error", bundle: .module))
-        }
-      )
-      .onChange(of: path.isEmpty) { _, isEmpty in
-        // Only leaving the full-screen search ends the preview of a lecture; leaving Credits must
-        // not end one shown by the search sheet.
-        guard isEmpty, let searchSession else { return }
-        searchSession.closeInspector()
-        // Once the search has slid away, so it keeps its preview while it leaves.
-        Task {
-          try? await Task.sleep(for: .milliseconds(500))
-          if path.isEmpty {
-            self.searchSession = nil
-          }
-        }
-      }
-      .onChange(of: verticalSizeClass) {
-        // Turned or closed to a screen too short for it, the full-screen search's preview makes way
-        // for the results, as it does when the search opens on one. Observed here rather than in
-        // the search, which may be covered by a lecture pushed on top of it.
-        if verticalSizeClass == .compact, let searchSession {
-          withAnimation(LectureSearchTimetablePreview.animation) {
-            searchSession.preview.isExpanded = false
-          }
-        }
-      }
-      .onChange(of: isWide(reader.size), initial: true) { _, isWide in
-        isSearchWide = isWide
-        guard let searchSession else { return }
-        // Decided before the search sees the new width, so the inspector's screens are already
-        // in the stack, or back in the inspector, when it lays out for it. Here rather than in
-        // the search, which may be covered by a lecture pushed on top of it.
-        if isWide {
-          moveStackToInspector(searchSession)
-        } else {
-          moveInspectorToStack(searchSession)
-        }
-        searchSession.isWide = isWide
-      }
-      .onChange(of: path.count) { _, count in
-        searchSession?.stackDidChange(count: count)
-      }
-      .onChange(of: reader.size, initial: true) { _, size in
-        if path.isEmpty {
-          rootSize = size
-        }
-      }
+      // The full-screen search reports its own, over the timetable.
+      .timetableErrorAlert(viewModel, isEnabled: searchSession == nil)
     }
     .timetableThemeFromSettings()
     .task { await viewModel.observeConnectivity() }
@@ -490,69 +441,12 @@ public struct TimetableView: View {
       showSearchSheet = true
     case .fullScreen:
       let session = LectureSearchSession(timetableViewModel: viewModel)
-      session.isWide = isSearchWide
       // Too short a screen for the preview, the filters and the results together, such as a phone
       // in landscape or the outer display of iPhone Duo: the search opens on the results, with the
       // timetable a tap away.
       session.preview.isExpanded = verticalSizeClass != .compact
       searchSession = session
-      path.append(TimetableRoute.lectureSearch)
-      session.stackBase = path.count
     }
-  }
-
-  /// Pushes whatever the search's inspector shows when the screen becomes too narrow for it, such
-  /// as when iPhone Duo is closed or an iPad window is narrowed, so the lecture stays open and
-  /// previewed.
-  private func moveInspectorToStack(_ session: LectureSearchSession) {
-    let routes = session.takeInspectorRoutes()
-    guard !routes.isEmpty else { return }
-    // Pushed once the screen has settled at its new size: pushed in the same update, as when
-    // iPhone Duo is closed, the screens' hidden tab bar was not applied and the tab bar showed.
-    Task { @MainActor in
-      guard searchSession === session, !session.isWide else { return }
-      var transaction = Transaction()
-      transaction.disablesAnimations = true
-      withTransaction(transaction) {
-        for route in routes {
-          path.append(route)
-          session.stackRoutes.append(route)
-        }
-      }
-    }
-  }
-
-  /// Takes the lectures and courses pushed above the search back into its inspector when the
-  /// screen becomes wide enough for it, such as when iPhone Duo is opened or an iPad window is
-  /// widened, so the lecture stays open and previewed beside the results.
-  private func moveStackToInspector(_ session: LectureSearchSession) {
-    let routes = session.stackRoutes
-    // Only when they are all that is pushed above the search, with no picker on top of them.
-    guard !routes.isEmpty, path.count == session.stackBase + routes.count else { return }
-    session.restoreInspector(routes)
-    session.stackRoutes = []
-    var transaction = Transaction()
-    transaction.disablesAnimations = true
-    withTransaction(transaction) {
-      path.removeLast(routes.count)
-    }
-  }
-
-  private func gridHeight(for size: CGSize) -> CGFloat {
-    var height = size.height
-    if let rootSize, rootSize.width == size.width {
-      height = min(height, rootSize.height)
-    }
-    return max(height * 0.8, Self.minimumGridHeight)
-  }
-
-  /// Regular in both directions, as on an iPad or the inner display of iPhone Duo, and wide enough
-  /// for two panes. A large iPhone in landscape is regular width but too short for them. Read here,
-  /// from the whole window, since the search's open inspector narrows it.
-  private func isWide(_ size: CGSize) -> Bool {
-    horizontalSizeClass == .regular
-      && verticalSizeClass == .regular
-      && size.width > LayoutMetrics.twoColumnWidthThreshold
   }
 
   /// Opens a lecture's details, unless lecture search is open: the timetable stays usable behind
@@ -565,6 +459,7 @@ public struct TimetableView: View {
   private var lectureListCard: some View {
     LectureList(
       lectures: viewModel.timetable?.lectures,
+      isLoading: viewModel.loadError == nil,
       activities: viewModel.timetable?.activities,
       selectedLecture: { selectedLecture in
         showLectureDetail(selectedLecture)
@@ -606,7 +501,7 @@ public struct TimetableView: View {
       return
     }
     guard isTimetableVisible,
-      !showSearchSheet, !showActivityCreationSheet, editingActivity == nil,
+      !showSearchSheet, searchSession == nil, !showActivityCreationSheet, !showFriends, editingActivity == nil,
       selectedLecture == nil, sharedImage == nil, screenshotShareImage == nil,
       !viewModel.isAlertPresented, !isSelectorDialogPresented
     else { return }
@@ -704,9 +599,7 @@ public struct TimetableView: View {
 
 /// A screen pushed from the timetable.
 enum TimetableRoute: Hashable {
-  case lectureSearch
   case credits
-  case friends
 }
 
 struct TimetableShareImage: Identifiable {
@@ -741,17 +634,22 @@ public struct ThemedGridCard<Content: View>: View {
 private struct TimetableCardStyle: ViewModifier {
   @Environment(\.colorScheme) private var colorScheme
 
+  let isGlass: Bool
+
+  private var showsGlass: Bool { isGlass && colorScheme == .dark }
+
   func body(content: Content) -> some View {
     content
       .padding()
-      .background(colorScheme == .light ? Color.secondarySystemGroupedBackground : .clear, in: .rect(cornerRadius: 28))
-      .glassEffect(colorScheme == .light ? .identity : .regular, in: .rect(cornerRadius: 28))
+      .background(showsGlass ? .clear : Color.secondarySystemGroupedBackground, in: .rect(cornerRadius: 28))
+      .glassEffect(showsGlass ? .regular : .identity, in: .rect(cornerRadius: 28))
   }
 }
 
 extension View {
-  /// The shared rounded, glass-backed card treatment used by every timetable section.
-  func timetableCardStyle() -> some View {
-    modifier(TimetableCardStyle())
+  /// The shared rounded card treatment used by every timetable section: a plain fill in light mode
+  /// and glass in dark mode, or the plain fill in both when `isGlass` is false.
+  func timetableCardStyle(isGlass: Bool = true) -> some View {
+    modifier(TimetableCardStyle(isGlass: isGlass))
   }
 }

@@ -33,7 +33,7 @@ struct NotificationInboxRepositoryTests {
     #expect(page.hasNext)
     #expect(page.items.map(\.id) == ["n3", "n2", "n1", "n0"])
     #expect(page.items[0].kind == .araReply(name: "Alice"))
-    #expect(page.items[0].destination == .araPost(id: 42))
+    #expect(page.items[0].destination == .araPost(id: 42, commentID: 7))
     #expect(page.items[0].body == "Thanks!")
     #expect(page.items[0].postTitle == "Shuttle times?")
     #expect(page.items[1].postTitle == nil)
@@ -42,7 +42,7 @@ struct NotificationInboxRepositoryTests {
     #expect(page.items[1].kind == .araComment(name: nil))
     #expect(page.items[1].isRead)
     #expect(page.items[2].kind == .feedComment(name: "Mina"))
-    #expect(page.items[2].destination == .feedPost(id: "post-1"))
+    #expect(page.items[2].destination == .feedPost(id: "post-1", commentID: "c1"))
     #expect(page.items[3].kind == .other)
     #expect(page.items[3].title == "Hello")
     #expect(page.items[3].destination == nil)
@@ -105,6 +105,16 @@ struct InboxNotificationDestinationTests {
   @Test func feedAndAraPushesLeadToTheirPosts() {
     #expect(InboxNotification.Destination(category: "feed_reply", data: ["post_id": "p"]) == .feedPost(id: "p"))
     #expect(InboxNotification.Destination(category: "ara_comment", data: ["article_id": "5"]) == .araPost(id: 5))
+  }
+
+  @Test func theyLeadToTheirCommentWhenTheServerNamesIt() {
+    #expect(InboxNotification.Destination(category: "feed_reply", data: ["post_id": "p", "comment_id": "c"]) == .feedPost(id: "p", commentID: "c"))
+    #expect(InboxNotification.Destination(category: "ara_reply", data: ["article_id": "5", "comment_id": "7"]) == .araPost(id: 5, commentID: 7))
+  }
+
+  @Test func anUnusableCommentStillLeadsToThePost() {
+    #expect(InboxNotification.Destination(category: "feed_comment", data: ["post_id": "p", "comment_id": ""]) == .feedPost(id: "p"))
+    #expect(InboxNotification.Destination(category: "ara_comment", data: ["article_id": "5", "comment_id": "x"]) == .araPost(id: 5))
   }
 
   @Test func otherPushesLeadNowhere() {

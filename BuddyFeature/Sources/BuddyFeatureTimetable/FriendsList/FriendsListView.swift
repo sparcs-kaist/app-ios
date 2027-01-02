@@ -7,6 +7,7 @@
 
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 import FirebaseAnalytics
 import TipKit
 
@@ -15,7 +16,10 @@ struct FriendsListView: View {
 
   @State private var showAddFriendsSheet = false
   @State private var showSharingSheet = false
+  /// The friend Delete was chosen for, until it's confirmed.
+  @State private var friendToDelete: Friend?
   @State private var searchText = ""
+  @Environment(\.dismiss) private var dismiss
 
   @Namespace private var sheetTransition
   /// Each friend's row, which their timetable zooms out of.
@@ -28,9 +32,12 @@ struct FriendsListView: View {
     content
       .navigationTitle(Text("Friends", bundle: .module))
       .toolbarTitleDisplayMode(.inline)
-      // Friends are a place of their own, not a tab: keep the tab bar out of the way.
-      .toolbar(.hidden, for: .tabBar)
       .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(String(localized: "Back", bundle: .module), systemImage: "chevron.backward") {
+            dismiss()
+          }
+        }
         ToolbarItem(placement: .topBarTrailing) {
           Button {
             showAddFriendsSheet = true
@@ -58,13 +65,7 @@ struct FriendsListView: View {
           .dismissesOnDeepLink()
           .navigationTransition(.zoom(sourceID: "addFriends", in: sheetTransition))
       }
-      .alert(item: $viewModel.alertState) { state in
-        Alert(
-          title: Text(state.title),
-          message: Text(state.message),
-          dismissButton: .default(Text("OK", bundle: .module))
-        )
-      }
+      .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
       .task {
         await viewModel.load()
         await viewModel.loadMyCode()
@@ -78,21 +79,9 @@ struct FriendsListView: View {
     // start instead of setting it up again when friends arrive.
     if let friends = listedFriends {
       friendsList(friends)
-    } else if case .error(let message) = viewModel.viewState {
-      ContentUnavailableView {
-        Label {
-          Text("Couldn’t Load Friends", bundle: .module)
-        } icon: {
-          Image(systemName: "exclamationmark.triangle")
-        }
-      } description: {
-        Text(message)
-      } actions: {
-        Button {
-          Task { await viewModel.load() }
-        } label: {
-          Text("Try Again", bundle: .module)
-        }
+    } else if case .error(let message) = viewModel.state {
+      LoadFailedView(String(localized: "Couldn’t Load Friends", bundle: .module), message: message) {
+        await viewModel.load()
       }
     } else {
       ContentUnavailableView {
@@ -123,7 +112,7 @@ struct FriendsListView: View {
 
   /// The friends to list: placeholders while loading, nil when there's no list to show.
   private var listedFriends: [Friend]? {
-    switch viewModel.viewState {
+    switch viewModel.state {
     case .loading: Self.placeholderFriends
     case .loaded(let friends): friends
     case .empty, .error: nil
@@ -131,7 +120,7 @@ struct FriendsListView: View {
   }
 
   private var isLoading: Bool {
-    viewModel.viewState == .loading
+    viewModel.state == .loading
   }
 
   private func friendsList(_ friends: [Friend]) -> some View {
@@ -197,7 +186,7 @@ struct FriendsListView: View {
       prompt: Text("Search Friends", bundle: .module)
     )
     .refreshable {
-      await viewModel.load()
+      await viewModel.refresh()
     }
   }
 
@@ -252,6 +241,22 @@ struct FriendsListView: View {
         FriendRow(friend: friend)
       }
       .matchedTransitionSource(id: friend.id, in: friendTransition)
+      .confirmationDialog(
+        String(localized: "Delete \(friend.name)?", bundle: .module),
+        isPresented: Binding {
+          friendToDelete?.id == friend.id
+        } set: { isPresented in
+          if !isPresented { friendToDelete = nil }
+        },
+        titleVisibility: .visible
+      ) {
+        Button(String(localized: "Delete", bundle: .module), role: .destructive) {
+          Task { await viewModel.delete(friend) }
+        }
+        Button(String(localized: "Cancel", bundle: .module), role: .cancel) { }
+      } message: {
+        Text("You can add them again with their code.", bundle: .module)
+      }
       .swipeActions(edge: .leading, allowsFullSwipe: true) {
         Button {
           SwipeFriendTip().invalidate(reason: .actionPerformed)
@@ -274,9 +279,10 @@ struct FriendsListView: View {
         .tint(.yellow)
       }
       .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-        Button(role: .destructive) {
+        // Not a destructive role, which would take the row away before the question is answered.
+        Button {
           SwipeFriendTip().invalidate(reason: .actionPerformed)
-          Task { await viewModel.delete(friend) }
+          friendToDelete = friend
         } label: {
           Label {
             Text("Delete", bundle: .module)
@@ -284,6 +290,7 @@ struct FriendsListView: View {
             Image(systemName: "trash")
           }
         }
+        .tint(.red)
       }
       .contextMenu {
         Button {
@@ -306,7 +313,7 @@ struct FriendsListView: View {
         }
         Button(role: .destructive) {
           SwipeFriendTip().invalidate(reason: .actionPerformed)
-          Task { await viewModel.delete(friend) }
+          friendToDelete = friend
         } label: {
           Label {
             Text("Delete", bundle: .module)

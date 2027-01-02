@@ -20,3 +20,14 @@ public protocol TokenStorageProtocol: Sendable {
   func getTokenExpirationDate() -> Date?
   func clearTokens()
 }
+
+public extension TokenStorageProtocol {
+  /// Whether nobody is signed in. A keychain that can't be read, as before the first unlock, says
+  /// nothing either way, so it doesn't count as signed out.
+  var isSignedOut: Bool {
+    guard getAccessToken() == nil, case .success(nil) = Result(catching: { try readRefreshToken() }) else {
+      return false
+    }
+    return true
+  }
+}

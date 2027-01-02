@@ -420,22 +420,6 @@
         }
       }
     },
-    "Mark All as Read" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mark All as Read"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모두 읽음으로 표시"
-          }
-        }
-      }
-    },
     "Mark as Read" : {
       "localizations" : {
         "en" : {
@@ -608,6 +592,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "게시글"
+          }
+        }
+      }
+    },
+    "Read All" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read All"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "읽음으로 표시"
           }
         }
       }
@@ -816,22 +816,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "번역"
-          }
-        }
-      }
-    },
-    "Try Again" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Try Again"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다시 시도"
           }
         }
       }
@@ -1168,6 +1152,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "신고가 성공적으로 접수되었습니다."
+          }
+        }
+      }
+    },
+    "Unable to Load Feed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to Load Feed"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "타임라인을 불러올 수 없음"
+          }
+        }
+      }
+    },
+    "Unable to refresh Feed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to refresh Feed."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "타임라인을 새로고침할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Some photos couldn't be loaded. Try adding them again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some photos couldn't be loaded. Try adding them again."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일부 사진을 불러올 수 없습니다. 다시 추가해 주세요."
+          }
+        }
+      }
+    },
+    "Unable to Add Photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to Add Photos"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진을 추가할 수 없음"
+          }
+        }
+      }
+    },
+    "Adding photos…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding photos…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 추가 중…"
+          }
+        }
+      }
+    },
+    "Are you sure you want to discard this post?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Are you sure you want to discard this post?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 게시글 작성을 취소하시겠습니까?"
+          }
+        }
+      }
+    },
+    "Discard Post" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard Post"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "작성 취소"
+          }
+        }
+      }
+    },
+    "Delete Comment" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Comment"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "댓글 삭제"
+          }
+        }
+      }
+    },
+    "Are you sure you want to delete this comment?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Are you sure you want to delete this comment?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 댓글을 삭제하시겠습니까?"
           }
         }
       }

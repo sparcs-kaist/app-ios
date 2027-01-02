@@ -19,6 +19,14 @@ struct NextClassAppIntents: AppIntent {
   static let supportedModes: IntentModes = [.background]
 
   func perform() async throws -> some ProvidesDialog & ReturnsValue<NextClassResult?> & ShowsSnippetView {
+    guard !TokenStorage().isSignedOut else {
+      return .result(
+        value: nil,
+        dialog: "Sign in to Buddy to see your classes.",
+        view: await NextClassResultView(state: .signedOut)
+      )
+    }
+
     // The timetable selected in Buddy, or the current semester's My Table.
     guard let active = await ActiveTimetableResolver.app()?.resolve() else {
       return .result(

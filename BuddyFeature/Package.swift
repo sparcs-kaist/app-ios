@@ -77,6 +77,7 @@ let package = Package(
             "Haptica",
             "BuddyFeatureShared",
             "BuddyFeaturePost",
+            "BuddyFeatureTimetable",
             "BuddyPreviewSupport",
             .product(
               name: "TimetableUI",
@@ -158,7 +159,10 @@ let package = Package(
         ),
         .testTarget(
           name: "BuddyFeatureSettingsTests",
-          dependencies: ["BuddyFeatureSettings"]
+          dependencies: [
+            "BuddyFeatureSettings",
+            "BuddyTestSupport"
+          ]
         ),
         .testTarget(
             name: "BuddyFeatureFeedTests",
@@ -171,6 +175,20 @@ let package = Package(
           name: "BuddyFeaturePostTests",
           dependencies: [
             "BuddyFeaturePost",
+            "BuddyTestSupport"
+          ]
+        ),
+        .testTarget(
+          name: "BuddyFeatureTaxiTests",
+          dependencies: [
+            "BuddyFeatureTaxi",
+            "BuddyTestSupport"
+          ]
+        ),
+        .testTarget(
+          name: "BuddyFeatureSearchTests",
+          dependencies: [
+            "BuddyFeatureSearch",
             "BuddyTestSupport"
           ]
         ),

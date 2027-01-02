@@ -64,14 +64,8 @@ struct LectureSearchList: View {
         case .loading:
           skeleton
         case .error(let message):
-          ContentUnavailableView {
-            Label(String(localized: "Error", bundle: .module), systemImage: "exclamationmark.circle")
-          } description: {
-            Text(message)
-          } actions: {
-            Button(String(localized: "Retry", bundle: .module)) {
-              viewModel.retry()
-            }
+          LoadFailedView(String(localized: "Unable to Search Lectures", bundle: .module), message: message) {
+            viewModel.retry()
           }
         case .loaded:
           if viewModel.courses.isEmpty {
@@ -269,7 +263,10 @@ struct LectureSearchDestination: View {
         isAdded: timetable?.contains(lecture) ?? false,
         isWishlisted: viewModel.isWishlisted(lecture),
         onToggleWishlist: { Task { await viewModel.toggleWishlist(lecture) } },
-        lectureClass: lecture.classes.first
+        lectureClass: lecture.classes.first,
+        syllabusURL: viewModel.selectedSemester.flatMap {
+          lecture.syllabusURL(year: $0.year, semester: $0.semesterType)
+        }
       )
     case .course(let id, let name):
       CourseView(courseID: id, name: name)

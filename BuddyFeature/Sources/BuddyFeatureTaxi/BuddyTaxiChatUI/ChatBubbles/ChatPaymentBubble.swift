@@ -10,7 +10,7 @@ import SwiftUI
 
 struct ChatPaymentBubble: View {
   var body: some View {
-    Label(String(localized: "I sent the money!", bundle: .module), systemImage: "paperplane.fill")
+    Label(String(localized: "I sent the payment", bundle: .module), systemImage: "paperplane.fill")
       .padding(12)
       .background(
         Color.accentColor,

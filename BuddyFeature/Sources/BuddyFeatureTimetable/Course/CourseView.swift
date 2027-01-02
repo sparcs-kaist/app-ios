@@ -196,7 +196,7 @@ private struct ProfessorMenuState: Equatable {
   var selectedID: Int?
 }
 
-private extension ToolbarContent {
+extension ToolbarContent {
   /// Keeps the content in a horizontal bar on iOS 27.1, where bars can be vertical; earlier bars
   /// are always horizontal.
   @ToolbarContentBuilder

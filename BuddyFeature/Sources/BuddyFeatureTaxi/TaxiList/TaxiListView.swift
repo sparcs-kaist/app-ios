@@ -77,13 +77,13 @@ public struct TaxiListView: View {
   var description: String {
     switch (viewModel.source, viewModel.destination) {
     case let (source?, destination?):
-      return String(localized: "No rooms found from \(source.title.localized()) to \(destination.title.localized()). Be the first one to create one!", bundle: .module)
+      return String(localized: "There are no groups from \(source.title.localized()) to \(destination.title.localized()). Be the first to create one.", bundle: .module)
     case let (source?, nil):
-      return String(localized: "No rooms found from \(source.title.localized()) to any destination. Be the first one to create one!", bundle: .module)
+      return String(localized: "There are no groups leaving from \(source.title.localized()). Be the first to create one.", bundle: .module)
     case let (nil, destination?):
-      return String(localized: "No rooms found heading to \(destination.title.localized()). Be the first one to create one!", bundle: .module)
+      return String(localized: "There are no groups going to \(destination.title.localized()). Be the first to create one.", bundle: .module)
     case (nil, nil):
-      return String(localized: "No rooms found for this week. Be the first one to create one!", bundle: .module)
+      return String(localized: "There are no groups in the next two weeks. Be the first to create one.", bundle: .module)
     }
   }
 
@@ -99,7 +99,10 @@ public struct TaxiListView: View {
         }
         .onChange(of: scrollTarget) {
           withAnimation(.spring(duration: 0.35, bounce: 0.2, blendDuration: 0.15)) {
-            viewModel.selectedDate = viewModel.week.first(where: { $0.weekdaySymbol == scrollTarget }) ?? Date()
+            // A day past the week leaves the last one selected.
+            let week = viewModel.week
+            viewModel.selectedDate = week.first { $0.taxiDayID == scrollTarget }
+              ?? (scrollTarget == nil ? week.first : week.last) ?? Date()
           }
         }
       }
@@ -158,8 +161,9 @@ public struct TaxiListView: View {
       selectedChatRoom = room
     }
     .refreshable {
-      await viewModel.fetchData()
+      await viewModel.refresh()
     }
+    .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
     .analyticsScreen(name: "Taxi List", class: String(describing: Self.self))
   }
 
@@ -287,7 +291,7 @@ public struct TaxiListView: View {
 
   private func weekDaySelector(scrollViewProxy: ScrollViewProxy) -> some View {
     WeekDaySelector(selectedDate: $viewModel.selectedDate, week: viewModel.week) { day in
-      scrollViewProxy.scrollTo(day.weekdaySymbol, anchor: .top)
+      scrollViewProxy.scrollTo(day.taxiDayID, anchor: .top)
     }
     .padding(.horizontal)
     .redacted(reason: isInteractable ? [] : .placeholder)
@@ -356,7 +360,9 @@ public struct TaxiListView: View {
       case .empty:
         emptyView()
       case .error(let message):
-        errorView(errorMessage: message)
+        LoadFailedView(String(localized: "Unable to Load Groups", bundle: .module), message: message) {
+          await viewModel.fetchData()
+        }
       }
     }
     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
@@ -365,7 +371,7 @@ public struct TaxiListView: View {
   private func loadingView() -> some View {
     VStack(spacing: 12) {
       HStack(alignment: .bottom) {
-        Text(Date().weekdaySymbol)
+        Text(Date().koreaWeekdaySymbol)
           .font(.title3)
           .fontWeight(.bold)
         Spacer()
@@ -382,27 +388,8 @@ public struct TaxiListView: View {
   }
 
   private func emptyView() -> some View {
-    ContentUnavailableView(String(localized: "No Rides This Week", bundle: .module), systemImage: "car.2.fill", description: Text("Looks like there are no groups scheduled for this week. Be the first to create one!", bundle: .module))
+    ContentUnavailableView(String(localized: "No Upcoming Groups", bundle: .module), systemImage: "car.2.fill", description: Text("There are no groups in the next two weeks. Be the first to create one.", bundle: .module))
   }
-
-  private func errorView(errorMessage: String) -> some View {
-    ContentUnavailableView(
-      label: {
-        Label(String(localized: "Error", bundle: .module), systemImage: "fuelpump.exclamationmark.fill")
-      },
-      description: {
-        Text(errorMessage)
-      },
-      actions: {
-        Button(String(localized: "Try Again", bundle: .module)) {
-          Task {
-            await viewModel.fetchData()
-          }
-        }
-      }
-    )
-  }
-
 }
 
 private extension ToolbarContent {
@@ -418,6 +405,7 @@ private extension ToolbarContent {
   }
 }
 
+#if DEBUG
 // MARK: - Previews
 #Preview("Loading State") {
   TaxiListView(viewModel: PreviewTaxiListViewModel(state: .loading))
@@ -443,3 +431,4 @@ private extension ToolbarContent {
 #Preview("Error State") {
   TaxiListView(viewModel: PreviewTaxiListViewModel(state: .error(message: "Something went wrong")))
 }
+#endif

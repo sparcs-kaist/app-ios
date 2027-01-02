@@ -76,6 +76,22 @@
         }
       }
     },
+    "My Reviews" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Reviews"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 평가"
+          }
+        }
+      }
+    },
     "None of these arrive until you allow notifications for Buddy." : {
       "localizations" : {
         "en" : {
@@ -152,6 +168,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "탑승 알림은 탑승자가 참여하거나 나갈 때, 정산과 송금, 택시 출발이 다가올 때 알려 줍니다."
+          }
+        }
+      }
+    },
+    "Tap a value to change it. Your phone number can't be changed once it's set." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a value to change it. Your phone number can't be changed once it's set."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "항목의 값을 탭하면 변경할 수 있습니다. 전화 번호는 한 번 설정하면 변경할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Tap your nickname to change it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap your nickname to change it."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "닉네임을 탭하면 변경할 수 있습니다."
           }
         }
       }
@@ -1124,38 +1172,6 @@
         }
       }
     },
-    "Didn't come on time" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Didn't come on time"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "택시에 동승하지 않음"
-          }
-        }
-      }
-    },
-    "Didn't send money" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Didn't send money"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "송금을 하지 않음"
-          }
-        }
-      }
-    },
     "Done" : {
       "localizations" : {
         "en" : {
@@ -1343,22 +1359,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오류"
-          }
-        }
-      }
-    },
-    "ETC" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ETC"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "기타"
           }
         }
       }
@@ -2532,22 +2532,6 @@
         }
       }
     },
-    "Retry" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retry"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다시 시도"
-          }
-        }
-      }
-    },
     "Reviews" : {
       "localizations" : {
         "en" : {
@@ -2817,7 +2801,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "로그 아웃"
+            "value" : "로그아웃"
           }
         }
       }
@@ -3021,6 +3005,22 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "‘컬렉션’의 테마는 편집할 수 없습니다. 복제하여 나만의 테마를 만들어 보세요."
+          }
+        }
+      }
+    },
+    "These changes couldn't be saved: %@. Check them and try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These changes couldn't be saved: %@. Check them and try again."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 변경 사항을 저장하지 못했습니다: %@. 내용을 확인한 후 다시 시도해 주세요."
           }
         }
       }
@@ -3370,6 +3370,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "차단한 사용자"
+          }
+        }
+      }
+    },
+    "Other" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기타"
+          }
+        }
+      }
+    },
+    "Didn't Show Up" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Didn't Show Up"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "탑승하지 않음"
+          }
+        }
+      }
+    },
+    "Didn't Send Payment" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Didn't Send Payment"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "송금하지 않음"
+          }
+        }
+      }
+    },
+    "Sign out of Buddy?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out of Buddy?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buddy에서 로그아웃하시겠습니까?"
           }
         }
       }

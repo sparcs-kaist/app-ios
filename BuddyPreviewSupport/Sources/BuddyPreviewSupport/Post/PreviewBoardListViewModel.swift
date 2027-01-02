@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 14/02/2026.
 //
 
+#if DEBUG
 import Foundation
 import BuddyDomain
 import Observation
@@ -38,3 +39,4 @@ public final class PreviewBoardListViewModel: BoardListViewModelProtocol {
     return .loaded(boards: boards, groups: groups)
   }
 }
+#endif

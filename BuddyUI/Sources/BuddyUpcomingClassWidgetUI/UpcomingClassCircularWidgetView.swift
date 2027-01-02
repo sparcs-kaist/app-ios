@@ -23,6 +23,8 @@ public struct UpcomingClassCircularWidgetView: View {
       }
     } else if entry.signInRequired {
       signInRequiredView
+    } else if entry.loadFailed {
+      loadFailedView
     } else {
       emptyView
     }
@@ -32,6 +34,13 @@ public struct UpcomingClassCircularWidgetView: View {
 		VStack(spacing: 4) {
       Image(systemName: "arrow.up.right.square")
       Text("Sign in", bundle: .module)
+    }
+  }
+
+  var loadFailedView: some View {
+    VStack(spacing: 4) {
+      Image(systemName: "exclamationmark.triangle")
+      Text("No data", bundle: .module)
     }
   }
 

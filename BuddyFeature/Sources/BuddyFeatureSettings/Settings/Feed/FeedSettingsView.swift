@@ -122,15 +122,19 @@ struct FeedSettingsView: View {
     .frame(maxWidth: .infinity)
     .listRowBackground(Color.clear)
     .buttonStyle(.plain)
-    HStack {
-      Text("Nickname", bundle: .module)
-      Spacer()
-      TextField(String(localized: "Nickname", bundle: .module), text: $viewModel.nickname)
-        .autocorrectionDisabled(true)
-        .multilineTextAlignment(.trailing)
-        .foregroundStyle(.secondary)
+    Section {
+      HStack {
+        Text("Nickname", bundle: .module)
+        Spacer()
+        TextField(String(localized: "Nickname", bundle: .module), text: $viewModel.nickname)
+          .autocorrectionDisabled(true)
+          .multilineTextAlignment(.trailing)
+          .foregroundStyle(.secondary)
+      }
+      RowElementView(title: "Karma", content: "\(viewModel.feedUser?.karma ?? 0)")
+    } footer: {
+      Text("Tap your nickname to change it.", bundle: .module)
     }
-    RowElementView(title: "Karma", content: "\(viewModel.feedUser?.karma ?? 0)")
   }
   
   /// Smaller on a short screen, such as an iPhone in landscape or the outer display of iPhone Duo,
@@ -214,6 +218,7 @@ struct FeedSettingsView: View {
   }
 }
 
+#if DEBUG
 #Preview("Loading State") {
   @Previewable @State var viewModel = PreviewFeedSettingsViewModel()
   viewModel.state = .loading
@@ -258,3 +263,4 @@ struct FeedSettingsView: View {
     FeedSettingsView(viewModel: viewModel)
   }
 }
+#endif

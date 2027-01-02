@@ -17,10 +17,14 @@ public struct TimetableLargeWidgetView: View {
   }
 
   public var body: some View {
-    TimetableGrid(
-      selectedTimetable: entry.timetable,
-      placement: .widget
-    )
-    .timetableTheme(entry.theme)
+    if entry.isUnavailable {
+      TimetableUnavailableWidgetView(entry: entry)
+    } else {
+      TimetableGrid(
+        selectedTimetable: entry.timetable,
+        placement: .widget
+      )
+      .timetableTheme(entry.theme)
+    }
   }
 }

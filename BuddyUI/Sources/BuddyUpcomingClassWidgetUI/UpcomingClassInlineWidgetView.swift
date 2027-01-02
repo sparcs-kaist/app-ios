@@ -21,6 +21,8 @@ public struct UpcomingClassInlineWidgetView: View {
       Text("\(start, style: .time) • \(title)")
     } else if entry.signInRequired {
       Text("Sign in Required", bundle: .module)
+    } else if entry.loadFailed {
+      Text("Couldn't load classes", bundle: .module)
     } else {
       Text("No more classes", bundle: .module)
     }

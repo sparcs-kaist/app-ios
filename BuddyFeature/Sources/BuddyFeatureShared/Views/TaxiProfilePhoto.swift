@@ -13,6 +13,8 @@ import BuddyDomain
 public struct TaxiProfilePhoto: View {
   let url: URL?
 
+  @Environment(\.redactionReasons) private var redactionReasons
+
   public init(url: URL?) {
     self.url = url
   }
@@ -21,7 +23,8 @@ public struct TaxiProfilePhoto: View {
     Circle()
       .fill(Color.systemGray4)
       .overlay {
-        if let url {
+        // Loading placeholders use mock riders, whose photos should not be fetched.
+        if let url, !redactionReasons.contains(.placeholder) {
           LazyImage(url: url) { state in
             if let image = state.image {
               image

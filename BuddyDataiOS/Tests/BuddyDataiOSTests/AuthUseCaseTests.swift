@@ -4,6 +4,7 @@ import Combine
 import Synchronization
 import BuddyDomain
 import BuddyDataCore
+import Factory
 @testable import BuddyDataiOS
 
 @Suite("Session preservation", .serialized)
@@ -105,6 +106,26 @@ struct AuthUseCaseTests {
     #expect(fixture.storage.getRefreshToken() == "refresh-new")
   }
 
+  @Test(arguments: [true, false])
+  func endingTheSessionClearsTheWatch(bySigningOut: Bool) async throws {
+    let watch = WatchSpy()
+    // Restored afterwards, as the other tests use the app's own registration.
+    Container.shared.manager.push()
+    defer { Container.shared.manager.pop() }
+    Container.shared.sessionBridgeService.register { watch }
+    let fixture = Fixture()
+
+    if bySigningOut {
+      try await fixture.auth.signOut()
+    } else {
+      fixture.service.result = .failure(NetworkError.unauthorized)
+      try? await fixture.auth.refreshAccessToken(force: true)
+    }
+
+    #expect(watch.timetableClearCount.withLock { $0 } == 1)
+    #expect(watch.creditClearCount.withLock { $0 } == 1)
+  }
+
   @Test func signOutWaitsForRotationAndRevokesLatestToken() async throws {
     let fixture = Fixture()
     fixture.service.delay = .milliseconds(100)
@@ -135,6 +156,19 @@ struct AuthUseCaseTests {
     let subscription = auth.isAuthenticatedPublisher.sink { value = $0 }
     subscription.cancel()
     return value
+  }
+}
+
+private final class WatchSpy: SessionBridgeServiceProtocol, Sendable {
+  let timetableClearCount = Mutex(0)
+  let creditClearCount = Mutex(0)
+
+  func start() {}
+  func updateTimetable(_ timetable: Timetable) {}
+  func clearTimetable() { timetableClearCount.withLock { $0 += 1 } }
+  func updateSelectedTheme() {}
+  func updateCreditSummary(_ snapshot: CreditSummarySnapshot?) {
+    if snapshot == nil { creditClearCount.withLock { $0 += 1 } }
   }
 }
 

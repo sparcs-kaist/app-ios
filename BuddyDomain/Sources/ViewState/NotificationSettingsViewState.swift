@@ -7,8 +7,4 @@
 
 import Foundation
 
-public enum NotificationSettingsViewState: Equatable {
-  case loading
-  case loaded
-  case error(message: String)
-}
+public typealias NotificationSettingsViewState = LoadState

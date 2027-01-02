@@ -95,6 +95,8 @@ struct AraSettingsView: View {
         VStack(alignment: .leading) {
           if vm.nicknameUpdatable == false, let date = vm.nicknameUpdatableFrom {
             Text("You can't change nickname until \(date.formatted(.iso8601.year().month().day())).", bundle: .module)
+          } else {
+            Text("Tap your nickname to change it.", bundle: .module)
           }
           Text("Nicknames can only be changed every 3 months.", bundle: .module)
         }

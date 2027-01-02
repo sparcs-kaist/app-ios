@@ -23,6 +23,7 @@ public final class TaxiChatService: TaxiChatServiceProtocol, @unchecked Sendable
   private let connectionBroadcaster = AsyncBroadcaster<Bool>(replaysLatest: true)
   private let roomUpdateBroadcaster = AsyncBroadcaster<String>()
   private let liveChatBroadcaster = AsyncBroadcaster<TaxiChat>()
+  private let olderChatsBroadcaster = AsyncBroadcaster<[TaxiChat]>()
 
   /// Minigame chats, which the app does not support. Their DTOs decode as text, so they are
   /// told apart by their raw type.
@@ -42,6 +43,10 @@ public final class TaxiChatService: TaxiChatServiceProtocol, @unchecked Sendable
 
   public func liveChatStream() async -> AsyncStream<TaxiChat> {
     await liveChatBroadcaster.subscribe()
+  }
+
+  public func olderChatsStream() async -> AsyncStream<[TaxiChat]> {
+    await olderChatsBroadcaster.subscribe()
   }
 
   private var chatsStorage: [TaxiChat] = []
@@ -212,8 +217,16 @@ public final class TaxiChatService: TaxiChatServiceProtocol, @unchecked Sendable
         return
       }
 
-      let chats: [TaxiChat] = self.handleChats(chatArray)
-      self.chats.insert(contentsOf: chats, at: 0)
+      let olderChats = self.handleChats(chatArray)
+      // The same ones arrive twice when a request thought lost is made again.
+      let earliestChats = self.chats.prefix(olderChats.count)
+      let newChats = olderChats.filter { older in
+        !earliestChats.contains { $0.isSameChat(as: older) }
+      }
+      if !newChats.isEmpty { self.chats.insert(contentsOf: newChats, at: 0) }
+
+      let broadcaster = self.olderChatsBroadcaster
+      Task { await broadcaster.yield(olderChats) }
     }
 
     socket.on("chat_push_back") { data, _ in

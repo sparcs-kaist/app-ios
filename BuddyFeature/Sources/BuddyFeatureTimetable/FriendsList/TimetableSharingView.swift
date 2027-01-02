@@ -5,6 +5,7 @@
 
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 import TimetableUI
 
 /// Lists each semester with the timetable friends see for it; a semester opens its
@@ -30,32 +31,20 @@ struct TimetableSharingView: View {
           TimetableSharingSemesterView(viewModel: viewModel, semester: semester)
         }
         .task { await viewModel.load() }
-        .alert(item: $viewModel.alertState) { state in
-          Alert(
-            title: Text(state.title),
-            message: Text(state.message),
-            dismissButton: .default(Text("OK", bundle: .module))
-          )
-        }
+        .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
     }
   }
 
   @ViewBuilder
   private var content: some View {
-    switch viewModel.listState {
+    switch viewModel.state {
     case .loading:
       ProgressView()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
     case .error(let message):
-      ContentUnavailableView {
-        Label(String(localized: "Unable to Load Timetable", bundle: .module), systemImage: "exclamationmark.triangle")
-      } description: {
-        Text(message)
-      } actions: {
-        Button(String(localized: "Try Again", bundle: .module)) {
-          Task { await viewModel.load() }
-        }
+      LoadFailedView(String(localized: "Unable to Load Timetable", bundle: .module), message: message) {
+        await viewModel.load()
       }
 
     case .loaded:
@@ -82,7 +71,7 @@ struct TimetableSharingView: View {
         }
       }
       .listStyle(.insetGrouped)
-      .refreshable { await viewModel.load() }
+      .refreshable { await viewModel.refresh() }
     }
   }
 }
@@ -134,14 +123,8 @@ struct TimetableSharingSemesterView: View {
         .frame(maxWidth: .infinity, minHeight: gridHeight)
 
     case .error(let message):
-      ContentUnavailableView {
-        Label(String(localized: "Unable to Load Timetable", bundle: .module), systemImage: "exclamationmark.triangle")
-      } description: {
-        Text(message)
-      } actions: {
-        Button(String(localized: "Try Again", bundle: .module)) {
-          Task { await viewModel.loadSharing(for: semester) }
-        }
+      LoadFailedView(String(localized: "Unable to Load Timetable", bundle: .module), message: message) {
+        await viewModel.loadSharing(for: semester)
       }
 
     case .loaded(let sharing):

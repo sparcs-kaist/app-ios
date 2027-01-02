@@ -22,6 +22,9 @@ struct LectureReviewCell: View {
   /// The reviewed section's subtitle, which tells sections apart where they
   /// share a placeholder professor, as Leadership sections do.
   var subtitle: String? = nil
+  /// Whether the user wrote it, which marks it and offers to edit it.
+  var isOwn = false
+  var onEdit: (() -> Void)? = nil
   /// Whether this review's More menu shows `SummariseReviewTip`.
   var showsSummariseTip = false
 
@@ -57,15 +60,28 @@ struct LectureReviewCell: View {
     VStack(alignment: .leading, spacing: 8) {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
-          HStack(alignment: .firstTextBaseline) {
-            Text(label.title)
-              .font(.headline)
-              .lineLimit(1)
+          // The chip is centred on the title: on its baseline, its smaller text sits low.
+          HStack {
+            HStack(alignment: .firstTextBaseline) {
+              Text(label.title)
+                .font(.headline)
+                .lineLimit(1)
 
-            Text(String(review.year).suffix(2) + review.semester.shortCode)
-              .foregroundStyle(.secondary)
-              .fontDesign(.rounded)
-              .fontWeight(.semibold)
+              Text(String(review.year).suffix(2) + review.semester.shortCode)
+                .foregroundStyle(.secondary)
+                .fontDesign(.rounded)
+                .fontWeight(.semibold)
+            }
+
+            if isOwn {
+              Text("My Review", bundle: .module)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tint)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(.tint.opacity(0.12), in: .capsule)
+                .fixedSize()
+            }
           }
           // A section with both a subtitle and a real professor shows both.
           if let professors = label.professors {
@@ -79,6 +95,9 @@ struct LectureReviewCell: View {
         Spacer()
 
         Menu {
+          if isOwn, !review.isDeleted, let onEdit {
+            Button(String(localized: "Edit Review", bundle: .module), systemImage: "pencil", action: onEdit)
+          }
           Button(String(localized: "Translate", bundle: .module), systemImage: "translate") { showTranslateSheet = true }
           if let summaries, summaries.canSummarise(review) {
             Button(String(localized: "Summarise", bundle: .module), systemImage: "text.append") {
@@ -171,15 +190,8 @@ struct LectureReviewCell: View {
     case let .finished(text):
       SummarisationView(text: text)
     case let .failed(message):
-      VStack(alignment: .leading, spacing: 8) {
-        Label(message, systemImage: "exclamationmark.triangle")
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-        Button(String(localized: "Try Again", bundle: .module), systemImage: "arrow.clockwise") {
-          summaries?.summarise(review)
-        }
-        .font(.footnote)
-        .buttonStyle(.glass)
+      LoadFailedNote(message) {
+        summaries?.summarise(review)
       }
     }
   }

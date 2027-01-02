@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 17/07/2025.
 //
 
+#if DEBUG
 import Foundation
 
 extension TaxiUser: Mockable { }
@@ -82,3 +83,4 @@ public extension TaxiUser {
     ]
   }
 } 
+#endif

@@ -21,6 +21,7 @@ struct PostListView: View {
   @Namespace private var postTransition
 
   @State private var loadedInitialPost: Bool = false
+  @Environment(\.isWritingPost) private var isWritingPost
 
   init(board: AraBoard) {
     _viewModel = State(initialValue: PostListViewModel(board: board))
@@ -95,7 +96,6 @@ struct PostListView: View {
     .navigationTitle(viewModel.board.name.localized())
     .navigationSubtitle(viewModel.board.group.name.localized())
     .navigationBarTitleDisplayMode(.inline)
-    .toolbar(.hidden, for: .tabBar)
     .toolbar {
       DefaultToolbarItem(kind: .search, placement: .bottomBar)
 
@@ -109,15 +109,14 @@ struct PostListView: View {
         .matchedTransitionSource(id: "ComposeView", in: namespace)
       }
     }
-    .sheet(isPresented: $showsComposeView, onDismiss: {
-      Task {
-        await viewModel.fetchInitialPosts()
+    .sheet(isPresented: $showsComposeView) {
+      PostComposeView(board: viewModel.board) {
+        Task { await viewModel.fetchInitialPosts() }
       }
-    }) {
-      PostComposeView(board: viewModel.board)
         .interactiveDismissDisabled()
         .navigationTransition(.zoom(sourceID: "ComposeView", in: namespace))
     }
+    .onChange(of: showsComposeView) { isWritingPost.wrappedValue = showsComposeView }
     .task {
       if !loadedInitialPost {
         viewModel.bind()
@@ -135,6 +134,7 @@ struct PostListView: View {
   }
 }
 
+#if DEBUG
 #Preview("Loading State") {
   NavigationStack {
     PostListView(viewModel: PreviewPostListViewModel(state: .loading, board: .mock))
@@ -170,6 +170,7 @@ struct PostListView: View {
     ))
   }
 }
+#endif
 
 /// Zooms a Market post out of its photo in the grid; other boards push as usual.
 private struct MarketZoomTransition: ViewModifier {

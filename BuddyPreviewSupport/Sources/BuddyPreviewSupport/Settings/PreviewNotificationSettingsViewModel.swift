@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 29/10/2026.
 //
 
+#if DEBUG
 import Foundation
 import BuddyDomain
 
@@ -26,3 +27,4 @@ public final class PreviewNotificationSettingsViewModel: NotificationSettingsVie
     preferences[category] = enabled
   }
 }
+#endif

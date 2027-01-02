@@ -28,14 +28,8 @@ struct InterestedDepartmentsView: View {
         ProgressView()
           .frame(maxWidth: .infinity)
       case .error(let message):
-        ContentUnavailableView {
-          Label(String(localized: "Unable to Load Departments", bundle: .module), systemImage: "exclamationmark.circle")
-        } description: {
-          Text(message)
-        } actions: {
-          Button(String(localized: "Retry", bundle: .module)) {
-            Task { await viewModel.load() }
-          }
+        LoadFailedView(String(localized: "Unable to Load Departments", bundle: .module), message: message) {
+          await viewModel.load()
         }
       case .loaded:
         DepartmentSelectionSections(
@@ -66,16 +60,7 @@ struct InterestedDepartmentsView: View {
         .disabled(!viewModel.hasChanges || viewModel.isSaving)
       }
     }
-    .alert(
-      viewModel.alertState?.title ?? String(localized: "Error", bundle: .module),
-      isPresented: $viewModel.isAlertPresented,
-      actions: {
-        Button(role: .confirm) { }
-      },
-      message: {
-        Text(viewModel.alertState?.message ?? "")
-      }
-    )
+    .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
     .sensoryFeedback(.selection, trigger: viewModel.selectedDepartmentIDs)
     .analyticsScreen(name: "Interested Departments", class: String(describing: Self.self))
   }

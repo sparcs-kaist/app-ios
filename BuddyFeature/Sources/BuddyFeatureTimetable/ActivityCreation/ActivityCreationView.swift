@@ -339,6 +339,8 @@ struct ActivityCreationView: View {
   }
 }
 
+#if DEBUG
 #Preview {
   ActivityCreationView(timetable: .mock, timetableTitle: "My Timetable")
 }
+#endif

@@ -11,7 +11,8 @@ import SwiftUI
 struct ChatAccountBubble: View {
   let content: String
   let isCommitPaymentAvailable: Bool
-  let markAsSent: (() -> Void)
+  /// Offers the ways to pay, rather than marking the payment as sent.
+  let sendPayment: () -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -41,11 +42,11 @@ struct ChatAccountBubble: View {
         .minimumScaleFactor(0.75)
         .scaledToFit()
       } else {
-        Text("Failed to parse account information.", bundle: .module)
+        Text("Unable to load bank account.", bundle: .module)
       }
 
       Button(action: {
-        markAsSent()
+        sendPayment()
       }, label: {
         if isCommitPaymentAvailable {
           Label(String(localized: "Send Payment", bundle: .module), systemImage: "wonsign.circle")

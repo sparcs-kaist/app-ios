@@ -7,9 +7,13 @@
 
 import Foundation
 
-public enum FriendsListViewState: Equatable {
+public enum FriendsListViewState: FailableState, Equatable {
   case loading
   case loaded(friends: [Friend])
   case empty
   case error(message: String)
+
+  public var isError: Bool {
+    if case .error = self { true } else { false }
+  }
 }

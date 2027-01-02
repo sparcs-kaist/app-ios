@@ -5,6 +5,7 @@
 //  Created by 하정우 on 3/6/26.
 //
 
+#if DEBUG
 import Foundation
 import BuddyDomain
 
@@ -12,6 +13,8 @@ import BuddyDomain
 @Observable
 public class PreviewTaxiListViewModel: TaxiListViewModelProtocol {
   public var state: TaxiListViewState
+  public var alertState: AlertState?
+  public var isAlertPresented: Bool = false
   public var rooms: [TaxiRoom] = TaxiRoom.mockList
   public var source: TaxiLocation?
   public var destination: TaxiLocation?
@@ -49,5 +52,7 @@ public class PreviewTaxiListViewModel: TaxiListViewModelProtocol {
   }
   
   public func fetchData() async { }
-  public func createRoom(title: String) async throws { }
+  public func refresh() async { }
+  public func createRoom(title: String) async throws -> Bool { true }
 }
+#endif

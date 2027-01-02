@@ -10,15 +10,24 @@ import BuddyDomain
 import BuddyFeatureShared
 
 /// A single day's worth of taxi rooms, carrying a stable identity for `ForEach`.
-private struct TaxiDaySection: Identifiable {
-  /// The weekday symbol, unique within a week and used as the scroll target id.
+struct TaxiDaySection: Identifiable {
+  /// Used as the scroll target id.
   let id: String
-  let day: Date
+  let title: String
   let rooms: [TaxiRoom]
 }
 
-/// The loaded taxi-room list, filtered by the selected route and grouped by day
-/// of the week. Shows an empty-result state when nothing matches.
+extension Date {
+  /// Names this day among the list's sections, which reach past the week, where weekdays repeat.
+  var taxiDayID: String {
+    let day = Calendar.korea.dateComponents([.year, .month, .day], from: self)
+    return "\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)"
+  }
+}
+
+/// The loaded taxi-room list, filtered by the selected route and grouped by day: the week in the
+/// day selector, then any later days with rides, which can be created two weeks ahead. Shows an
+/// empty-result state when nothing matches.
 struct TaxiRoomWeekList: View {
   let week: [Date]
   let source: TaxiLocation?
@@ -30,9 +39,7 @@ struct TaxiRoomWeekList: View {
 
   /// Route-filtered rooms grouped by day, computed once per input change rather
   /// than filtered inline inside `ForEach` on every body evaluation.
-  private let sections: [TaxiDaySection]
-  /// Whether any room matched the selected route, independent of day grouping.
-  private let hasMatchingRooms: Bool
+  let sections: [TaxiDaySection]
 
   init(
     rooms: [TaxiRoom],
@@ -52,47 +59,59 @@ struct TaxiRoomWeekList: View {
     self.onCreateRoom = onCreateRoom
     self.onClearSelection = onClearSelection
 
-    let calendar = Calendar.current
+    let calendar = Calendar.korea
     let filteredRooms: [TaxiRoom] = rooms.filter { room in
       let matchesSource = source == nil || room.source.id == source?.id
       let matchesDestination = destination == nil || room.destination.id == destination?.id
       return matchesSource && matchesDestination
     }
 
-    self.hasMatchingRooms = !filteredRooms.isEmpty
-    self.sections = week.compactMap { day in
-      let roomsForDay = filteredRooms.filter { calendar.isDate($0.departAt, inSameDayAs: day) }
-      guard !roomsForDay.isEmpty else { return nil }
-      return TaxiDaySection(id: day.weekdaySymbol, day: day, rooms: roomsForDay)
-    }
+    let today = calendar.startOfDay(for: week.first ?? Date())
+    self.sections = Dictionary(grouping: filteredRooms) { calendar.startOfDay(for: $0.departAt) }
+      .filter { $0.key >= today }
+      .sorted { $0.key < $1.key }
+      .map { day, rooms in
+        let isThisWeek = week.contains { calendar.isDate($0, inSameDayAs: day) }
+        return TaxiDaySection(
+          id: day.taxiDayID,
+          // Past the week a weekday alone would read as this week's.
+          title: isThisWeek ? day.koreaWeekdaySymbol : day.taxiDayString,
+          rooms: rooms
+        )
+      }
   }
 
   var body: some View {
     Group {
-      if !hasMatchingRooms {
+      if sections.isEmpty {
         emptyResult
       } else {
-        ForEach(sections) { section in
-          VStack(spacing: 12) {
-            HStack(alignment: .bottom) {
-              Text(section.day.weekdaySymbol)
-                .font(.title3)
-                .fontWeight(.bold)
-              Spacer()
-            }
-            .padding(.horizontal)
+        LazyVStack(spacing: 16) {
+          ForEach(sections) { section in
+            VStack(spacing: 12) {
+              HStack(alignment: .bottom) {
+                Text(section.title)
+                  .font(.title3)
+                  .fontWeight(.bold)
+                  .accessibilityAddTraits(.isHeader)
+                Spacer()
+              }
+              .padding(.horizontal)
 
-            ForEach(section.rooms) { room in
-              TaxiRoomCell(room: room, withOutBackground: false)
-                .padding(.horizontal)
-                .onTapGesture {
-                  onSelectRoom(room)
-                }
+              ForEach(section.rooms) { room in
+                TaxiRoomCell(room: room, withOutBackground: false)
+                  .padding(.horizontal)
+                  .onTapGesture {
+                    onSelectRoom(room)
+                  }
+                  .accessibilityAddTraits(.isButton)
+              }
             }
+            .id(section.id)
           }
-          .id(section.id)
-          .scrollTargetLayout()
         }
+        // Whole days, so that the day selector can follow the one on screen.
+        .scrollTargetLayout()
       }
     }
     .animation(.spring, value: source)
@@ -102,7 +121,7 @@ struct TaxiRoomWeekList: View {
   private var emptyResult: some View {
     ContentUnavailableView(
       label: {
-        Label(String(localized: "No Rides Found", bundle: .module), systemImage: "car.2.fill")
+        Label(String(localized: "No Groups Found", bundle: .module), systemImage: "car.2.fill")
       },
       description: {
         Text(emptyDescription)

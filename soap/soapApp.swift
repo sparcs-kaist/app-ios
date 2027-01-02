@@ -29,6 +29,8 @@ class AppDelegate: NSObject, UIApplicationDelegate {
   // Keep a strong reference so it doesn't deallocate
   private let pushDelegate = PushDelegate()
   private var signInObservation: AnyCancellable?
+  private var permissionObservation: AnyCancellable?
+  private let supportChat = SupportChat()
   @Injected(\.authUseCase) private var authUseCase: AuthUseCaseProtocol?
   @Injected(\.userUseCase) private var userUseCase: UserUseCaseProtocol?
 
@@ -43,20 +45,35 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     UserDefaults(suiteName: "group.org.sparcs.soap")?
       .set(Bundle.main.preferredLocalizations.first, forKey: "appLanguage")
 
-    // Firebase Crashlytics
+    // Firebase Crashlytics, for release builds only. Set either way, as Crashlytics remembers the
+    // last value across launches and updates.
+    #if DEBUG
     Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(false)
+    #else
+    Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(true)
+    #endif
 
     Analytics.setAnalyticsCollectionEnabled(true)
 
-    // Ask permission
     let center = UNUserNotificationCenter.current()
     center.delegate = pushDelegate
     center.setNotificationCategories([TaxiNotification.category])
-    center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
-      logger.info("Notification permission granted: \(granted)")
-    }
+    // Asked for once signed in, when it's clear what Buddy would send. The system asks only once,
+    // so this does nothing on later launches.
+    permissionObservation = authUseCase?.isAuthenticatedPublisher
+      // The value is sent from the auth actor, and the closures below are main-actor isolated.
+      .receive(on: DispatchQueue.main)
+      .filter { $0 }
+      .first()
+      .sink { _ in
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
+          logger.info("Notification permission granted: \(granted)")
+        }
+      }
 
     UIApplication.shared.registerForRemoteNotifications()
+
+    ChannelIO.initialize(application)
 
     // FCM
     Messaging.messaging().delegate = pushDelegate
@@ -68,10 +85,12 @@ class AppDelegate: NSObject, UIApplicationDelegate {
       .receive(on: DispatchQueue.main)
       .removeDuplicates()
       .dropFirst()
-      .sink { [pushDelegate] isAuthenticated in
+      .sink { [pushDelegate, supportChat] isAuthenticated in
         if isAuthenticated {
           pushDelegate.registerCurrentToken()
+          supportChat.startAfterSignIn()
         } else {
+          supportChat.stop()
           Messaging.messaging().deleteToken { error in
             if let error {
               logger.error("Failed to delete fcm token after signing out: \(error.localizedDescription, privacy: .public)")
@@ -84,30 +103,8 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     Task {
       try? await authUseCase?.refreshAccessToken(force: true)
       await userUseCase?.fetchUsers()
-			
-			// ChannelTalk
-			ChannelIO.initialize(application)
-			
-			let profile = await CHTProfile()
-				.set(name: userUseCase?.taxiUser?.name ?? "Unknown")
-				.set(email: userUseCase?.taxiUser?.email ?? "Unknown")
-				.set(mobileNumber: userUseCase?.taxiUser?.phoneNumber ?? "Unknown")
-			
-			let bootConfig = await CHTBootConfig(
-				pluginKey: "b817c62b-ceb6-42a2-9781-d335b96f576f",
-				memberId: userUseCase?.feedUser?.id,
-				memberHash: nil,
-				profile: profile,
-				channelButtonOption: nil,
-				hidePopup: false,
-				trackDefaultEvent: true,
-				language: .device
-			)
-			
-			ChannelIO.boot(with: bootConfig)
-			ChannelIO.hideChannelButton()
+      supportChat.startAtLaunch()
     }
-	
 
     return true
   }
@@ -116,6 +113,70 @@ class AppDelegate: NSObject, UIApplicationDelegate {
   func application(_ application: UIApplication,
                    didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
     Messaging.messaging().apnsToken = deviceToken
+  }
+}
+
+// MARK: - Support chat
+/// The ChannelTalk support chat, which belongs to whoever is signed in.
+@MainActor
+final class SupportChat {
+  @Injected(\.authUseCase) private var authUseCase: AuthUseCaseProtocol?
+  @Injected(\.userUseCase) private var userUseCase: UserUseCaseProtocol?
+  private var startTask: Task<Void, Never>?
+
+  /// Call once the users have been fetched. Does nothing when signed out, or when signing in has
+  /// already started it.
+  func startAtLaunch() {
+    guard startTask == nil, authUseCase?.isAuthenticated == true else { return }
+    startTask = Task {
+      await boot(taxiUser: userUseCase?.taxiUser, memberID: userUseCase?.feedUser?.id)
+    }
+  }
+
+  /// Fetches the new account's details first, as the stored ones are still the previous account's.
+  /// If that fails the chat starts without them, rather than under someone else's name.
+  func startAfterSignIn() {
+    startTask?.cancel()
+    startTask = Task {
+      do {
+        try await userUseCase?.fetchTaxiUser()
+        try await userUseCase?.fetchFeedUser()
+        await boot(taxiUser: userUseCase?.taxiUser, memberID: userUseCase?.feedUser?.id)
+      } catch {
+        logger.error("Failed to fetch users for the support chat: \(error.localizedDescription, privacy: .public)")
+        boot(taxiUser: nil, memberID: nil)
+      }
+    }
+  }
+
+  func stop() {
+    startTask?.cancel()
+    startTask = nil
+    ChannelIO.shutdown()
+  }
+
+  private func boot(taxiUser: TaxiUser?, memberID: String?) {
+    // Signed out, or signed in again, while the users were being fetched.
+    guard !Task.isCancelled else { return }
+
+    let profile = CHTProfile()
+      .set(name: taxiUser?.name ?? "Unknown")
+      .set(email: taxiUser?.email ?? "Unknown")
+      .set(mobileNumber: taxiUser?.phoneNumber ?? "Unknown")
+
+    let bootConfig = CHTBootConfig(
+      pluginKey: "b817c62b-ceb6-42a2-9781-d335b96f576f",
+      memberId: memberID,
+      memberHash: nil,
+      profile: profile,
+      channelButtonOption: nil,
+      hidePopup: false,
+      trackDefaultEvent: true,
+      language: .device
+    )
+
+    ChannelIO.boot(with: bootConfig)
+    ChannelIO.hideChannelButton()
   }
 }
 
@@ -364,10 +425,10 @@ enum InboxPush {
       }
     }
     switch InboxNotification.Destination(category: data["category"], data: data) {
-    case .feedPost(let id):
-      PendingDeepLink.post(.feedPost(id: id))
-    case .araPost(let id):
-      PendingDeepLink.post(.araPost(id: id))
+    case .feedPost(let id, let commentID):
+      PendingDeepLink.post(.feedPost(id: id, commentID: commentID))
+    case .araPost(let id, let commentID):
+      PendingDeepLink.post(.araPost(id: id, commentID: commentID))
     case nil:
       break
     }

@@ -258,7 +258,7 @@ public struct TaxiPreviewView: View {
 
   private var actions: some View {
     HStack {
-      ShareLink(item: Constants.taxiInviteURL.appending(path: room.id), message: Text("🚕 Looking for someone to ride with on \(room.departAt.formattedString) from \(room.source.title) to \(room.destination.title)! 🚕", bundle: .module)) {
+      ShareLink(item: Constants.taxiInviteURL.appending(path: room.id), message: room.invitation) {
         Label(String(localized: "Share", bundle: .module), systemImage: "square.and.arrow.up")
           .labelStyle(.iconOnly)
           .frame(width: 44, height: 44)
@@ -268,6 +268,10 @@ public struct TaxiPreviewView: View {
 
       Button(action: {
         Task {
+          guard !viewModel.hasCheckFailed else {
+            await viewModel.retryCheck()
+            return
+          }
           do {
             let joinedRoom = try await viewModel.joinRoom(id: room.id)
             dismiss()
@@ -284,16 +288,19 @@ public struct TaxiPreviewView: View {
             .isJoined(participants: room.participants) {
             Label(String(localized: "Joined", bundle: .module), systemImage: "car.2.fill")
           } else if room.participants.count >= room.capacity || viewModel.isJoined(participants: room.participants) {
-            Label(String(localized: "This group is full", bundle: .module), systemImage: "car.2.fill")
+            Label(String(localized: "Full", bundle: .module), systemImage: "car.2.fill")
           }
           else if room.isDeparted {
             Label(String(localized: "Already Departed", bundle: .module), systemImage: "car.2.fill")
           }
           else if viewModel.blockStatus == .tooManyRooms {
-            Label(String(localized: "Room Limit Reached", bundle: .module), systemImage: "car.2.fill")
+            Label(String(localized: "Group Limit Reached", bundle: .module), systemImage: "car.2.fill")
           }
           else if viewModel.blockStatus == .notPaid {
-            Label(String(localized: "Room Settlement Required", bundle: .module), systemImage: "car.2.fill")
+            Label(String(localized: "Settlement Required", bundle: .module), systemImage: "car.2.fill")
+          }
+          else if viewModel.hasCheckFailed {
+            Label(String(localized: "Couldn't Check. Try Again", bundle: .module), systemImage: "arrow.clockwise")
           }
           else {
             Label(String(localized: "Join", bundle: .module), systemImage: "car.2.fill")
@@ -311,7 +318,7 @@ public struct TaxiPreviewView: View {
     room.participants.count >= room.capacity
     || viewModel.isJoined(participants: room.participants)
     || room.isDeparted
-    || viewModel.blockStatus != .allow
+    || !(viewModel.blockStatus == .allow || viewModel.hasCheckFailed)
   }
 }
 

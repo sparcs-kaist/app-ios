@@ -5,6 +5,7 @@
 //  Created by Soongyu Kwon on 14/02/2026.
 //
 
+#if DEBUG
 import BuddyDomain
 
 public extension AraPostAuthor {
@@ -12,3 +13,4 @@ public extension AraPostAuthor {
         AraPost.mock.author
     }
 }
+#endif

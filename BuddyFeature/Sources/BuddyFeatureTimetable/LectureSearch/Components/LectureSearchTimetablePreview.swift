@@ -21,7 +21,7 @@ final class LectureSearchTimetablePreview {
   var isExpanded = true
   /// The height chosen with the handle, which screens leave room for; `nil` until then, for a
   /// default that suits the screen.
-  var height: CGFloat?
+  private(set) var height: CGFloat?
   /// The height while the handle is dragged. Screens catch up when the drag ends, so a drag
   /// only resizes the card.
   var dragHeight: CGFloat?
@@ -33,6 +33,13 @@ final class LectureSearchTimetablePreview {
   var cardTop: CGFloat?
   /// The screens of the search on screen now that show the card.
   var screens: Set<UUID> = []
+  /// How each screen is scrolled, for those that have been on screen.
+  @ObservationIgnored fileprivate var scrolls: [UUID: ScreenScroll] = [:]
+  /// Whether the search has slid in. Until then its results screen shows the card itself, so that
+  /// the card slides in as part of it.
+  var hasArrived = false
+  /// Likewise, the screen the search is being left from, while that slides out.
+  var leavingScreen: UUID?
   /// Set while a screen that is itself a timetable, the class time picker, covers the search.
   var isCovered = false
   /// Observed through its own properties; this only hands it to the card.
@@ -64,6 +71,21 @@ final class LectureSearchTimetablePreview {
   /// Whether there is room to resize, which a phone in landscape lacks.
   var isResizable: Bool {
     largestHeight > Self.minimumHeight
+  }
+
+  /// Keeps a height chosen for the card, and has the screens leave room for it. A screen at its top
+  /// moves along with the card's edge. A scrolled one stays as it is, already showing what the card
+  /// uncovered: moving it would have its rows jump, and those above come in late.
+  func resize(to height: CGFloat) {
+    let resize = {
+      self.height = self.clamped(height)
+      self.dragHeight = nil
+    }
+    if let scroll = screens.lazy.compactMap({ self.scrolls[$0] }).first, scroll.isScrolled {
+      scroll.keepStill(during: resize)
+    } else {
+      withAnimation(.smooth(duration: 0.3), resize)
+    }
   }
 
   func clamped(_ height: CGFloat) -> CGFloat {
@@ -111,6 +133,7 @@ private struct LectureSearchTimetablePreviewModifier: ViewModifier {
   @Environment(\.lectureSearchTimetablePreview) private var preview
   @State private var screenID = UUID()
   @State private var isOnScreen = false
+  @State private var scroll = ScreenScroll()
   /// The preview this screen is counted in, to leave when the environment's changes.
   @State private var registeredPreview: LectureSearchTimetablePreview?
 
@@ -118,31 +141,45 @@ private struct LectureSearchTimetablePreviewModifier: ViewModifier {
   // with it its state, when the preview comes or goes.
   func body(content: Content) -> some View {
     content
+      .background { ScreenScrollReader(scroll: scroll).accessibilityHidden(true) }
       // Room for the card, which floats over the search. A bar, so content scrolls under the
       // card with the scroll edge effect.
       .safeAreaBar(edge: .top, spacing: 0) {
         if let preview, preview.isExpanded, preview.containerHeight > 0 {
           Color.clear
             .frame(height: preview.roomHeight)
+            .overlay(alignment: .top) {
+              // Just where the one over the search is, which hides meanwhile.
+              if preview.leavingScreen == screenID || (sizesCard && !preview.hasArrived) {
+                TimetablePreviewCard(preview: preview, isSliding: true)
+                  .padding(.horizontal)
+                  .contentWidth()
+                  .padding(.top, LectureSearchTimetablePreview.topSpacing)
+              }
+            }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in
               // A screen being pushed reports where it is before it is laid out in place.
               guard isOnScreen, sizesCard || preview.cardTop == nil else { return }
-              if preview.cardTop == nil {
-                // The first time, the card waits for this to show, so it comes in as the
-                // Timetable button shows it.
-                withAnimation(LectureSearchTimetablePreview.animation) {
-                  preview.cardTop = top
-                }
-              } else if preview.cardTop != top {
-                // Once shown, the card stays where it is as screens are pushed and popped.
-                withTransaction(Transaction(animation: nil)) {
-                  preview.cardTop = top
-                }
+              guard preview.cardTop != top else { return }
+              // At once: the card stays where it is as screens are pushed and popped.
+              withTransaction(Transaction(animation: nil)) {
+                preview.cardTop = top
               }
             }
         }
       }
       .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+      .onLeavingForTabs { isLeaving in
+        guard let preview else { return }
+        withTransaction(Transaction(animation: nil)) {
+          if isLeaving {
+            if preview.isShown { preview.leavingScreen = screenID }
+          } else {
+            preview.leavingScreen = nil
+            preview.hasArrived = true
+          }
+        }
+      }
       .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
         // Likewise, the size of a screen being pushed is not yet its size in place.
         guard isOnScreen, let preview, sizesCard || preview.containerHeight == 0,
@@ -181,8 +218,88 @@ private struct LectureSearchTimetablePreviewModifier: ViewModifier {
       _ = registeredPreview?.screens.remove(screenID)
       _ = current?.screens.insert(screenID)
     }
+    registeredPreview?.scrolls[screenID] = nil
+    current?.scrolls[screenID] = scroll
     registeredPreview = current
   }
+}
+
+/// The scroll view that fills a screen of the search. Reached through UIKit, as SwiftUI moves a
+/// scrolled list when the room at its top changes, and has no way to set a list's position.
+@MainActor
+private final class ScreenScroll {
+  /// Anywhere on the screen.
+  weak var anchor: UIView?
+  private var holding: NSKeyValueObservation?
+
+  /// Whether it is scrolled at all from its top.
+  var isScrolled: Bool {
+    guard let scrollView else { return false }
+    return distanceFromTop(of: scrollView) > 1
+  }
+
+  /// Keeps what is on screen in place while `change` changes the room at the top, unless that
+  /// leaves a gap above the first row, which it then scrolls to close.
+  func keepStill(during change: () -> Void) {
+    guard let scrollView else { return change() }
+    let position = scrollView.contentOffset.y
+    // As it is moved rather than after, which would show it moved for a moment.
+    let holding = scrollView.observe(\.contentOffset) { scrollView, _ in
+      MainActor.assumeIsolated {
+        guard !scrollView.isTracking, scrollView.contentOffset.y != position else { return }
+        scrollView.contentOffset.y = position
+      }
+    }
+    self.holding = holding
+    change()
+    Task {
+      // Until the screen has been laid out with its new room.
+      try? await Task.sleep(for: .milliseconds(100))
+      // Another resize may have taken over.
+      guard self.holding === holding else { return }
+      self.holding = nil
+      if !scrollView.isTracking, distanceFromTop(of: scrollView) < 0 {
+        scrollView.setContentOffset(
+          CGPoint(x: scrollView.contentOffset.x, y: -scrollView.adjustedContentInset.top),
+          animated: true
+        )
+      }
+    }
+  }
+
+  private func distanceFromTop(of scrollView: UIScrollView) -> CGFloat {
+    scrollView.contentOffset.y + scrollView.adjustedContentInset.top
+  }
+
+  /// The largest on the screen, as a row of filters scrolls too.
+  private var scrollView: UIScrollView? {
+    let screen = sequence(first: anchor as UIResponder?, next: { $0?.next })
+      .lazy.compactMap { $0 as? UIViewController }.first { $0.parent is UINavigationController }
+    guard let screen else { return nil }
+    var views: [UIView] = [screen.view]
+    var largest: UIScrollView?
+    while let view = views.popLast() {
+      if let scrollView = view as? UIScrollView,
+         scrollView.bounds.height > (largest?.bounds.height ?? 0) {
+        largest = scrollView
+      }
+      views += view.subviews
+    }
+    return largest
+  }
+}
+
+private struct ScreenScrollReader: UIViewRepresentable {
+  let scroll: ScreenScroll
+
+  func makeUIView(context: Context) -> UIView {
+    let view = UIView()
+    view.isUserInteractionEnabled = false
+    scroll.anchor = view
+    return view
+  }
+
+  func updateUIView(_ view: UIView, context: Context) { }
 }
 
 /// The preview card over the search's navigation stack, placed where its screens leave room.
@@ -200,6 +317,7 @@ struct LectureSearchPreviewOverlay: View {
           ZStack {
             TimetablePreviewCard(preview: preview)
           }
+          .opacity(preview.hasArrived && preview.leavingScreen == nil ? 1 : 0)
           .padding(.horizontal)
           .contentWidth()
           // Slides down into place as it grows and fades in, and back up as it shrinks and fades
@@ -244,6 +362,8 @@ private struct TimetablePreviewButton: View {
 /// timetable's silhouette in the proportions of an Apple Watch screen instead.
 private struct TimetablePreviewCard: View {
   let preview: LectureSearchTimetablePreview
+  /// On a screen sliding in or out, where it is only to be seen.
+  var isSliding = false
   /// The card's height minus the drag's translation: where the drag is measured from. Moved
   /// when the drag passes a limit, so moving back takes effect at once.
   @State private var dragAnchor: CGFloat?
@@ -342,7 +462,7 @@ private struct TimetablePreviewCard: View {
         @unknown default: break
         }
       }
-      .popoverTip(isSettled && preview.isResizable ? ResizePreviewTip() : nil, arrowEdge: .top)
+      .popoverTip(isSettled && !isSliding && preview.isResizable ? ResizePreviewTip() : nil, arrowEdge: .top)
       .task {
         try? await Task.sleep(for: .seconds(1))
         isSettled = true
@@ -369,10 +489,7 @@ private struct TimetablePreviewCard: View {
     guard let dragHeight = preview.dragHeight else { return }
     ResizePreviewTip().invalidate(reason: .actionPerformed)
     TimetableOnboarding.complete(.resizePreview)
-    withAnimation(.smooth(duration: 0.3)) {
-      preview.height = dragHeight
-      preview.dragHeight = nil
-    }
+    preview.resize(to: dragHeight)
   }
 
   private func setHeight(_ height: CGFloat) {
@@ -380,9 +497,7 @@ private struct TimetablePreviewCard: View {
     ResizePreviewTip().invalidate(reason: .actionPerformed)
     TimetableOnboarding.complete(.resizePreview)
     let wasSilhouette = preview.restingHeight < LectureSearchTimetablePreview.silhouetteHeight
-    withAnimation(.smooth(duration: 0.3)) {
-      preview.height = preview.clamped(height)
-    }
+    preview.resize(to: height)
     if (preview.restingHeight < LectureSearchTimetablePreview.silhouetteHeight) != wasSilhouette {
       modeChanges += 1
     }

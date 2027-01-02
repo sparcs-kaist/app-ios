@@ -67,6 +67,11 @@ final class ReviewSummaryModel {
     phases[review.id]
   }
 
+  /// Drops the summary of a review whose text has changed.
+  func discardSummary(ofReview id: Int) {
+    phases[id] = nil
+  }
+
   /// Summarises `review`, or tries again after a failure. A summary already
   /// written or being written is left alone.
   func summarise(_ review: LectureReview) {

@@ -127,7 +127,7 @@ struct PostCommentCell: View {
   }
 }
 
-
+#if DEBUG
 #Preview {
   PostCommentCell(
     comment: .constant(AraPostComment.mock),
@@ -156,3 +156,4 @@ struct PostCommentCell: View {
   )
   .padding()
 }
+#endif

@@ -26,6 +26,7 @@ struct TaxiRoomGroupSection: View {
         Text(title)
           .font(.title3)
           .fontWeight(.bold)
+          .accessibilityAddTraits(.isHeader)
 
         Spacer()
       }
@@ -37,6 +38,8 @@ struct TaxiRoomGroupSection: View {
           .onTapGesture {
             onSelect(room)
           }
+          .accessibilityAddTraits(.isButton)
+          .accessibilityAddTraits(selectedRoom == room ? .isSelected : [])
           .overlay {
             // Over the cell, the highlight would take its taps, so the selected room could not
             // be opened again, such as after going back to the list on an iPhone.

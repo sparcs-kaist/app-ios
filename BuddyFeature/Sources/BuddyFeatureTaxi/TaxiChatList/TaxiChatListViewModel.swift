@@ -14,9 +14,14 @@ import os
 private let logger = Logger(subsystem: "org.sparcs.soap", category: "TaxiChatListViewModel")
 
 @Observable
-class TaxiChatListViewModel: TaxiChatListViewModelProtocol {
+class TaxiChatListViewModel: TaxiChatListViewModelProtocol, ContentLoading {
   // MARK: - ViewModel Properties
   var state: TaxiChatListViewState = .loading
+  var alertState: AlertState?
+  var isAlertPresented: Bool = false
+  var hasContent: Bool {
+    if case .loaded = state { true } else { false }
+  }
   var onGoingRooms: [TaxiRoom] = []
   var doneRooms: [TaxiRoom] = []
   var taxiUser: TaxiUser?
@@ -42,15 +47,18 @@ class TaxiChatListViewModel: TaxiChatListViewModelProtocol {
   func fetchData() async {
     guard let taxiRoomRepository else { return }
     
-    do {
-      (onGoingRooms, doneRooms) = try await taxiRoomRepository.fetchMyRooms()
-      withAnimation(.spring) {
-        state = .loaded(onGoing: onGoingRooms, done: doneRooms)
-      }
-    } catch {
-      logger.error("Failed to load taxi rooms: \(error.localizedDescription, privacy: .public)")
-      withAnimation(.spring) {
-        state = .error(message: error.localizedDescription)
+    await load(
+      failureTitle: String(localized: "Unable to Load Chats", bundle: .module),
+      retry: { [weak self] in await self?.fetchData() }
+    ) {
+      do {
+        (onGoingRooms, doneRooms) = try await taxiRoomRepository.fetchMyRooms()
+        withAnimation(.spring) {
+          state = .loaded(onGoing: onGoingRooms, done: doneRooms)
+        }
+      } catch {
+        logger.error("Failed to load taxi rooms: \(error.localizedDescription, privacy: .public)")
+        throw error
       }
     }
   }

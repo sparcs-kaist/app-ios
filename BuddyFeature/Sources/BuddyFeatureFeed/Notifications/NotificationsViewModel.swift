@@ -15,13 +15,15 @@ private let logger = Logger(subsystem: "org.sparcs.soap", category: "Notificatio
 
 @MainActor
 @Observable
-public final class NotificationsViewModel: NotificationsViewModelProtocol {
-  public private(set) var state: NotificationsViewState = .loading
+public final class NotificationsViewModel: NotificationsViewModelProtocol, ContentLoading {
+  public var state: NotificationsViewState = .loading
   public private(set) var notifications: [InboxNotification] = []
   public private(set) var isLoadingMore: Bool = false
   public private(set) var loadMoreFailed: Bool = false
   public var alertState: AlertState? = nil
   public var isAlertPresented: Bool = false
+
+  public var hasContent: Bool { !notifications.isEmpty }
 
   /// The badge's count covers pages not loaded yet, so it counts too.
   public var hasUnread: Bool { (store?.unreadCount ?? 0) > 0 || notifications.contains { !$0.isRead } }
@@ -65,29 +67,25 @@ public final class NotificationsViewModel: NotificationsViewModelProtocol {
     latestFirstPageRequest += 1
     let request = latestFirstPageRequest
     let fetchedAllReadGeneration = allReadGeneration
-    do {
-      let page = try await repository.fetchNotifications(cursor: nil, limit: Self.pageSize)
-      // A later refresh was started, and it replaces the list instead.
-      guard request == latestFirstPageRequest else { return }
-      listGeneration += 1
-      notifications = withReadsHere(page.items, fetchedAllReadGeneration: fetchedAllReadGeneration)
-      nextCursor = page.nextCursor
-      // A page still loading belongs to the list just replaced and will be dropped, so the new
-      // list's last row mustn't wait for it.
-      isLoadingMore = false
-      loadMoreFailed = false
-      state = .loaded
-    } catch {
-      logger.error("Failed to fetch notifications: \(error.localizedDescription, privacy: .public)")
-      // A failed pull to refresh keeps what's already shown.
-      if notifications.isEmpty {
-        state = .error(message: error.localizedDescription)
-      } else {
-        alertState = .init(
-          title: String(localized: "Unable to load notifications.", bundle: .module),
-          message: error.localizedDescription
-        )
-        isAlertPresented = true
+    await load(
+      failureTitle: String(localized: "Unable to load notifications.", bundle: .module),
+      retry: { [weak self] in await self?.refresh() }
+    ) {
+      do {
+        let page = try await repository.fetchNotifications(cursor: nil, limit: Self.pageSize)
+        // A later refresh was started, and it replaces the list instead.
+        guard request == latestFirstPageRequest else { return }
+        listGeneration += 1
+        notifications = withReadsHere(page.items, fetchedAllReadGeneration: fetchedAllReadGeneration)
+        nextCursor = page.nextCursor
+        // A page still loading belongs to the list just replaced and will be dropped, so the new
+        // list's last row mustn't wait for it.
+        isLoadingMore = false
+        loadMoreFailed = false
+        state = .loaded
+      } catch {
+        logger.error("Failed to fetch notifications: \(error.localizedDescription, privacy: .public)")
+        throw error
       }
     }
     // The list is what the badge counts, so it's brought up to date with it.

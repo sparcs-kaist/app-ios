@@ -17,16 +17,16 @@ struct ChatDepartureBubble: View {
 
   var body: some View {
     VStack(alignment: .leading) {
-      Text("⏰ It's 15 minutes before your taxi leaves! If everyone's gathered, go ahead and call the taxi to head out together.", bundle: .module)
+      Text("⏰ Your taxi leaves in 15 minutes. Once everyone has gathered, call the taxi.", bundle: .module)
       
       if let emojiIdentifier = room.emojiIdentifier {
         VStack(alignment: .center) {
-          Text("Room Identifier", bundle: .module)
+          Text("Group Identifier", bundle: .module)
             .fontWeight(.bold)
             .font(.headline)
           Text(emojiIdentifier.emoji)
             .font(.largeTitle)
-          Text("Please check the room identifier.", bundle: .module)
+          Text("Check the group identifier.", bundle: .module)
             .font(.caption)
         }
         .frame(maxWidth: .infinity)
@@ -72,7 +72,7 @@ struct ChatDepartureBubble: View {
       },
       message: {
         Text(
-          String(localized: "You can launch the taxi app with the departure and destination already set. Once everyone has gathered at the departure point, press the button to call a taxi from \(room.source.title.localized()) to \(room.destination.title.localized()).", bundle: .module)
+          String(localized: "The taxi app opens with your route from \(room.source.title.localized()) to \(room.destination.title.localized()) already set. Call the taxi once everyone has gathered.", bundle: .module)
         )
       }
     )

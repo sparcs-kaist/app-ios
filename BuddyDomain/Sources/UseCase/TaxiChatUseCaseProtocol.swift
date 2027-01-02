@@ -18,8 +18,12 @@ public protocol TaxiChatUseCaseProtocol: Sendable {
 
   func setRoom(_ room: TaxiRoom) async
   func reconnect() async
-  func fetchInitialChats() async
-  func fetchChats(before date: Date) async
+  /// Loads the room's chats, which arrive in `chatStream()`. Returns once they have, and throws if
+  /// they couldn't be asked for or never came; calling it again then tries again.
+  func fetchInitialChats() async throws
+  /// Loads the chats before the earliest so far, which arrive in `chatStream()`. Returns once they
+  /// have, with whether there were any, and throws if they couldn't be asked for or never came.
+  func fetchOlderChats() async throws -> Bool
   func sendChat(_ content: String?, type: TaxiChat.ChatType) async throws
   func sendImage(_ content: UIImage) async throws
 }

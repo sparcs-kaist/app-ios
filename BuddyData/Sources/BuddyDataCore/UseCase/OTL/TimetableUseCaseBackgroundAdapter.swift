@@ -24,19 +24,18 @@ public struct TimetableUseCaseBackgroundAdapter: TimetableUseCaseBackgroundProto
     try? await useCase.getCurrentSemesters()
   }
 
-  public func getCurrentMyTable() async -> Timetable {
-    guard let semester = await getCurrentSemester() else { return Timetable(id: "-myTable", lectures: []) }
+  public func getCurrentMyTable() async -> Timetable? {
+    guard let semester = await getCurrentSemester() else { return nil }
     return await getMyTable(year: semester.year, semester: semester.semesterType)
   }
 
-  public func getMyTable(year: Int, semester: SemesterType) async -> Timetable {
-    let empty = Timetable(id: "\(year)-\(semester.rawValue)-myTable", lectures: [])
-    guard let match = await self.semester(year: year, type: semester) else { return empty }
-    return (try? await useCase.getMyTable(semester: match)) ?? empty
+  public func getMyTable(year: Int, semester: SemesterType) async -> Timetable? {
+    guard let match = await self.semester(year: year, type: semester) else { return nil }
+    return try? await useCase.getMyTable(semester: match)
   }
 
-  public func getTable(timetableID: Int) async -> Timetable {
-    (try? await useCase.getTable(id: timetableID)) ?? Timetable(id: String(timetableID), lectures: [])
+  public func getTable(timetableID: Int) async -> Timetable? {
+    try? await useCase.getTable(id: timetableID)
   }
 
   /// The current semester's tables only: the app fetches lists per semester, and

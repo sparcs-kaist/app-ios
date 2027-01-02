@@ -3,6 +3,7 @@
 //  BuddyFeature
 //
 
+#if DEBUG
 import Foundation
 import Observation
 import BuddyDomain
@@ -36,3 +37,4 @@ public final class PreviewFeedViewModel: FeedViewModelProtocol {
   public func refreshFeed() async {}
   public func writeFeedButtonTapped() {}
 }
+#endif

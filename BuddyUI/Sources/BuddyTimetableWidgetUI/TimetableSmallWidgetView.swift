@@ -19,6 +19,14 @@ public struct TimetableSmallWidgetView: View {
   }
 
   public var body: some View {
+    if entry.isUnavailable {
+      TimetableUnavailableWidgetView(entry: entry)
+    } else {
+      week
+    }
+  }
+
+  private var week: some View {
     let days = entry.timetable?.visibleDays ?? DayType.weekdays
     // Set when the theme has a background (or its own label colour): the system's
     // secondary and quaternary greys would barely show over it.
@@ -27,7 +35,7 @@ public struct TimetableSmallWidgetView: View {
     // One column per day, each a letter over a single-day silhouette, so the
     // letter always sits over its column. Every silhouette derives its time range
     // from the whole timetable, so the columns share one time scale.
-    HStack(spacing: 4) {
+    return HStack(spacing: 4) {
       ForEach(days) { day in
         VStack(spacing: 4) {
           Text(Self.letter(for: day))

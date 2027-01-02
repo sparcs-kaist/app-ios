@@ -17,11 +17,11 @@ struct TaxiReportDetailRow: View {
     VStack {
       switch report.reason {
       case .etcReason:
-        RowElementView(title: "Reason", content: "ETC")
+        RowElementView(title: "Reason", content: "Other")
       case .noShow:
-        RowElementView(title: "Reason", content: "Didn't come on time")
+        RowElementView(title: "Reason", content: "Didn't Show Up")
       case .noSettlement:
-        RowElementView(title: "Reason", content: "Didn't send money")
+        RowElementView(title: "Reason", content: "Didn't Send Payment")
       }
       Divider().padding(.vertical, 4)
       if reportType == .outgoing {

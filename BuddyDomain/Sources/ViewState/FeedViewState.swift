@@ -7,8 +7,4 @@
 
 import SwiftUI
 
-public enum FeedViewState: Equatable {
-  case loading
-  case loaded
-  case error(message: String)
-}
+public typealias FeedViewState = LoadState

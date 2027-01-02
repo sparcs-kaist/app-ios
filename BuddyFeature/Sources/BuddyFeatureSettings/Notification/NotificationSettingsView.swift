@@ -8,6 +8,7 @@
 import Foundation
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 import BuddyPreviewSupport
 import FirebaseAnalytics
 
@@ -58,6 +59,8 @@ struct NotificationSettingsView: View {
       }
     }
     .disabled(viewModel.state != .loaded)
+    // Covered by the error, so VoiceOver must not read out switches that say nothing true.
+    .accessibilityHidden(viewModel.state.isError)
     .overlay {
       switch viewModel.state {
       case .loading:
@@ -65,14 +68,8 @@ struct NotificationSettingsView: View {
       case .loaded:
         EmptyView()
       case .error(let message):
-        ContentUnavailableView {
-          Label(String(localized: "Couldn’t Load Notifications", bundle: .module), systemImage: "bell.slash")
-        } description: {
-          Text(message)
-        } actions: {
-          Button(String(localized: "Try Again", bundle: .module)) {
-            Task { await viewModel.load() }
-          }
+        LoadFailedView(String(localized: "Couldn’t Load Notifications", bundle: .module), message: message) {
+          await viewModel.load()
         }
         .background(Color(.systemGroupedBackground))
       }
@@ -89,15 +86,7 @@ struct NotificationSettingsView: View {
         Task { await viewModel.refreshSystemPermission() }
       }
     }
-    .alert(
-      viewModel.alertState?.title ?? String(localized: "Error", bundle: .module),
-      isPresented: $viewModel.isAlertPresented,
-      actions: {
-        Button(role: .confirm) { }
-      }, message: {
-        Text(viewModel.alertState?.message ?? String(localized: "Unexpected Error", bundle: .module))
-      }
-    )
+    .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
     .analyticsScreen(name: "Notification Settings", class: String(describing: Self.self))
   }
 
@@ -145,8 +134,10 @@ struct NotificationSettingsView: View {
   }
 }
 
+#if DEBUG
 #Preview {
   NavigationStack {
     NotificationSettingsView(PreviewNotificationSettingsViewModel())
   }
 }
+#endif

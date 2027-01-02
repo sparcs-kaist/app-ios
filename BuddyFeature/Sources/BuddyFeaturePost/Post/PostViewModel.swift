@@ -99,6 +99,10 @@ class PostViewModel: PostViewModelProtocol {
   private(set) var downvotes: Int = 0
   private(set) var myVote: Bool? = nil
   private(set) var myScrap: Bool = false
+  /// The bookmark to delete when removing it. Ara numbers each one anew, so it is unknown after
+  /// adding one here until the post is fetched again.
+  @ObservationIgnored private var scrapID: Int?
+  @ObservationIgnored private var isTogglingBookmark = false
   var commentCount: Int = 0
   var comments: [AraPostComment] = []
   private(set) var contentBody: PostBody? = nil
@@ -117,6 +121,7 @@ class PostViewModel: PostViewModelProtocol {
     downvotes = post.downvotes
     myVote = post.myVote
     myScrap = post.myScrap
+    scrapID = post.scrapId
     commentCount = post.commentCount
     comments = post.comments
   }
@@ -443,16 +448,25 @@ class PostViewModel: PostViewModelProtocol {
   }
 
   func toggleBookmark() async {
-    guard let araBoardUseCase else { return }
+    // A second tap while the first is in flight would look for a bookmark that isn't there yet.
+    guard let araBoardUseCase, !isTogglingBookmark else { return }
+    isTogglingBookmark = true
+    defer { isTogglingBookmark = false }
 
     let previousBookmarkStatus: Bool = myScrap
 
     do {
       if previousBookmarkStatus {
-        guard let scrapId = post.scrapId else { return }
-
         myScrap = false
-        try await araBoardUseCase.removeBookmark(bookmarkID: scrapId)
+        var bookmarkID = scrapID
+        if bookmarkID == nil {
+          bookmarkID = try await araBoardUseCase.fetchPost(origin: nil, postID: post.id).scrapId
+        }
+        // Without one it is no longer bookmarked, such as after removing it on the web.
+        if let bookmarkID {
+          try await araBoardUseCase.removeBookmark(bookmarkID: bookmarkID)
+        }
+        scrapID = nil
       } else {
         myScrap = true
         try await araBoardUseCase.addBookmark(postID: post.id)

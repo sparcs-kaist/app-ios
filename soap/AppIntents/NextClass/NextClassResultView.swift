@@ -12,6 +12,7 @@ struct NextClassResultView: View {
   enum ViewState {
     case success(item: LectureItem?)
     case error
+    case signedOut
   }
   let state: ViewState
 
@@ -39,6 +40,8 @@ struct NextClassResultView: View {
         }
       case .error:
         Text("Failed to load classes for this semester.")
+      case .signedOut:
+        Text("Sign in to Buddy to see your classes.")
       }
     }
     .padding()

@@ -11,6 +11,8 @@ import Foundation
 public protocol TaxiListViewModelProtocol: Observable {
   // MARK: - ViewModel Properties
   var state: TaxiListViewState { get }
+  var alertState: AlertState? { get set }
+  var isAlertPresented: Bool { get set }
   var week: [Date] { get }
   var rooms: [TaxiRoom] { get }
   var locations: [TaxiLocation] { get }
@@ -25,6 +27,11 @@ public protocol TaxiListViewModelProtocol: Observable {
   var hasCarrier: Bool { get set }
 
   // MARK: - Functions
+  /// Loads the rides, quietly keeping the ones shown if that fails.
   func fetchData() async
-  func createRoom(title: String) async throws
+  /// Loads the rides again because you asked, and says so if that fails.
+  func refresh() async
+  /// Creates a group, throwing only if it wasn't created, so that trying again can't make a second
+  /// one. Returns whether everything about it was saved: false if your luggage wasn't.
+  func createRoom(title: String) async throws -> Bool
 }

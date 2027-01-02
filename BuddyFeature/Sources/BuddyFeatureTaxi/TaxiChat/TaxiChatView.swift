@@ -70,7 +70,7 @@ public struct TaxiChatView: View {
           room: viewModel.room,
           user: nil,
           isCommitPaymentAvailable: false,
-          onCommitPayment: {},
+          onSendPayment: {},
           safeAreaInsets: reader.safeAreaInsets,
           scrollToBottomTrigger: 0,
           runsUnderVerticalBar: runsUnderVerticalBar
@@ -86,13 +86,16 @@ public struct TaxiChatView: View {
           room: viewModel.room,
           user: viewModel.taxiUser,
           isCommitPaymentAvailable: viewModel.isCommitPaymentAvailable,
-          onCommitPayment: {
-            viewModel.commitPayment()
+          onSendPayment: {
+            showPayMoneyAlert = true
           },
           safeAreaInsets: reader.safeAreaInsets,
           scrollToBottomTrigger: viewModel.scrollToBottomTrigger,
           runsUnderVerticalBar: runsUnderVerticalBar,
-          onImageTap: openGallery
+          onImageTap: openGallery,
+          onReachTop: {
+            Task { await viewModel.loadOlderChats() }
+          }
         )
         // Expand only by this column's measured side insets. Ignoring the
         // horizontal safe area here can extend under the neighboring column.
@@ -101,9 +104,12 @@ public struct TaxiChatView: View {
         .padding(.trailing, -reader.safeAreaInsets.trailing)
         .ignoresSafeArea(.all, edges: .vertical)
       case .error(let message):
-        errorView(errorMessage: message)
+        LoadFailedView(String(localized: "Unable to Load Chats", bundle: .module), message: message) {
+          await viewModel.fetchInitialChats()
+        }
       }
     }
+    .overlay(alignment: .top) { olderChatsStatus }
     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
     .navigationTitle(Text(chatTitle))
     .navigationBarTitleDisplayMode(.inline)
@@ -117,8 +123,10 @@ public struct TaxiChatView: View {
         text: $text,
         nickname: viewModel.taxiUser?.nickname ?? String(localized: "unknown", bundle: .module),
         isUploading: viewModel.isUploading,
+        canSendMessages: canSendMessages,
         isCommitPaymentAvailable: viewModel.isCommitPaymentAvailable,
         isCommitSettlementAvailable: viewModel.isCommitSettlementAvailable,
+        isSendBankAccountAvailable: viewModel.isSendBankAccountAvailable,
         onSendText: { message in
           viewModel.sendChat(message, type: .text)
         },
@@ -127,6 +135,9 @@ public struct TaxiChatView: View {
         },
         onCommitSettlement: {
           showSettlementAmountSheet = true
+        },
+        onSendBankAccount: {
+          Task { await viewModel.sendBankAccount() }
         },
         onShowPayMoneyAlert: {
           showPayMoneyAlert = true
@@ -151,14 +162,17 @@ public struct TaxiChatView: View {
       String(localized: "Send Payment", bundle: .module),
       isPresented: $showPayMoneyAlert,
       actions: {
-        Button(String(localized: "Open Kakao Pay", bundle: .module), role: .confirm) {
-          if let url = TaxiDeepLinkHelper.kakaoPayURL(account: viewModel.account) {
-            openURL(url)
+        // Without an account there is nowhere for them to send the money.
+        if let account = viewModel.account {
+          Button(String(localized: "Open Kakao Pay", bundle: .module), role: .confirm) {
+            if let url = TaxiDeepLinkHelper.kakaoPayURL(account: account) {
+              openURL(url)
+            }
           }
-        }
-        Button(String(localized: "Open Toss", bundle: .module), role: .confirm) {
-          if let url = TaxiDeepLinkHelper.tossURL(account: viewModel.account) {
-            openURL(url)
+          Button(String(localized: "Open Toss", bundle: .module), role: .confirm) {
+            if let url = TaxiDeepLinkHelper.tossURL(account: account) {
+              openURL(url)
+            }
           }
         }
         Button(String(localized: "Already Sent", bundle: .module), role: .confirm) {
@@ -167,25 +181,24 @@ public struct TaxiChatView: View {
         Button(String(localized: "Cancel", bundle: .module), role: .cancel) { }
       },
       message: {
-        Text(
-          String(localized: "Select the app to send your payment. Tap Already Sent once you've completed the transfer.", bundle: .module)
-        )
+        if viewModel.isAccountUnknown {
+          Text("The bank account may be in older messages that haven't loaded yet. Try again once they have, or tap Already Sent if you've completed the transfer.", bundle: .module)
+        } else if viewModel.account == nil {
+          Text("There's no bank account in this chat. Ask whoever paid where to send the money, and tap Already Sent once you've completed the transfer.", bundle: .module)
+        } else {
+          Text("Select the app to send your payment. Tap Already Sent once you've completed the transfer.", bundle: .module)
+        }
       }
     )
-    .alert(
-      viewModel.alertState?.title ?? String(localized: "Error", bundle: .module),
-      isPresented: chatAlertPresented,
-      actions: {
-        Button(String(localized: "Okay", bundle: .module), role: .close) { }
-      },
-      message: {
-        Text(viewModel.alertState?.message ?? "")
-      }
-    )
+    .failureAlert(viewModel.alertState, isPresented: chatAlertPresented)
     .sheet(isPresented: $showSettlementAmountSheet) {
-      TaxiSettlementAmountSheet(participantCount: viewModel.room.participants.count) { amount in
+      TaxiSettlementAmountSheet(
+        participantCount: viewModel.room.participants.count,
+        hasBankAccount: viewModel.hasBankAccount
+      ) { amount in
         viewModel.commitSettlement(settlementAmount: amount)
       }
+      .task { await viewModel.refreshTaxiUser() }
     }
     .task {
       await viewModel.setup()
@@ -198,6 +211,27 @@ public struct TaxiChatView: View {
       viewModel.exitChat()
     }
     .analyticsScreen(name: "Taxi Chat", class: String(describing: Self.self))
+  }
+
+  /// Floats over the top of the messages, so that it coming and going doesn't move them.
+  private var olderChatsStatus: some View {
+    ZStack {
+      if viewModel.isLoadingOlderChats {
+        ProgressView()
+          .padding(10)
+          .glassEffect(.regular, in: .circle)
+          .accessibilityLabel(Text("Loading older messages", bundle: .module))
+      } else if viewModel.hasOlderChatsFailed {
+        Button(String(localized: "Couldn't Load Older Messages. Try Again", bundle: .module), systemImage: "arrow.clockwise") {
+          Task { await viewModel.retryOlderChats() }
+        }
+        .font(.footnote.weight(.medium))
+        .buttonStyle(.glass)
+      }
+    }
+    .padding(.top, 8)
+    .animation(.default, value: viewModel.isLoadingOlderChats)
+    .animation(.default, value: viewModel.hasOlderChatsFailed)
   }
 
   /// Every photo sent in the chat, oldest first, opened at the one with this id.
@@ -265,6 +299,13 @@ public struct TaxiChatView: View {
     } set: { isPresented in
       viewModel.isAlertPresented = isPresented
     }
+  }
+
+  /// Not while the chats couldn't be loaded: a message sent then would show on its own, as if it
+  /// were the whole conversation.
+  private var canSendMessages: Bool {
+    if case .error = viewModel.state { return false }
+    return true
   }
 
   private var ridePhotosOffset: CGFloat {
@@ -351,24 +392,6 @@ public struct TaxiChatView: View {
     )
     return builder.build(chats: TaxiChat.mockList, myUserID: nil)
   }()
-
-  private func errorView(errorMessage: String) -> some View {
-    ContentUnavailableView(
-      label: {
-        Label(String(localized: "Error", bundle: .module), systemImage: "exclamationmark.triangle.fill")
-      },
-      description: {
-        Text(errorMessage)
-      },
-      actions: {
-        Button(String(localized: "Try Again", bundle: .module)) {
-          Task {
-            await viewModel.fetchInitialChats()
-          }
-        }
-      }
-    )
-  }
 }
 
 private extension View {
@@ -412,6 +435,7 @@ private struct IgnoringVerticalBar: ViewModifier {
   }
 }
 
+#if DEBUG
 // MARK: - Previews
 #Preview("Loading State") {
   NavigationStack {
@@ -430,3 +454,4 @@ private struct IgnoringVerticalBar: ViewModifier {
     TaxiChatView(viewModel: PreviewTaxiChatViewModel(state: .error(message: "Something went wrong")))
   }
 }
+#endif

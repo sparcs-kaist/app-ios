@@ -15,10 +15,11 @@ private let logger = Logger(subsystem: "org.sparcs.soap", category: "TaxiChatVie
 
 @MainActor
 @Observable
-class TaxiChatViewModel: TaxiChatViewModelProtocol {
+class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
   // MARK: - Properties
   var state: TaxiChatViewState = .loading
   var renderItems: [ChatRenderItem] = []
+  var hasContent: Bool { !renderItems.isEmpty }
   var taxiUser: TaxiUser?
   var isUploading: Bool = false
 
@@ -41,13 +42,18 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
   @ObservationIgnored private var carrierUpdate: Task<Void, Never>?
   @ObservationIgnored private var carrierGeneration = 0
 
-  private(set) var topChatID: String? = nil
-  private var fetchedDateSet: Set<Date> = []
+  private(set) var isLoadingOlderChats = false
+  private(set) var hasOlderChatsFailed = false
+  /// Whether there may be chats before those shown, until the server has none left.
+  private var hasOlderChats = true
   private var accountChats: [TaxiChat] = []
+  /// Who asked for the money, in the chats loaded so far.
+  private var settlementAuthorIDs: Set<String> = []
+  /// Whether you asked for the money just now, so no account can have been sent before.
+  private var hasJustRequestedSettlement = false
 
   var room: TaxiRoom
   @ObservationIgnored private var observationTasks: [Task<Void, Never>] = []
-  private var isFetching: Bool = false
 
   private let renderItemBuilder = ChatRenderItemBuilder(
     policy: TaxiGroupingPolicy(),
@@ -112,8 +118,11 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
         guard let self else { return }
         let filtered = chats.filter { $0.roomID == self.room.id }
         self.renderItems = self.renderItemBuilder.build(chats: filtered, myUserID: self.taxiUser?.oid)
-        self.accountChats = chats.filter { $0.type == .account }
-        self.state = .loaded
+        self.accountChats = filtered.filter { $0.type == .account }
+        self.settlementAuthorIDs = Set(filtered.filter { $0.type == .settlement }.compactMap(\.authorID))
+        // Chats in another of your rides say nothing about whether this one's have arrived.
+        if chats.isEmpty || !filtered.isEmpty { self.state = .loaded }
+        self.findAccount()
       }
     })
 
@@ -122,6 +131,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
         guard let self else { return }
         self.room = updatedRoom
         self.syncOwnStatus()
+        self.findAccount()
       }
     })
   }
@@ -130,19 +140,25 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
     observationTasks.forEach { $0.cancel() }
   }
 
-  func loadMoreChats() async {
-//    guard let taxiChatUseCase,
-//          !isFetching,
-//          let oldestDate = groupedChats.first?.chats.first?.time,
-//          !fetchedDateSet.contains(oldestDate) else { return }
-//
-//    topChatID = groupedChats.first?.id
-//    fetchedDateSet.insert(oldestDate)
-//
-//    isFetching = true
-//    defer { isFetching = false }
-//
-//    await taxiChatUseCase.fetchChats(before: oldestDate)
+  func loadOlderChats() async {
+    guard let taxiChatUseCase, state == .loaded, hasContent,
+          hasOlderChats, !isLoadingOlderChats, !hasOlderChatsFailed else { return }
+
+    isLoadingOlderChats = true
+    defer { isLoadingOlderChats = false }
+    do {
+      // On until the account turns up, if it may be further back.
+      repeat {
+        hasOlderChats = try await taxiChatUseCase.fetchOlderChats()
+      } while isAccountUnknown
+    } catch {
+      hasOlderChatsFailed = true
+    }
+  }
+
+  func retryOlderChats() async {
+    hasOlderChatsFailed = false
+    await loadOlderChats()
   }
 
   func fetchInitialChats() async {
@@ -150,7 +166,13 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
     
     syncOwnStatus()
 
-    await taxiChatUseCase.fetchInitialChats()
+    // The chats themselves arrive in the chat stream, which sets `state` to `.loaded`.
+    await load(
+      failureTitle: String(localized: "Unable to Load Chats", bundle: .module),
+      retry: { [weak self] in await self?.fetchInitialChats() }
+    ) {
+      try await taxiChatUseCase.fetchInitialChats()
+    }
   }
 
   func sendChat(_ message: String, type: TaxiChat.ChatType) {
@@ -165,7 +187,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
         try await taxiChatUseCase.sendChat(message, type: type)
       } catch {
         logger.error("Failed to send chat: \(error.localizedDescription, privacy: .public)")
-        alertState = AlertState(title: "Error", message: error.localizedDescription)
+        alertState = AlertState(title: String(localized: "Error", bundle: .module), message: error.localizedDescription)
         isAlertPresented = true
       }
     }
@@ -189,7 +211,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
   }
 
   func commitSettlement(settlementAmount: Int) {
-    guard let taxiRoomRepository, let taxiChatUseCase else { return }
+    guard let taxiRoomRepository else { return }
 
     enqueueRoomUpdate { [self] in
       do {
@@ -197,17 +219,60 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
           id: self.room.id,
           settlementAmount: settlementAmount
         )
+        hasJustRequestedSettlement = true
         self.room = room
-
-        guard let account = taxiUser?.account, !account.isEmpty else {
-          return
-        }
-        try await taxiChatUseCase.sendChat(account, type: .account)
       } catch {
         logger.error("Failed to commit settlement: \(error.localizedDescription, privacy: .public)")
-        alertState = AlertState(title: "Error", message: error.localizedDescription)
+        alertState = AlertState(title: String(localized: "Error", bundle: .module), message: error.localizedDescription)
         isAlertPresented = true
+        return
       }
+      // The request stands from here on, so a failure below is only about the account.
+      await refreshTaxiUser()
+      if hasBankAccount { await sendBankAccount() }
+    }
+  }
+
+  var hasBankAccount: Bool {
+    taxiUser?.account.isEmpty == false
+  }
+
+  /// Once you have asked for the money, until your account is in the chat.
+  var isSendBankAccountAvailable: Bool {
+    guard (room.settlementTotal ?? 0) > 0, !isAccountUnknown,
+          let me = currentParticipant, me.isSettlement == .requestedSettlement else { return false }
+    return !accountChats.contains { $0.authorID == me.id }
+  }
+
+  /// Reads your details again, as the account may have been added in Settings since.
+  func refreshTaxiUser() async {
+    guard let user = await userUseCase?.taxiUser else { return }
+    taxiUser = user
+  }
+
+  func sendBankAccount() async {
+    guard let taxiChatUseCase else { return }
+    await refreshTaxiUser()
+
+    guard let account = taxiUser?.account, !account.isEmpty else {
+      alertState = AlertState(
+        title: String(localized: "No Bank Account", bundle: .module),
+        message: String(localized: "Add your bank account in Settings, under Taxi, then send it from the + button here.", bundle: .module)
+      )
+      isAlertPresented = true
+      return
+    }
+
+    do {
+      try await taxiChatUseCase.sendChat(account, type: .account)
+    } catch {
+      logger.error("Failed to send bank account: \(error.localizedDescription, privacy: .public)")
+      alertState = AlertState(
+        title: String(localized: "Unable to Send Your Bank Account", bundle: .module),
+        message: error.localizedDescription,
+        retry: { [weak self] in await self?.sendBankAccount() }
+      )
+      isAlertPresented = true
     }
   }
 
@@ -224,7 +289,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
         self.room = room
       } catch {
         logger.error("Failed to commit payment: \(error.localizedDescription, privacy: .public)")
-        alertState = AlertState(title: "Error", message: error.localizedDescription)
+        alertState = AlertState(title: String(localized: "Error", bundle: .module), message: error.localizedDescription)
         isAlertPresented = true
       }
     }
@@ -263,7 +328,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
         room = try await taxiRoomRepository.updateArrival(id: room.id, isArrived: isArrived)
       } catch {
         logger.error("Failed to update arrival: \(error.localizedDescription, privacy: .public)")
-        alertState = AlertState(title: "Error", message: error.localizedDescription)
+        alertState = AlertState(title: String(localized: "Error", bundle: .module), message: error.localizedDescription)
         isAlertPresented = true
       }
       if generation == arrivalGeneration {
@@ -285,7 +350,7 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
         room = try await taxiRoomRepository.updateCarrier(id: room.id, hasCarrier: hasCarrier)
       } catch {
         logger.error("Failed to update carrier: \(error.localizedDescription, privacy: .public)")
-        alertState = AlertState(title: "Error", message: error.localizedDescription)
+        alertState = AlertState(title: String(localized: "Error", bundle: .module), message: error.localizedDescription)
         isAlertPresented = true
       }
       if generation == carrierGeneration {
@@ -308,11 +373,26 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol {
   }
 
   var account: String? {
-    guard let paidParticiapnt = room.participants.first(where: { $0.isSettlement == .requestedSettlement }) else {
-      return nil
-    }
+    guard let payer else { return nil }
+    return accountChats.last(where: { $0.authorID == payer.id })?.content
+  }
 
-    return accountChats.last(where: { $0.authorID == paidParticiapnt.id })?.content
+  /// A chat opens at its latest messages, so the account may be further back. It is sent after the
+  /// settlement it goes with, so once that is loaded there is nothing more to look for.
+  var isAccountUnknown: Bool {
+    guard let payer, hasOlderChats, !hasJustRequestedSettlement else { return false }
+    return account == nil && !settlementAuthorIDs.contains(payer.id)
+  }
+
+  /// Loads older chats until the account turns up, if it may be among them.
+  private func findAccount() {
+    guard isAccountUnknown else { return }
+    Task { [weak self] in await self?.loadOlderChats() }
+  }
+
+  /// Whoever paid for the taxi and asked for the money.
+  private var payer: TaxiParticipant? {
+    room.participants.first { $0.isSettlement == .requestedSettlement }
   }
 
   func sendImage(_ image: UIImage) async throws {

@@ -19,7 +19,7 @@ import BuddyFeatureShared
 struct MarketShelf: View {
   let board: AraBoard
   let posts: [AraPost]
-  let onSelect: (AraPost) -> Void
+  let onOpen: (BoardListDestination) -> Void
 
   private static let cardWidth: CGFloat = 150
   private static let spacing: CGFloat = 12
@@ -47,7 +47,9 @@ struct MarketShelf: View {
           .font(.title2)
           .fontWeight(.bold)
         Spacer()
-        NavigationLink(value: board) {
+        Button {
+          onOpen(.board(board))
+        } label: {
           Text("See All", bundle: .module)
             .font(.body)
         }
@@ -57,7 +59,7 @@ struct MarketShelf: View {
         LazyHStack(alignment: .top, spacing: Self.spacing) {
           ForEach(posts) { post in
             Button {
-              onSelect(post)
+              onOpen(.post(post))
             } label: {
               MarketGridCell(post: post, titleLineLimit: 1)
                 .frame(width: isInColumn && width > 0 ? columnCardWidth : Self.cardWidth)
