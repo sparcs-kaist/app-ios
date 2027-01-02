@@ -158,8 +158,9 @@ public struct TaxiListView: View {
       selectedChatRoom = room
     }
     .refreshable {
-      await viewModel.fetchData()
+      await viewModel.refresh()
     }
+    .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
     .analyticsScreen(name: "Taxi List", class: String(describing: Self.self))
   }
 
@@ -356,7 +357,9 @@ public struct TaxiListView: View {
       case .empty:
         emptyView()
       case .error(let message):
-        errorView(errorMessage: message)
+        LoadFailedView(String(localized: "Unable to Load Rides", bundle: .module), message: message) {
+          await viewModel.fetchData()
+        }
       }
     }
     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
@@ -384,25 +387,6 @@ public struct TaxiListView: View {
   private func emptyView() -> some View {
     ContentUnavailableView(String(localized: "No Rides This Week", bundle: .module), systemImage: "car.2.fill", description: Text("Looks like there are no groups scheduled for this week. Be the first to create one!", bundle: .module))
   }
-
-  private func errorView(errorMessage: String) -> some View {
-    ContentUnavailableView(
-      label: {
-        Label(String(localized: "Error", bundle: .module), systemImage: "fuelpump.exclamationmark.fill")
-      },
-      description: {
-        Text(errorMessage)
-      },
-      actions: {
-        Button(String(localized: "Try Again", bundle: .module)) {
-          Task {
-            await viewModel.fetchData()
-          }
-        }
-      }
-    )
-  }
-
 }
 
 private extension ToolbarContent {

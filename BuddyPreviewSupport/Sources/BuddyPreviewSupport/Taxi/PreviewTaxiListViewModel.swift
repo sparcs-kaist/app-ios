@@ -12,6 +12,8 @@ import BuddyDomain
 @Observable
 public class PreviewTaxiListViewModel: TaxiListViewModelProtocol {
   public var state: TaxiListViewState
+  public var alertState: AlertState?
+  public var isAlertPresented: Bool = false
   public var rooms: [TaxiRoom] = TaxiRoom.mockList
   public var source: TaxiLocation?
   public var destination: TaxiLocation?
@@ -49,5 +51,6 @@ public class PreviewTaxiListViewModel: TaxiListViewModelProtocol {
   }
   
   public func fetchData() async { }
+  public func refresh() async { }
   public func createRoom(title: String) async throws { }
 }

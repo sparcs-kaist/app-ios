@@ -15,9 +15,14 @@ private let logger = Logger(subsystem: "org.sparcs.soap", category: "TaxiListVie
 
 @MainActor
 @Observable
-public class TaxiListViewModel: TaxiListViewModelProtocol {
+public class TaxiListViewModel: TaxiListViewModelProtocol, ContentLoading {
   // MARK: - ViewModel Properties
   public var state: TaxiListViewState = .loading
+  public var alertState: AlertState?
+  public var isAlertPresented: Bool = false
+  public var hasContent: Bool {
+    if case .loaded = state { true } else { false }
+  }
   public var week: [Date] {
     let calendar = Calendar.current
     return (0..<7).compactMap {
@@ -45,29 +50,41 @@ public class TaxiListViewModel: TaxiListViewModelProtocol {
 
   // MARK: - Functions
   public func fetchData() async {
+    await fetchData(alerts: false)
+  }
+
+  public func refresh() async {
+    await fetchData(alerts: true)
+  }
+
+  private func fetchData(alerts: Bool) async {
     guard let taxiRoomRepository, let taxiLocationUseCase else { return }
 
-    do {
-      // Rooms and locations are independent, so fetch them concurrently.
-      async let fetchedRooms = taxiRoomRepository.fetchRooms()
-      async let fetchedLocations: Void = taxiLocationUseCase.fetchLocations()
+    await load(
+      failureTitle: String(localized: "Unable to Load Rides", bundle: .module),
+      alerts: alerts,
+      retry: { [weak self] in await self?.refresh() }
+    ) {
+      do {
+        // Rooms and locations are independent, so fetch them concurrently.
+        async let fetchedRooms = taxiRoomRepository.fetchRooms()
+        async let fetchedLocations: Void = taxiLocationUseCase.fetchLocations()
 
-      self.rooms = try await fetchedRooms
-      try await fetchedLocations
-      self.locations = await taxiLocationUseCase.locations
+        self.rooms = try await fetchedRooms
+        try await fetchedLocations
+        self.locations = await taxiLocationUseCase.locations
 
-      withAnimation(.spring) {
-        if rooms.isEmpty {
-          state = .empty
-          return
+        withAnimation(.spring) {
+          if rooms.isEmpty {
+            state = .empty
+            return
+          }
+
+          state = .loaded(rooms: rooms, locations: self.locations)
         }
-
-        state = .loaded(rooms: rooms, locations: self.locations)
-      }
-    } catch {
-      logger.error("Failed to load taxi rooms: \(error.localizedDescription, privacy: .public)")
-      withAnimation(.spring) {
-        state = .error(message: error.localizedDescription)
+      } catch {
+        logger.error("Failed to load taxi rooms: \(error.localizedDescription, privacy: .public)")
+        throw error
       }
     }
   }
