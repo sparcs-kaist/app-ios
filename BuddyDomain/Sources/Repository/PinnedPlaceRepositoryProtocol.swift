@@ -15,4 +15,6 @@ public protocol PinnedPlaceRepositoryProtocol: Sendable {
   func save(_ placeIDs: [String])
   /// Sends what has changed here, or else takes what is in the account. `placeIDs` has the result.
   func sync() async throws
+  /// Forgets the list on this device, for signing out. The account keeps its own.
+  func clear()
 }

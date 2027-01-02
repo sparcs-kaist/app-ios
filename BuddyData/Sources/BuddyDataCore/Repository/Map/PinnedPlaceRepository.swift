@@ -24,6 +24,8 @@ public final class PinnedPlaceRepository: PinnedPlaceRepositoryProtocol {
   private struct State {
     /// Counts the changes made here, to tell whether one came while the last was being sent.
     var revision = 0
+    /// Counts the sign-outs. A sync begun before one is for an account that is no longer here.
+    var session = 0
     var sync: _Concurrency.Task<Void, any Error>?
   }
 
@@ -53,11 +55,12 @@ public final class PinnedPlaceRepository: PinnedPlaceRepositoryProtocol {
     // One at a time. One already running picks up whatever has changed by the time it is done.
     let sync = state.withLock { current in
       if let sync = current.sync { return sync }
+      let session = current.session
       let sync = _Concurrency.Task {
         do {
-          repeat { try await syncOnce() } while !finishIfUnchanged()
+          repeat { try await syncOnce(in: session) } while !finishIfUnchanged(in: session)
         } catch {
-          state.withLock { $0.sync = nil }
+          state.withLock { if $0.session == session { $0.sync = nil } }
           throw error
         }
       }
@@ -67,18 +70,29 @@ public final class PinnedPlaceRepository: PinnedPlaceRepositoryProtocol {
     try await sync.value
   }
 
-  private func syncOnce() async throws {
+  public func clear() {
+    state.withLock { state in
+      state.sync?.cancel()
+      state.sync = nil
+      state.session += 1
+      for key in [Key.placeIDs, Key.isChanged, Key.ownerID] { defaults.removeObject(forKey: key) }
+    }
+  }
+
+  private func syncOnce(in session: Int) async throws {
     let account = try await provider.request(.fetch).map(PinnedPlacesDTO.self)
-    guard let upload = reconcile(with: account) else { return }
+    guard let upload = try reconcile(with: account, in: session) else { return }
     _ = try await provider.request(.replace(placeIDs: upload.placeIDs))
     state.withLock { state in
-      if state.revision == upload.revision { defaults.set(false, forKey: Key.isChanged) }
+      if state.session == session, state.revision == upload.revision { defaults.set(false, forKey: Key.isChanged) }
     }
   }
 
   /// Settles what the list is, given the account's. Returns it if the account has yet to get it.
-  private func reconcile(with account: PinnedPlacesDTO) -> (placeIDs: [String], revision: Int)? {
-    state.withLock { state in
+  private func reconcile(with account: PinnedPlacesDTO, in session: Int) throws -> (placeIDs: [String], revision: Int)? {
+    try state.withLock { state in
+      // Signed out while the list was on its way.
+      guard state.session == session else { throw CancellationError() }
       let local = placeIDs
       let ownerID = defaults.string(forKey: Key.ownerID)
       let result: [String]
@@ -102,8 +116,9 @@ public final class PinnedPlaceRepository: PinnedPlaceRepositoryProtocol {
   }
 
   /// Ends the sync unless something has changed since, in one step so that no change slips between.
-  private func finishIfUnchanged() -> Bool {
+  private func finishIfUnchanged(in session: Int) -> Bool {
     state.withLock { state in
+      guard state.session == session else { return true }
       guard !defaults.bool(forKey: Key.isChanged) else { return false }
       state.sync = nil
       return true

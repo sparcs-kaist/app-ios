@@ -107,12 +107,14 @@ struct AuthUseCaseTests {
   }
 
   @Test(arguments: [true, false])
-  func endingTheSessionClearsTheWatch(bySigningOut: Bool) async throws {
+  func endingTheSessionClearsTheWatchAndThePins(bySigningOut: Bool) async throws {
     let watch = WatchSpy()
+    let pins = PinSpy()
     // Restored afterwards, as the other tests use the app's own registration.
     Container.shared.manager.push()
     defer { Container.shared.manager.pop() }
     Container.shared.sessionBridgeService.register { watch }
+    Container.shared.pinnedPlaceRepository.register { pins }
     let fixture = Fixture()
 
     if bySigningOut {
@@ -124,6 +126,7 @@ struct AuthUseCaseTests {
 
     #expect(watch.timetableClearCount.withLock { $0 } == 1)
     #expect(watch.creditClearCount.withLock { $0 } == 1)
+    #expect(pins.clearCount.withLock { $0 } == 1)
   }
 
   @Test func signOutWaitsForRotationAndRevokesLatestToken() async throws {
@@ -157,6 +160,15 @@ struct AuthUseCaseTests {
     subscription.cancel()
     return value
   }
+}
+
+private final class PinSpy: PinnedPlaceRepositoryProtocol, Sendable {
+  let clearCount = Mutex(0)
+
+  var placeIDs: [String] { [] }
+  func save(_ placeIDs: [String]) {}
+  func sync() async throws {}
+  func clear() { clearCount.withLock { $0 += 1 } }
 }
 
 private final class WatchSpy: SessionBridgeServiceProtocol, Sendable {

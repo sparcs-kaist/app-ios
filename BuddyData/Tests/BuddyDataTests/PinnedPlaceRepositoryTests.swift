@@ -88,6 +88,51 @@ struct PinnedPlaceRepositoryTests {
     #expect(server.pins["ann"] == ["a"])
   }
 
+  @Test func signingOutLeavesNoPinsBehind() async throws {
+    let server = PinServer(["ann": ["a"]])
+    let phone = Device(server)
+    try await phone.repository.sync()
+    phone.repository.save(["a", "b"])
+
+    phone.repository.clear()
+
+    #expect(phone.repository.placeIDs.isEmpty)
+    #expect(phone.relaunched().placeIDs.isEmpty)
+    // The next user gets nothing of it, and the one who signed out finds theirs again.
+    server.user = "bob"
+    try await phone.repository.sync()
+    #expect(phone.repository.placeIDs.isEmpty && server.pins["bob"] == nil)
+    phone.repository.clear()
+    server.user = "ann"
+    try await phone.repository.sync()
+    #expect(phone.repository.placeIDs == ["a"])
+  }
+
+  @Test(arguments: [0, 1])
+  func aSyncUnderWayDoesntBringBackThePinsOfWhoSignedOut(requestsBefore: Int) async throws {
+    let server = PinServer(["ann": ["a"]])
+    let phone = Device(server, pins: ["b"])
+    let repository = phone.repository
+    let requests = OSAllocatedUnfairLock(initialState: 0)
+    server.onRequest = {
+      let count = requests.withLock { count in
+        defer { count += 1 }
+        return count
+      }
+      if count == requestsBefore { repository.clear() }
+    }
+
+    try? await phone.repository.sync()
+
+    #expect(phone.repository.placeIDs.isEmpty)
+    #expect(phone.relaunched().placeIDs.isEmpty)
+    // Nor does it keep the next user's from being fetched.
+    server.onRequest = nil
+    server.user = "bob"
+    try await phone.repository.sync()
+    #expect(server.pins["bob"] == nil)
+  }
+
   @Test func keepsAChangeMadeWhileSyncing() async throws {
     let server = PinServer(["ann": ["a"]])
     let phone = Device(server)
