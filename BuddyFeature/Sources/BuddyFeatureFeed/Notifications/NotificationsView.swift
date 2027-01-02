@@ -7,6 +7,7 @@
 
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 import BuddyPreviewSupport
 
 /// Comments and replies on your Feed and Ara posts, newest first. Taxi's notifications are left
@@ -52,14 +53,7 @@ struct NotificationsView: View {
             .disabled(!viewModel.hasUnread)
           }
         }
-        .alert(
-          viewModel.alertState?.title ?? String(localized: "Error", bundle: .module),
-          isPresented: $viewModel.isAlertPresented
-        ) {
-          Button(String(localized: "Okay", bundle: .module), role: .close) { }
-        } message: {
-          Text(viewModel.alertState?.message ?? String(localized: "Unexpected Error", bundle: .module))
-        }
+        .failureAlert(viewModel.alertState, isPresented: $viewModel.isAlertPresented)
     }
     .task {
       await viewModel.fetchInitialData()
@@ -72,14 +66,8 @@ struct NotificationsView: View {
     case .loading:
       skeleton
     case .error(let message):
-      ContentUnavailableView {
-        Label(String(localized: "Unable to Load Notifications", bundle: .module), systemImage: "wifi.exclamationmark")
-      } description: {
-        Text(message)
-      } actions: {
-        Button(String(localized: "Try Again", bundle: .module)) {
-          Task { await viewModel.refresh() }
-        }
+      LoadFailedView(String(localized: "Unable to Load Notifications", bundle: .module), message: message) {
+        await viewModel.refresh()
       }
     case .loaded:
       list
@@ -114,13 +102,8 @@ struct NotificationsView: View {
           .listRowSeparator(.hidden)
       } else if viewModel.loadMoreFailed {
         // The last row stays on screen, so it won't ask for the page again by itself.
-        VStack(spacing: 4) {
-          Text("Unable to load more notifications.", bundle: .module)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-          Button(String(localized: "Try Again", bundle: .module)) {
-            Task { await viewModel.retryLoadMore() }
-          }
+        LoadFailedNote(String(localized: "Unable to load more notifications.", bundle: .module), alignment: .center) {
+          await viewModel.retryLoadMore()
         }
         .frame(maxWidth: .infinity)
         .listRowSeparator(.hidden)
