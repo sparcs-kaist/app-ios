@@ -23,6 +23,7 @@ public final class MockAraBoardUseCase: AraBoardUseCaseProtocol, @unchecked Send
   public var lastFetchPostID: Int?
   public var deletePostCallCount: Int = 0
   public var reportPostCallCount: Int = 0
+  public private(set) var removedBookmarkIDs: [Int] = []
 
   /// The boards `fetchBoards()` returns, or the error it throws.
   public var fetchBoardsResult: Result<[AraBoard], Error> = .success([])
@@ -121,5 +122,6 @@ public final class MockAraBoardUseCase: AraBoardUseCaseProtocol, @unchecked Send
 
   public func removeBookmark(bookmarkID: Int) async throws {
     try removeBookmarkResult.get()
+    removedBookmarkIDs.append(bookmarkID)
   }
 }

@@ -43,7 +43,8 @@ enum AraFixtures {
     content: String? = nil,
     attachments: [AraPostAttachment]? = [],
     readStatus: AraPost.ReadStatus? = .unread,
-    marketListing: AraMarketListing? = nil
+    marketListing: AraMarketListing? = nil,
+    scrapID: Int? = nil
   ) -> AraPost {
     let mock = AraPost.mock
     return AraPost(
@@ -72,8 +73,8 @@ enum AraFixtures {
       isMine: true,
       comments: [],
       content: content,
-      myScrap: false,
-      scrapId: nil
+      myScrap: scrapID != nil,
+      scrapId: scrapID
     )
   }
 
