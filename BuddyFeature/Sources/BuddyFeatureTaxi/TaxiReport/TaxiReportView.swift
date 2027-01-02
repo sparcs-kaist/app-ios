@@ -101,20 +101,16 @@ struct TaxiReportView: View {
           Button(
             role: .confirm,
             action: {
+              isUploading = true
               Task {
                 do {
-                  isUploading = true
                   defer { isUploading = false }
                   try await viewModel.createReport(roomID: room.id)
                   dismiss()
                 } catch {
                   logger.error("Failed to create report: \(error.localizedDescription, privacy: .public)")
-//                  if error.isNetworkMoyaError {
-//                    showAlert(title: String(localized: "Error", bundle: .module), content: String(localized: "You are not connected to the Internet.", bundle: .module))
-//                  } else {
-//                    viewModel.handleException(error)
-//                    showAlert(title: String(localized: "Error", bundle: .module), content: String(localized: "An unexpected error occurred while reporting a user. Please try again later.", bundle: .module))
-//                  }
+                  viewModel.handleException(error)
+                  showAlert(title: String(localized: "Unable to Send Report", bundle: .module), content: error.localizedDescription)
                 }
               }
             }, label: {

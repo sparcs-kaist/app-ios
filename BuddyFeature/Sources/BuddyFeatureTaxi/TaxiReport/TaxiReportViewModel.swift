@@ -25,7 +25,7 @@ class TaxiReportViewModel {
   
   // MARK: - Functions
   public func createReport(roomID: String) async throws {
-    guard let taxiReportRepository else { return }
+    guard let taxiReportRepository else { throw NetworkError.notFound }
     
     guard let selectedUser = selectedUser, let selectedReason = selectedReason else { return }
     let etcDetails = selectedReason == .etcReason ? etcDetails : ""
