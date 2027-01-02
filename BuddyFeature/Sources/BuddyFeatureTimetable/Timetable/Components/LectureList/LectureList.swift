@@ -44,6 +44,7 @@ struct LectureList: View {
 				}
 			} else {
 				Text("There is no lecture for this timetable.", bundle: .module)
+					.foregroundStyle(.secondary)
 					.padding()
 					.frame(maxWidth: .infinity)
 			}
