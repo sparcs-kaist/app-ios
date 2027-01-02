@@ -46,7 +46,7 @@ public protocol CampusMapViewModelProtocol: Observable {
   /// Loads what is missing of the coming week's menus, at every cafeteria.
   func loadCafeteriaWeek() async
   func restaurantMenu(for place: CampusPlace) -> RestaurantMenu?
-  /// What is known of a place's reviews; nil until they are asked for.
+  /// What is known of a place's reviews.
   func reviews(for place: CampusPlace) -> PlaceReviews
   /// Loads a place's ratings and the first page of its reviews in the given order, or in the one
   /// they are already in. What is here stays until the new arrives.

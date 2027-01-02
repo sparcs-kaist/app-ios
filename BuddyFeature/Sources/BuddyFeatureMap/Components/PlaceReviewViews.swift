@@ -7,6 +7,7 @@
 
 import SwiftUI
 import BuddyDomain
+import BuddyFeatureShared
 
 /// Five stars filled to `rating`, in the colour of the text around them, as the App Store draws
 /// them. Halves round to the nearest half star.
@@ -178,12 +179,12 @@ struct PlaceReviewsSection: View {
         }
 
         // Until the user's own are here, there is no telling whether stars would be a second review.
-        if reviews.phase != .failed {
+        if reviews.isMineKnown || isLoading {
           PlaceRateControls(place: place, viewModel: viewModel)
             .padding(.top, 4)
-            .redacted(reason: isLoading ? .placeholder : [])
-            .disabled(isLoading)
-            .accessibilityHidden(isLoading)
+            .redacted(reason: reviews.isMineKnown ? [] : .placeholder)
+            .disabled(!reviews.isMineKnown)
+            .accessibilityHidden(!reviews.isMineKnown)
         }
       }
       .animation(.snappy, value: reviews.listed.map(\.id))
@@ -250,7 +251,7 @@ struct PlaceReviewsView: View {
             Divider()
           }
 
-          if reviews.phase == .loaded {
+          if reviews.isMineKnown {
             PlaceRateControls(place: place, viewModel: viewModel)
           }
 
@@ -286,12 +287,20 @@ struct PlaceReviewsView: View {
               PlaceReviewCard(review: review, place: place, viewModel: viewModel, lineLimit: nil)
             }
             if !showsOnlyMine, let cursor = reviews.nextCursor {
-              ProgressView()
-                .padding()
-                .task(id: cursor) {
-                  // Not tied to this row, which goes away as soon as the page is asked for.
-                  Task { await viewModel.loadMoreReviews(for: place) }
+              // A row that kept asking by itself would spin for as long as there is no connection.
+              if reviews.hasNextPageFailed {
+                LoadFailedNote(String(localized: "Couldn’t load more reviews.", bundle: .module), alignment: .center) {
+                  await viewModel.loadMoreReviews(for: place)
                 }
+                .padding()
+              } else {
+                ProgressView()
+                  .padding()
+                  .task(id: cursor) {
+                    // Not tied to this row, which goes away as soon as the page is asked for.
+                    Task { await viewModel.loadMoreReviews(for: place) }
+                  }
+              }
             }
           }
           .animation(.snappy, value: shown.map(\.id))

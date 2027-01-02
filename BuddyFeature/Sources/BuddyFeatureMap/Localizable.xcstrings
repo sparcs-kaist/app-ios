@@ -56,6 +56,16 @@
         }
       }
     },
+    "Couldn’t load more reviews." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리뷰를 더 불러오지 못했습니다."
+          }
+        }
+      }
+    },
     "Couldn’t load this place’s details." : {
       "localizations" : {
         "ko" : {

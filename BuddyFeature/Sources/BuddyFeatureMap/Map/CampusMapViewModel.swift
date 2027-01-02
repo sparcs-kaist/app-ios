@@ -45,6 +45,12 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   private var failedDetailIDs: Set<String> = []
   /// The details seen so far, which a refreshed list of places comes without.
   @ObservationIgnored private var details: [String: CampusPlaceDetails] = [:]
+  /// Counts the times a place's reviews were asked for, by its ID. Only the last one's answer is used.
+  @ObservationIgnored private var reviewLoads: [String: Int] = [:]
+  /// Counts the user's own changes to a place's reviews. An answer asked for before one may lack it.
+  @ObservationIgnored private var reviewChanges: [String: Int] = [:]
+  /// Pages of reviews on their way.
+  @ObservationIgnored private var loadingCursors: Set<String> = []
   /// Reviews whose upvote is on its way to the server.
   @ObservationIgnored private var votingReviewIDs: Set<String> = []
   /// What the server calls the photos already uploaded, by the ID they were attached with, so that
@@ -357,61 +363,93 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
 
   public func loadReviews(for place: CampusPlace, sort: PlaceReviewSort?) async {
     guard let placeReviewRepository else { return }
-    var reviews = self.reviews(for: place)
-    let sort = sort ?? reviews.sort
-    reviews.sort = sort
-    if reviews.phase == .failed { reviews.phase = .loading }
-    // The next page of the old order is of no use to the new one.
-    reviews.nextCursor = nil
-    reviewsByPlaceID[place.id] = reviews
+    let load = (reviewLoads[place.id] ?? 0) + 1
+    reviewLoads[place.id] = load
+    let shown = reviews(for: place)
+    let sort = sort ?? shown.sort
+    var asked = shown
+    asked.sort = sort
+    if asked.phase == .failed { asked.phase = .loading }
+    if sort != shown.sort {
+      // The next page of the old order is of no use to the new one.
+      asked.nextCursor = nil
+      asked.hasNextPageFailed = false
+    }
+    reviewsByPlaceID[place.id] = asked
 
-    async let summary = placeReviewRepository.fetchSummary(placeID: place.id)
-    async let listed = placeReviewRepository.fetchReviews(placeID: place.id, filter: .written, sort: sort, cursor: nil)
-    async let mine = placeReviewRepository.fetchReviews(placeID: place.id, filter: .mine, sort: .recent, cursor: nil)
-    async let withPhotos = placeReviewRepository.fetchReviews(
-      placeID: place.id, filter: .withPhotos, sort: .recent, cursor: nil
-    )
-    do {
-      let (newSummary, newListed, newMine, newWithPhotos) = try await (summary, listed, mine, withPhotos)
-      // Another order was picked in the meantime.
-      guard reviewsByPlaceID[place.id]?.sort == sort else { return }
-      reviews.summary = newSummary
-      reviews.isSummaryKnown = true
-      reviews.listed = newListed.reviews
-      reviews.nextCursor = newListed.nextCursor
-      reviews.mine = newMine.reviews
-      reviews.photos = newWithPhotos.reviews.flatMap(\.photos)
-      reviews.phase = .loaded
-      reviewsByPlaceID[place.id] = reviews
-    } catch {
-      guard reviewsByPlaceID[place.id]?.sort == sort else { return }
-      // Left before they loaded: asked for again the next time the place is shown.
-      guard !Task.isCancelled else { return }
-      logger.error("Reviews unavailable: \(error.localizedDescription, privacy: .public)")
-      reviewsByPlaceID[place.id]?.phase = .failed
+    while true {
+      let changes = reviewChanges[place.id]
+      async let summary = placeReviewRepository.fetchSummary(placeID: place.id)
+      async let listed = placeReviewRepository.fetchReviews(placeID: place.id, filter: .written, sort: sort, cursor: nil)
+      async let mine = placeReviewRepository.fetchReviews(placeID: place.id, filter: .mine, sort: .recent, cursor: nil)
+      async let withPhotos = placeReviewRepository.fetchReviews(
+        placeID: place.id, filter: .withPhotos, sort: .recent, cursor: nil
+      )
+      do {
+        let (newSummary, newListed, newMine, newWithPhotos) = try await (summary, listed, mine, withPhotos)
+        // They were asked for again in the meantime, maybe in another order.
+        guard reviewLoads[place.id] == load else { return }
+        // The user has changed something since, which these may not have.
+        guard reviewChanges[place.id] == changes else { continue }
+        var reviews = self.reviews(for: place)
+        reviews.summary = newSummary
+        reviews.isSummaryKnown = true
+        reviews.listed = keepingVotes(newListed.reviews, in: reviews.listed)
+        reviews.nextCursor = newListed.nextCursor
+        reviews.hasNextPageFailed = false
+        reviews.mine = keepingVotes(newMine.reviews, in: reviews.mine)
+        reviews.isMineKnown = true
+        reviews.photos = newWithPhotos.reviews.flatMap(\.photos)
+        reviews.phase = .loaded
+        reviewsByPlaceID[place.id] = reviews
+      } catch {
+        guard reviewLoads[place.id] == load else { return }
+        // Left before they loaded: asked for again the next time the place is shown.
+        guard !Task.isCancelled else { return }
+        logger.error("Reviews unavailable: \(error.localizedDescription, privacy: .public)")
+        // Those on screen in the order asked for are still worth showing.
+        if asked.phase == .loading || sort != shown.sort { reviewsByPlaceID[place.id]?.phase = .failed }
+      }
+      return
     }
   }
 
   public func loadMoreReviews(for place: CampusPlace) async {
-    guard let placeReviewRepository, let reviews = reviewsByPlaceID[place.id], let cursor = reviews.nextCursor else { return }
-    // Taken, so that it isn't asked for twice.
-    reviewsByPlaceID[place.id]?.nextCursor = nil
+    guard let placeReviewRepository, let reviews = reviewsByPlaceID[place.id], let cursor = reviews.nextCursor,
+          loadingCursors.insert(cursor).inserted else { return }
+    defer { loadingCursors.remove(cursor) }
+    reviewsByPlaceID[place.id]?.hasNextPageFailed = false
     do {
       let page = try await placeReviewRepository.fetchReviews(
         placeID: place.id, filter: .written, sort: reviews.sort, cursor: cursor
       )
-      guard let current = reviewsByPlaceID[place.id], current.sort == reviews.sort,
-            current.listed.last?.id == reviews.listed.last?.id else { return }
+      // The list may have been loaded again meanwhile, and no longer end where this page starts.
+      guard let current = reviewsByPlaceID[place.id], current.nextCursor == cursor else { return }
       // An upvote can move a review onto a later page than the one it was already on.
       let shown = Set(current.listed.map(\.id))
       reviewsByPlaceID[place.id]?.listed += page.reviews.filter { !shown.contains($0.id) }
       reviewsByPlaceID[place.id]?.nextCursor = page.nextCursor
     } catch {
       logger.error("More reviews unavailable: \(error.localizedDescription, privacy: .public)")
-      guard let current = reviewsByPlaceID[place.id], current.sort == reviews.sort, current.nextCursor == nil,
-            current.listed.last?.id == reviews.listed.last?.id else { return }
-      reviewsByPlaceID[place.id]?.nextCursor = cursor
+      guard reviewsByPlaceID[place.id]?.nextCursor == cursor else { return }
+      reviewsByPlaceID[place.id]?.hasNextPageFailed = true
     }
+  }
+
+  /// An upvote still on its way to the server isn't in what the server says.
+  private func keepingVotes(_ reviews: [PlaceReview], in shown: [PlaceReview]) -> [PlaceReview] {
+    reviews.map { review in
+      guard votingReviewIDs.contains(review.id), let local = shown.first(where: { $0.id == review.id }) else { return review }
+      var review = review
+      review.isUpvoted = local.isUpvoted
+      review.upvotes = local.upvotes
+      return review
+    }
+  }
+
+  /// Keeps what the user just changed from being undone by reviews asked for before it.
+  private func noteChange(toReviewsOf placeID: String) {
+    reviewChanges[placeID, default: 0] += 1
   }
 
   public func toggleUpvote(_ review: PlaceReview) async {
@@ -429,6 +467,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   }
 
   private func setUpvote(on review: PlaceReview, isUpvoted: Bool, upvotes: Int) {
+    noteChange(toReviewsOf: review.placeID)
     guard var reviews = reviewsByPlaceID[review.placeID] else { return }
     for list in [\PlaceReviews.listed, \PlaceReviews.mine] {
       guard let index = reviews[keyPath: list].firstIndex(where: { $0.id == review.id }) else { continue }
@@ -462,6 +501,8 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     )
     let review = try await placeReviewRepository.createReview(placeID: place.id, draft: draft)
     // Known to be saved, even if the rest can't be loaded again.
+    noteChange(toReviewsOf: place.id)
+    reviewsByPlaceID[place.id]?.mine.removeAll { $0.id == review.id }
     reviewsByPlaceID[place.id]?.mine.insert(review, at: 0)
     await loadReviews(for: place, sort: nil)
   }
@@ -473,6 +514,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
     guard stars != existing.rating else { return }
     guard let placeReviewRepository else { throw CocoaError(.featureUnsupported) }
     let changed = try await placeReviewRepository.changeRating(reviewID: existing.id, to: stars)
+    noteChange(toReviewsOf: place.id)
     if let index = reviewsByPlaceID[place.id]?.mine.firstIndex(where: { $0.id == changed.id }) {
       reviewsByPlaceID[place.id]?.mine[index] = changed
     }
@@ -482,6 +524,7 @@ public final class CampusMapViewModel: CampusMapViewModelProtocol {
   public func deleteReview(_ review: PlaceReview, for place: CampusPlace) async throws {
     guard let placeReviewRepository else { throw CocoaError(.featureUnsupported) }
     try await placeReviewRepository.deleteReview(id: review.id)
+    noteChange(toReviewsOf: place.id)
     reviewsByPlaceID[place.id]?.mine.removeAll { $0.id == review.id }
     reviewsByPlaceID[place.id]?.listed.removeAll { $0.id == review.id }
     await loadReviews(for: place, sort: nil)

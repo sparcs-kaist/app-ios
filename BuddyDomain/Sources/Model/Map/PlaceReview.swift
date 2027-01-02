@@ -164,12 +164,16 @@ public struct PlaceReviews: Sendable {
   public var isSummaryKnown = false
   /// The user's own, newest first.
   public var mine: [PlaceReview] = []
+  /// Whether `mine` is known. It stays so when loading again fails, as it is all there is to rate by.
+  public var isMineKnown = false
   /// Written reviews in the order of `sort`, as many pages as were asked for.
   public var listed: [PlaceReview] = []
   /// Photos from the newest reviews that have any.
   public var photos: [PlacePhoto] = []
   public var sort: PlaceReviewSort = .recent
   public var nextCursor: String?
+  /// Whether the page at `nextCursor` couldn't be loaded, and waits for the user to ask again.
+  public var hasNextPageFailed = false
 
   /// The rating the user left without a word, which they can still change.
   public var changeableRating: PlaceReview? {
