@@ -43,8 +43,13 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     UserDefaults(suiteName: "group.org.sparcs.soap")?
       .set(Bundle.main.preferredLocalizations.first, forKey: "appLanguage")
 
-    // Firebase Crashlytics
+    // Firebase Crashlytics, for release builds only. Set either way, as Crashlytics remembers the
+    // last value across launches and updates.
+    #if DEBUG
     Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(false)
+    #else
+    Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(true)
+    #endif
 
     Analytics.setAnalyticsCollectionEnabled(true)
 
