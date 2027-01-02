@@ -37,34 +37,15 @@ struct CampusDirectionsSheet: View {
       .padding(.bottom, 16)
     }
     .scrollBounceBehavior(.basedOnSize)
-    .safeAreaBar(edge: .top, spacing: 0) { header }
+    .safeAreaBar(edge: .top, spacing: 0) {
+      MapSheetHeader(title: Text("Directions", bundle: .module), onClose: onClose)
+    }
     .sheet(item: $editedEnd) { end in
       DirectionsStopPicker(end: end, viewModel: viewModel) { stop in
         directions.set(stop, as: end)
       }
       .preferredColorScheme(appearance.colorScheme(in: style))
     }
-  }
-
-  private var header: some View {
-    HStack {
-      Text("Directions", bundle: .module)
-        .font(.title2.weight(.bold))
-        .accessibilityAddTraits(.isHeader)
-        .padding(.leading, 8)
-      Spacer()
-      Button(role: .close, action: onClose) {
-        Image(systemName: "xmark")
-          .font(.system(size: 17, weight: .semibold))
-          .foregroundStyle(.primary)
-          .frame(width: 44, height: 44)
-          .glassEffect(.regular.interactive(), in: .circle)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(Text("Close", bundle: .module))
-    }
-    .padding(.horizontal)
-    .padding(.vertical, 12)
   }
 
   // MARK: - Ends

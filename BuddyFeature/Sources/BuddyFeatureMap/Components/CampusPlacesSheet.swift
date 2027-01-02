@@ -55,7 +55,9 @@ struct CampusPlacesSheet: View {
     .scrollContentBackground(.hidden)
     .contentMargins(.top, 0, for: .scrollContent)
     .environment(\.editMode, $editMode)
-    .safeAreaBar(edge: .top, spacing: 0) { header }
+    .safeAreaBar(edge: .top, spacing: 0) {
+      MapSheetHeader(title: Text("Places", bundle: .module), onClose: onClose)
+    }
     .onChange(of: pinned.count) { _, count in
       // The button that ends it is gone.
       if count < 2 { editMode = .inactive }
@@ -103,26 +105,5 @@ struct CampusPlacesSheet: View {
     .listRowBackground(rowBackground)
     // A row says whether its place is open, which only the place's details know.
     .task { await viewModel.loadDetails(for: place) }
-  }
-
-  private var header: some View {
-    HStack {
-      Text("Places", bundle: .module)
-        .font(.title2.weight(.bold))
-        .accessibilityAddTraits(.isHeader)
-        .padding(.leading, 8)
-      Spacer()
-      Button(role: .close, action: onClose) {
-        Image(systemName: "xmark")
-          .font(.system(size: 17, weight: .semibold))
-          .foregroundStyle(.primary)
-          .frame(width: 44, height: 44)
-          .glassEffect(.regular.interactive(), in: .circle)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(Text("Close", bundle: .module))
-    }
-    .padding(.horizontal)
-    .padding(.vertical, 12)
   }
 }
