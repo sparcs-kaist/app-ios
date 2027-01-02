@@ -253,8 +253,8 @@ struct CampusExploreView: View {
   }
 
   private func show(_ place: CampusPlace) {
-    guard place.id != selectedPlaceID else { return }
     closeSearch()
+    // One already open may have been dragged out of sight.
     withAnimation {
       selectedPlaceID = place.id
       isShowingPlaces = false
