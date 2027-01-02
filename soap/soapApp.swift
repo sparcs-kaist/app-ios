@@ -29,6 +29,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
   // Keep a strong reference so it doesn't deallocate
   private let pushDelegate = PushDelegate()
   private var signInObservation: AnyCancellable?
+  private var permissionObservation: AnyCancellable?
   private let supportChat = SupportChat()
   @Injected(\.authUseCase) private var authUseCase: AuthUseCaseProtocol?
   @Injected(\.userUseCase) private var userUseCase: UserUseCaseProtocol?
@@ -54,13 +55,21 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 
     Analytics.setAnalyticsCollectionEnabled(true)
 
-    // Ask permission
     let center = UNUserNotificationCenter.current()
     center.delegate = pushDelegate
     center.setNotificationCategories([TaxiNotification.category])
-    center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
-      logger.info("Notification permission granted: \(granted)")
-    }
+    // Asked for once signed in, when it's clear what Buddy would send. The system asks only once,
+    // so this does nothing on later launches.
+    permissionObservation = authUseCase?.isAuthenticatedPublisher
+      // The value is sent from the auth actor, and the closures below are main-actor isolated.
+      .receive(on: DispatchQueue.main)
+      .filter { $0 }
+      .first()
+      .sink { _ in
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
+          logger.info("Notification permission granted: \(granted)")
+        }
+      }
 
     UIApplication.shared.registerForRemoteNotifications()
 
