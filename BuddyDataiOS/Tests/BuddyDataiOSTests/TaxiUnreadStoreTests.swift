@@ -191,6 +191,7 @@ struct TaxiUnreadStoreTests {
     func chatStream() async -> AsyncStream<[TaxiChat]> { AsyncStream { _ in } }
     func connectionStream() async -> AsyncStream<Bool> { AsyncStream { _ in } }
     func roomUpdateStream() async -> AsyncStream<String> { AsyncStream { _ in } }
+    func olderChatsStream() async -> AsyncStream<[TaxiChat]> { AsyncStream { $0.finish() } }
     func connectWithCurrentAccessToken() async {}
     func reconnect() {}
     func disconnect() {}

@@ -87,6 +87,31 @@ struct TaxiChatViewModelTests {
     #expect(await eventually { !viewModel.isSendBankAccountAvailable })
   }
 
+  @Test("Older chats stop being asked for once there are none, and after a failure until asked again")
+  func olderChats() async {
+    let viewModel = await makeViewModel()
+    defer { tearDown() }
+
+    // Nothing to go before yet.
+    await viewModel.loadOlderChats()
+    #expect(useCase.fetchOlderChatsCallCount == 0)
+
+    useCase.deliver([chat(roomID: viewModel.room.id)])
+    #expect(await eventually { viewModel.state == .loaded })
+
+    useCase.olderChatsResults = [.success(true), .failure(NetworkError.timeout), .success(false)]
+    await viewModel.loadOlderChats()
+    await viewModel.loadOlderChats()
+    #expect(viewModel.hasOlderChatsFailed)
+    await viewModel.loadOlderChats()
+    #expect(useCase.fetchOlderChatsCallCount == 2)
+
+    await viewModel.retryOlderChats()
+    #expect(!viewModel.hasOlderChatsFailed)
+    await viewModel.loadOlderChats()
+    #expect(useCase.fetchOlderChatsCallCount == 3)
+  }
+
   // MARK: - Helpers
 
   private func settledRoom(requestedBy user: TaxiUser) -> TaxiRoom {

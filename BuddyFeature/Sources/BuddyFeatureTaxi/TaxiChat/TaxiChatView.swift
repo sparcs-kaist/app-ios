@@ -92,7 +92,10 @@ public struct TaxiChatView: View {
           safeAreaInsets: reader.safeAreaInsets,
           scrollToBottomTrigger: viewModel.scrollToBottomTrigger,
           runsUnderVerticalBar: runsUnderVerticalBar,
-          onImageTap: openGallery
+          onImageTap: openGallery,
+          onReachTop: {
+            Task { await viewModel.loadOlderChats() }
+          }
         )
         // Expand only by this column's measured side insets. Ignoring the
         // horizontal safe area here can extend under the neighboring column.
@@ -106,6 +109,7 @@ public struct TaxiChatView: View {
         }
       }
     }
+    .overlay(alignment: .top) { olderChatsStatus }
     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
     .navigationTitle(Text(chatTitle))
     .navigationBarTitleDisplayMode(.inline)
@@ -205,6 +209,27 @@ public struct TaxiChatView: View {
       viewModel.exitChat()
     }
     .analyticsScreen(name: "Taxi Chat", class: String(describing: Self.self))
+  }
+
+  /// Floats over the top of the messages, so that it coming and going doesn't move them.
+  private var olderChatsStatus: some View {
+    ZStack {
+      if viewModel.isLoadingOlderChats {
+        ProgressView()
+          .padding(10)
+          .glassEffect(.regular, in: .circle)
+          .accessibilityLabel(Text("Loading older messages", bundle: .module))
+      } else if viewModel.hasOlderChatsFailed {
+        Button(String(localized: "Couldn't Load Older Messages. Try Again", bundle: .module), systemImage: "arrow.clockwise") {
+          Task { await viewModel.retryOlderChats() }
+        }
+        .font(.footnote.weight(.medium))
+        .buttonStyle(.glass)
+      }
+    }
+    .padding(.top, 8)
+    .animation(.default, value: viewModel.isLoadingOlderChats)
+    .animation(.default, value: viewModel.hasOlderChatsFailed)
   }
 
   /// Every photo sent in the chat, oldest first, opened at the one with this id.

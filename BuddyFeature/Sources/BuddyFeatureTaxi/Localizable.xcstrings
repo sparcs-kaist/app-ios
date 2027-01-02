@@ -2332,6 +2332,38 @@
           }
         }
       }
+    },
+    "Loading older messages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading older messages"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 메시지를 불러오는 중"
+          }
+        }
+      }
+    },
+    "Couldn't Load Older Messages. Try Again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Load Older Messages. Try Again"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 메시지를 불러올 수 없음, 다시 시도"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

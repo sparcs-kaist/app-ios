@@ -32,7 +32,8 @@ public final class PreviewTaxiChatViewModel: TaxiChatViewModelProtocol {
   public var hasCarrier: Bool = true
   public var arrivedCount: Int = 1
   public var account: String? = TaxiUser.mock.account
-  public var topChatID: String?
+  public var isLoadingOlderChats: Bool = false
+  public var hasOlderChatsFailed: Bool = false
   
   public init(state: TaxiChatViewState) {
     self.state = state
@@ -41,7 +42,8 @@ public final class PreviewTaxiChatViewModel: TaxiChatViewModelProtocol {
   public func setup() async { }
   public func enterChat() { }
   public func exitChat() { }
-  public func loadMoreChats() async { }
+  public func loadOlderChats() async { }
+  public func retryOlderChats() async { }
   public func fetchInitialChats() async { }
   public func sendChat(_ message: String, type: TaxiChat.ChatType) { }
   public func leaveRoom() async throws { }

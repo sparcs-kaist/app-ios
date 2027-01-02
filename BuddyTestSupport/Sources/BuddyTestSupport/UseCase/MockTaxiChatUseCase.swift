@@ -35,7 +35,14 @@ public final class MockTaxiChatUseCase: TaxiChatUseCaseProtocol, @unchecked Send
     if let fetchInitialChatsError { throw fetchInitialChatsError }
   }
 
-  public func fetchChats(before date: Date) async { }
+  /// What each `fetchOlderChats` returns in turn, or throws; false once there are none left.
+  public var olderChatsResults: [Result<Bool, Error>] = []
+  public var fetchOlderChatsCallCount = 0
+
+  public func fetchOlderChats() async throws -> Bool {
+    fetchOlderChatsCallCount += 1
+    return olderChatsResults.isEmpty ? false : try olderChatsResults.removeFirst().get()
+  }
   public func sendChat(_ content: String?, type: TaxiChat.ChatType) async throws {
     if let sendChatError { throw sendChatError }
     sentChats.append(content ?? "")

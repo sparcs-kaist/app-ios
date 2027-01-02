@@ -42,13 +42,14 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
   @ObservationIgnored private var carrierUpdate: Task<Void, Never>?
   @ObservationIgnored private var carrierGeneration = 0
 
-  private(set) var topChatID: String? = nil
-  private var fetchedDateSet: Set<Date> = []
+  private(set) var isLoadingOlderChats = false
+  private(set) var hasOlderChatsFailed = false
+  /// Whether there may be chats before those shown, until the server has none left.
+  @ObservationIgnored private var hasOlderChats = true
   private var accountChats: [TaxiChat] = []
 
   var room: TaxiRoom
   @ObservationIgnored private var observationTasks: [Task<Void, Never>] = []
-  private var isFetching: Bool = false
 
   private let renderItemBuilder = ChatRenderItemBuilder(
     policy: TaxiGroupingPolicy(),
@@ -132,19 +133,22 @@ class TaxiChatViewModel: TaxiChatViewModelProtocol, ContentLoading {
     observationTasks.forEach { $0.cancel() }
   }
 
-  func loadMoreChats() async {
-//    guard let taxiChatUseCase,
-//          !isFetching,
-//          let oldestDate = groupedChats.first?.chats.first?.time,
-//          !fetchedDateSet.contains(oldestDate) else { return }
-//
-//    topChatID = groupedChats.first?.id
-//    fetchedDateSet.insert(oldestDate)
-//
-//    isFetching = true
-//    defer { isFetching = false }
-//
-//    await taxiChatUseCase.fetchChats(before: oldestDate)
+  func loadOlderChats() async {
+    guard let taxiChatUseCase, state == .loaded, hasContent,
+          hasOlderChats, !isLoadingOlderChats, !hasOlderChatsFailed else { return }
+
+    isLoadingOlderChats = true
+    defer { isLoadingOlderChats = false }
+    do {
+      hasOlderChats = try await taxiChatUseCase.fetchOlderChats()
+    } catch {
+      hasOlderChatsFailed = true
+    }
+  }
+
+  func retryOlderChats() async {
+    hasOlderChatsFailed = false
+    await loadOlderChats()
   }
 
   func fetchInitialChats() async {

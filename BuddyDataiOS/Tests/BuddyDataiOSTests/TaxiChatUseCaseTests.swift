@@ -54,6 +54,27 @@ struct TaxiChatUseCaseTests {
     #expect(chats.fetchCount == 2)
   }
 
+  @Test func olderChatsAreAskedForBeforeTheEarliest() async throws {
+    let latest = Self.chat(roomID: room.id)
+    let older = Self.chat(roomID: room.id, time: latest.time.addingTimeInterval(-60))
+    chats.onFetch = { [socket] in await socket.deliver([latest]) }
+    let useCase = await makeUseCase()
+    try await useCase.fetchInitialChats()
+
+    chats.onFetchOlder = { [socket] in
+      await socket.deliver([older, latest])
+      await socket.deliverOlder([older])
+    }
+    #expect(try await useCase.fetchOlderChats())
+
+    chats.onFetchOlder = { [socket] in await socket.deliverOlder([]) }
+    #expect(try await useCase.fetchOlderChats() == false)
+    #expect(chats.olderDates == [latest.time, older.time])
+
+    chats.onFetchOlder = nil
+    await #expect(throws: NetworkError.self) { try await useCase.fetchOlderChats() }
+  }
+
   // MARK: - Helpers
 
   private func makeUseCase() async -> TaxiChatUseCase {
@@ -69,7 +90,7 @@ struct TaxiChatUseCaseTests {
     return useCase
   }
 
-  private static func chat(roomID: String) -> TaxiChat {
+  private static func chat(roomID: String, time: Date = Date()) -> TaxiChat {
     TaxiChat(
       roomID: roomID,
       type: .text,
@@ -78,7 +99,7 @@ struct TaxiChatUseCaseTests {
       authorProfileURL: nil,
       authorIsWithdrew: false,
       content: "hi",
-      time: Date(),
+      time: time,
       isValid: true,
       inOutNames: nil
     )
@@ -86,9 +107,12 @@ struct TaxiChatUseCaseTests {
 
   final class Socket: TaxiChatServiceProtocol, @unchecked Sendable {
     private let chats = AsyncBroadcaster<[TaxiChat]>()
+    private let olderChats = AsyncBroadcaster<[TaxiChat]>()
     var chatStreamCount = 0
 
     func deliver(_ chats: [TaxiChat]) async { await self.chats.yield(chats) }
+    func deliverOlder(_ chats: [TaxiChat]) async { await olderChats.yield(chats) }
+    func olderChatsStream() async -> AsyncStream<[TaxiChat]> { await olderChats.subscribe() }
 
     func chatStream() async -> AsyncStream<[TaxiChat]> {
       chatStreamCount += 1
@@ -107,6 +131,8 @@ struct TaxiChatUseCaseTests {
     var fetchError: Error?
     var fetchCount = 0
     var onFetch: (@Sendable () async -> Void)?
+    var onFetchOlder: (@Sendable () async -> Void)?
+    var olderDates: [Date] = []
 
     func fetchChats(roomID: String) async throws {
       fetchCount += 1
@@ -114,7 +140,10 @@ struct TaxiChatUseCaseTests {
       await onFetch?()
     }
 
-    func fetchChats(roomID: String, before: Date) async throws {}
+    func fetchChats(roomID: String, before: Date) async throws {
+      olderDates.append(before)
+      await onFetchOlder?()
+    }
     func fetchChats(roomID: String, after: Date) async throws {}
     func sendChat(_ chat: TaxiChatRequest) async throws {}
     func readChats(roomID: String) async throws {}

@@ -33,7 +33,9 @@ public protocol TaxiChatViewModelProtocol: Observable {
   var hasCarrier: Bool { get set }
   var arrivedCount: Int { get }
   var account: String? { get }
-  var topChatID: String? { get }
+  var isLoadingOlderChats: Bool { get }
+  /// Whether the last request for older chats failed; they're then loaded only when asked again.
+  var hasOlderChatsFailed: Bool { get }
 
   func setup() async
   /// Marks this ride's chat as on screen, whose chats are read as they arrive.
@@ -41,7 +43,9 @@ public protocol TaxiChatViewModelProtocol: Observable {
   /// Marks this ride's chat as no longer on screen.
   func exitChat()
 
-  func loadMoreChats() async
+  /// Loads the chats before those shown, unless there are none, or the last attempt failed.
+  func loadOlderChats() async
+  func retryOlderChats() async
   func fetchInitialChats() async
   func sendChat(_ message: String, type: TaxiChat.ChatType)
   func leaveRoom() async throws
