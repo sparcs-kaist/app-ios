@@ -76,6 +76,22 @@
         }
       }
     },
+    "My Reviews" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Reviews"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 평가"
+          }
+        }
+      }
+    },
     "None of these arrive until you allow notifications for Buddy." : {
       "localizations" : {
         "en" : {

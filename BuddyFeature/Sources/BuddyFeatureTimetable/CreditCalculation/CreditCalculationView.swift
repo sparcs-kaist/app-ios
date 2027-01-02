@@ -413,11 +413,11 @@ struct GPASummaryContent: View {
 	}
 }
 
-/// A title over "value/total", e.g. "GPA" over "3.7/4.3".
-private struct SummaryValue: View {
+/// A title over "value/total", e.g. "GPA" over "3.7/4.3", or over the value alone.
+struct SummaryValue: View {
 	let title: String
 	let value: String
-	let total: String
+	let total: String?
 	let alignment: HorizontalAlignment
 
 	var body: some View {
@@ -426,7 +426,7 @@ private struct SummaryValue: View {
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 
-			Text("\(value)\(Text(verbatim: "/\(total)").textScale(.secondary).fontWeight(.regular).foregroundStyle(.secondary))")
+			Text("\(value)\(Text(verbatim: total.map { "/\($0)" } ?? "").textScale(.secondary).fontWeight(.regular).foregroundStyle(.secondary))")
 				.font(.title2)
 				.fontWeight(.bold)
 				.fontDesign(.rounded)

@@ -9,6 +9,7 @@ import Foundation
 import SwiftUI
 import BuddyDomain
 import BuddyFeaturePost
+import BuddyFeatureTimetable
 import FirebaseAnalytics
 import ChannelIOFront
 import os
@@ -45,6 +46,9 @@ public struct SettingsView: View {
         Section(header: Text("OTL", bundle: .module)) {
           NavigationLink { TimetableSettingsView() } label: {
             SettingsLabel(String(localized: "Settings", bundle: .module), systemImage: "gearshape.fill", color: .otl)
+          }
+          NavigationLink { MyReviewsView() } label: {
+            SettingsLabel(String(localized: "My Reviews", bundle: .module), systemImage: "square.and.pencil", color: .otl)
           }
           NavigationLink { TimetableThemeSettingsView() } label: {
             SettingsLabel(String(localized: "Timetable Theme", bundle: .module), systemImage: "paintpalette.fill", color: .otl)

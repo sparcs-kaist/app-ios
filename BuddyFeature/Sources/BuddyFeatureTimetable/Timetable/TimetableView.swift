@@ -741,17 +741,22 @@ public struct ThemedGridCard<Content: View>: View {
 private struct TimetableCardStyle: ViewModifier {
   @Environment(\.colorScheme) private var colorScheme
 
+  let isGlass: Bool
+
+  private var showsGlass: Bool { isGlass && colorScheme == .dark }
+
   func body(content: Content) -> some View {
     content
       .padding()
-      .background(colorScheme == .light ? Color.secondarySystemGroupedBackground : .clear, in: .rect(cornerRadius: 28))
-      .glassEffect(colorScheme == .light ? .identity : .regular, in: .rect(cornerRadius: 28))
+      .background(showsGlass ? .clear : Color.secondarySystemGroupedBackground, in: .rect(cornerRadius: 28))
+      .glassEffect(showsGlass ? .regular : .identity, in: .rect(cornerRadius: 28))
   }
 }
 
 extension View {
-  /// The shared rounded, glass-backed card treatment used by every timetable section.
-  func timetableCardStyle() -> some View {
-    modifier(TimetableCardStyle())
+  /// The shared rounded card treatment used by every timetable section: a plain fill in light mode
+  /// and glass in dark mode, or the plain fill in both when `isGlass` is false.
+  func timetableCardStyle(isGlass: Bool = true) -> some View {
+    modifier(TimetableCardStyle(isGlass: isGlass))
   }
 }
