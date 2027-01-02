@@ -16,6 +16,8 @@ struct FriendsListView: View {
 
   @State private var showAddFriendsSheet = false
   @State private var showSharingSheet = false
+  /// The friend Delete was chosen for, until it's confirmed.
+  @State private var friendToDelete: Friend?
   @State private var searchText = ""
 
   @Namespace private var sheetTransition
@@ -235,6 +237,22 @@ struct FriendsListView: View {
         FriendRow(friend: friend)
       }
       .matchedTransitionSource(id: friend.id, in: friendTransition)
+      .confirmationDialog(
+        String(localized: "Delete \(friend.name)?", bundle: .module),
+        isPresented: Binding {
+          friendToDelete?.id == friend.id
+        } set: { isPresented in
+          if !isPresented { friendToDelete = nil }
+        },
+        titleVisibility: .visible
+      ) {
+        Button(String(localized: "Delete", bundle: .module), role: .destructive) {
+          Task { await viewModel.delete(friend) }
+        }
+        Button(String(localized: "Cancel", bundle: .module), role: .cancel) { }
+      } message: {
+        Text("You can add them again with their code.", bundle: .module)
+      }
       .swipeActions(edge: .leading, allowsFullSwipe: true) {
         Button {
           SwipeFriendTip().invalidate(reason: .actionPerformed)
@@ -257,9 +275,10 @@ struct FriendsListView: View {
         .tint(.yellow)
       }
       .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-        Button(role: .destructive) {
+        // Not a destructive role, which would take the row away before the question is answered.
+        Button {
           SwipeFriendTip().invalidate(reason: .actionPerformed)
-          Task { await viewModel.delete(friend) }
+          friendToDelete = friend
         } label: {
           Label {
             Text("Delete", bundle: .module)
@@ -267,6 +286,7 @@ struct FriendsListView: View {
             Image(systemName: "trash")
           }
         }
+        .tint(.red)
       }
       .contextMenu {
         Button {
@@ -289,7 +309,7 @@ struct FriendsListView: View {
         }
         Button(role: .destructive) {
           SwipeFriendTip().invalidate(reason: .actionPerformed)
-          Task { await viewModel.delete(friend) }
+          friendToDelete = friend
         } label: {
           Label {
             Text("Delete", bundle: .module)
