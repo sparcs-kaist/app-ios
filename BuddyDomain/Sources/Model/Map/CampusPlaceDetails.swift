@@ -10,6 +10,7 @@ import Foundation
 /// What a place's own page adds to its entry in the list of places.
 public struct CampusPlaceDetails: Hashable, Sendable {
   public let keywords: [String]
+  public let summary: String?
   public let openingHours: OpeningHours?
   public let hoursNote: String?
   public let phoneNumber: String?
@@ -18,6 +19,7 @@ public struct CampusPlaceDetails: Hashable, Sendable {
 
   public init(
     keywords: [String] = [],
+    summary: String? = nil,
     openingHours: OpeningHours? = nil,
     hoursNote: String? = nil,
     phoneNumber: String? = nil,
@@ -25,6 +27,7 @@ public struct CampusPlaceDetails: Hashable, Sendable {
     menu: RestaurantMenu? = nil
   ) {
     self.keywords = keywords
+    self.summary = summary
     self.openingHours = openingHours
     self.hoursNote = hoursNote
     self.phoneNumber = phoneNumber
@@ -40,7 +43,7 @@ public extension CampusPlace {
       customSubtitle: customSubtitle, customSubtitleKo: customSubtitleKo, category: category,
       latitude: latitude, longitude: longitude,
       buildingID: buildingID, buildingCode: buildingCode, cafeteriaID: cafeteriaID, priority: priority,
-      keywords: details.keywords, ratingDistribution: ratingDistribution, summary: summary,
+      keywords: details.keywords, ratingDistribution: ratingDistribution, summary: details.summary ?? summary,
       openingHours: details.openingHours, hoursNote: details.hoursNote,
       phoneNumber: details.phoneNumber ?? phoneNumber, website: details.website ?? website, floor: floor
     )

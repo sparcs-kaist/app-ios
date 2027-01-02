@@ -269,6 +269,20 @@ struct CampusPlaceDetailsDTO: Decodable {
   struct Notes: Decodable {
     let phone: String?
     let website: String?
+    /// By language.
+    let description: [String: String]?
+
+    enum CodingKeys: String, CodingKey {
+      case phone, website, description
+    }
+
+    init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      phone = try container.decodeIfPresent(String.self, forKey: .phone)
+      website = try container.decodeIfPresent(String.self, forKey: .website)
+      // One language may be null. Whatever it is, it shouldn't cost the place its phone number.
+      description = (try? container.decodeIfPresent([String: String?].self, forKey: .description))?.compactMapValues { $0 }
+    }
   }
 
   let id: String
@@ -280,12 +294,18 @@ struct CampusPlaceDetailsDTO: Decodable {
   func toModel() -> CampusPlaceDetails {
     CampusPlaceDetails(
       keywords: splitKeywords(keywords),
+      summary: summary,
       openingHours: hours.flatMap(openingHours),
       hoursNote: hours?.note.flatMap(localized),
       phoneNumber: notes?.phone,
       website: website,
       menu: restaurantMenu
     )
+  }
+
+  private var summary: String? {
+    let text = notes?.description.flatMap(localized)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    return text?.isEmpty == false ? text : nil
   }
 
   /// Only a web page: a tap on it opens whatever the address says.

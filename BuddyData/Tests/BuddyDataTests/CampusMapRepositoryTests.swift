@@ -394,6 +394,28 @@ struct CampusMapRepositoryTests {
     #expect(place.adding(both).phoneNumber == "042-350-2221" && place.adding(both).website == both.website)
   }
 
+  @Test func readsTheDescription() async throws {
+    let stub = try MapAPIStub(files: [:])
+    func summary(_ description: String) async throws -> String? {
+      stub.respond { _ in (200, #"{"id":"a","keywords":null,"hours":null,"menu":null,"notes":{"phone":"1","description":\#(description)}}"#) }
+      let details = try await stub.repository.fetchPlaceDetails(id: "a")
+      // Whatever is in it, the rest of the notes are read.
+      #expect(details.phoneNumber == "1")
+      return details.summary
+    }
+
+    #expect(try await summary(#"{"ko":"책","en":null}"#) == "책")
+    let either = try #require(try await summary(#"{"ko":"책","en":"Books"}"#))
+    #expect(["책", "Books"].contains(either))
+    #expect(try await summary(#"{"ko":" "}"#) == nil)
+    #expect(try await summary("null") == nil)
+    #expect(try await summary(#""Books""#) == nil)
+
+    let place = CampusPlace(id: "a", name: "A", nameKo: "가", category: .library, latitude: 0, longitude: 0, summary: "Old")
+    #expect(place.adding(CampusPlaceDetails(summary: "New")).summary == "New")
+    #expect(place.adding(CampusPlaceDetails()).summary == "Old")
+  }
+
   @Test func readsSpecialDays() async throws {
     let stub = try MapAPIStub(files: [:])
     stub.respond { _ in (200, #"""
